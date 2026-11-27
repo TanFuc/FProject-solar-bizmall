@@ -29,7 +29,7 @@ export async function generateMetadata(): Promise<Metadata> {
     canonicalPath: '/',
     contentLocale: page.locale,
     englishAvailable: page.hasEnglish ?? await pageHasPublishedEnglish('home'),
-    ogImage: page.seo?.ogImageUrl || '/images/logo.png',
+    ogImage: page.seo?.ogImageUrl,
     keywords: page.seo?.keywords,
   });
 }

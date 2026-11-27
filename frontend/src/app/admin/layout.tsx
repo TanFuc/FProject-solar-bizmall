@@ -1,6 +1,9 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
+  openGraph: null,
+  twitter: null,
+  alternates: null,
   title: 'Hệ Thống Quản Trị BM SOLAR — Admin Portal',
   description: 'Cổng quản lý Leads, Danh mục thiết bị và CMS BM SOLAR',
   robots: {

@@ -7,7 +7,7 @@ smoke_db=${BMSOLAR_SMOKE_DB:?Set BMSOLAR_SMOKE_DB to a SQLite snapshot}
 [[ "$site" =~ ^https://[A-Za-z0-9.-]+$ ]]
 [[ "$(uname -s)-$(uname -m)" == Linux-x86_64 ]]
 [[ "$(node -p 'process.versions.node.split(".")[0]')" == 22 ]]
-out="$root/dist"
+out="$root/artifact"
 work=$(mktemp -d)
 backend_pid= frontend_pid=
 cleanup() {
@@ -56,7 +56,8 @@ wait_http "$api/health/ready" "$work/api.log"
 (
   cd "$work/frontend"
   export NEXT_TELEMETRY_DISABLED=1 BMSOLAR_STANDALONE=1
-  export NEXT_PUBLIC_SITE_URL="$site" NEXT_PUBLIC_API_BASE_URL=/api/v1 BMSOLAR_BACKEND_URL="$api"
+  export NEXT_IMAGE_UNOPTIMIZED="${NEXT_IMAGE_UNOPTIMIZED:-true}"
+  export NEXT_PUBLIC_SITE_URL="$site" BMSOLAR_BACKEND_URL="$api"
   npm ci --no-audit --no-fund
   npm run typecheck
   npm test
@@ -71,10 +72,13 @@ if (!process.env.BMSOLAR_BACKEND_URL) throw new Error('Set BMSOLAR_BACKEND_URL')
 require('./server.js');
 START
 printf '%s\n' '{"name":"bmsolar","private":true,"type":"commonjs","scripts":{"start":"node app.cjs"}}' >"$work/package/frontend/package.json"
+cp "$root/deploy/plesk/frontend.env.example" "$work/package/frontend/"
 cp "$root/deploy/plesk/"{bmsolar.service,backend.env.example,README.md} "$work/package/"
 (
   cd "$work/package/frontend"
   export NODE_ENV=production PORT="$web_port" BMSOLAR_BACKEND_URL="$api"
+  export UV_THREADPOOL_SIZE=1 NEXT_TELEMETRY_DISABLED=1
+  export NODE_OPTIONS="--v8-pool-size=1 --max-old-space-size=256"
   exec node app.cjs
 ) >"$work/frontend.log" 2>&1 &
 frontend_pid=$!
@@ -97,8 +101,7 @@ asset=$(grep -oE '/_next/static/[^"]+\.(css|js)' "$work/english" | head -n 1 || 
 [[ -n "$asset" ]]
 curl -fsS --max-time 20 "$web$asset" >/dev/null
 [[ -z "$(find "$work/package" -type f \( -name '.env' -o -name '*.db' -o -name '*.log' \) -print -quit)" ]]
-cp "$root/deploy/plesk/frontend.env.example" "$work/package/frontend/"
-cp "$root/deploy/plesk/"{backend.env.example,bmsolar.service} "$work/package/backend/"
+cp "$root/deploy/plesk/"{backend.env.example,bmsolar.service,start-backend.sh} "$work/package/backend/"
 for component in frontend backend; do
   cp "$root/deploy/plesk/README.md" "$work/package/$component/README.md"
   archive="bmsolar-$component-plesk-linux-x64.zip"

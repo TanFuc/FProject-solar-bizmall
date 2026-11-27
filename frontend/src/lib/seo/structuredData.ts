@@ -86,11 +86,7 @@ export interface LocalBusinessSchema {
  */
 export function getOrganizationSchema(shell?: Partial<SiteShellData> | null): OrganizationSchema {
   const brandName = shell?.brand?.name || 'BM SOLAR';
-  const logoUrl = shell?.brand?.logo?.url
-    ? shell.brand.logo.url.startsWith('http')
-      ? shell.brand.logo.url
-      : `${SITE_URL}${shell.brand.logo.url.startsWith('/') ? '' : '/'}${shell.brand.logo.url}`
-    : `${SITE_URL}/images/logo.png`;
+  const logoUrl = `${SITE_URL}/images/organization-bm-solar.png`;
 
   // Dynamically derive social links from footer
   const sameAs: string[] = [];
@@ -298,7 +294,7 @@ export function getArticleSchema(article: ArticleItem) {
       name: 'BM SOLAR Việt Nam',
       logo: {
         '@type': 'ImageObject',
-        url: `${SITE_URL}/images/logo.png`,
+        url: `${SITE_URL}/images/organization-bm-solar.png`,
       },
     },
     mainEntityOfPage: {

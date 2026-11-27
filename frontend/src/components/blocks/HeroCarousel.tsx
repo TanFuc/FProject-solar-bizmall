@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import Image from 'next/image';
+import { getImageProps } from 'next/image';
 import { ChevronLeft, ChevronRight, ArrowRight, Leaf, ShieldCheck, Recycle } from 'lucide-react';
 import { useBranch } from '@/lib/contacts/branchContext';
 import { useTranslation } from '@/lib/i18n';
@@ -24,10 +24,14 @@ export function HeroCarousel({ slides = [], fallbackMediaUrl = '/images/designs/
   if (!current) return null;
   const desktop = (current.desktopMediaUrl && current.desktopMediaUrl.trim() !== '') ? current.desktopMediaUrl : (fallbackMediaUrl || '/images/designs/hero-home.png');
   const mobile = (current.mobileMediaUrl && current.mobileMediaUrl.trim() !== '') ? current.mobileMediaUrl : desktop;
+  const { props: desktopImage } = getImageProps({ src: desktop, alt: '', fill: true, sizes: '100vw', loading: 'eager', fetchPriority: 'high', className: 'object-cover' });
+  const { props: mobileImage } = getImageProps({ src: mobile, alt: '', fill: true, sizes: '100vw' });
   return <section className="solar-hero">
     <div className="solar-hero-media">
-      {desktop && <Image src={desktop} alt="" fill priority sizes="100vw" className="object-cover hidden sm:block" />}
-      {mobile && <Image src={mobile} alt="" fill priority sizes="100vw" className="object-cover sm:hidden" />}
+      <picture>
+        {mobile !== desktop && <source media="(max-width: 639px)" srcSet={mobileImage.srcSet || mobileImage.src} sizes={mobileImage.sizes} />}
+        <img {...desktopImage} />
+      </picture>
     </div>
     <div className="solar-hero-shade" />
     <div className="solar-hero-content">

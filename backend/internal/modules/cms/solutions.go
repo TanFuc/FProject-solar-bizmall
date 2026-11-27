@@ -1,6 +1,7 @@
 package cms
 
 import (
+	"bmsolar-backend/internal/common/keywords"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -341,6 +342,9 @@ func (h *Handler) CreateSolution(w http.ResponseWriter, r *http.Request) {
 		if err := tx.Create(&sol).Error; err != nil {
 			return err
 		}
+		if err := keywords.Save(tx, "solution", sol.ID, sol.Title, sol.Subtitle, keywords.Document(sol.Overview)); err != nil {
+			return err
+		}
 		return identity.AuditContentWrite(tx, r.Context(), "create", "solution", sol.ID)
 	}); err != nil {
 		errors.WriteJSON(w, r, errors.BadRequest("DUPLICATE_SLUG", "Slug may already exist"))
@@ -450,6 +454,9 @@ func (h *Handler) UpdateSolution(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&existing).Error; err != nil {
+			return err
+		}
+		if err := keywords.Save(tx, "solution", existing.ID, existing.Title, existing.Subtitle, keywords.Document(existing.Overview)); err != nil {
 			return err
 		}
 		return identity.AuditContentWrite(tx, r.Context(), "update", "solution", existing.ID)

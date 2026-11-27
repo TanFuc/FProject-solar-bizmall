@@ -110,6 +110,37 @@ func getAdminToken(t *testing.T, handler http.Handler) string {
 	return resp.Data.AccessToken
 }
 
+func TestUpdateAdminProfile(t *testing.T) {
+	handler, _, _ := setupTestApp(t)
+	token := getAdminToken(t, handler)
+	send := func(method, path, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		return rec
+	}
+	for _, tc := range []struct {
+		body string
+		want int
+	}{
+		{`{"email":"changed@example.test","displayName":"Solar Admin","currentPassword":"incorrect"}`, http.StatusForbidden},
+		{`{"email":"changed@example.test","displayName":"Solar Admin","currentPassword":"Admin@123456","newPassword":"new-test-password","confirmPassword":"wrong"}`, http.StatusBadRequest},
+		{`{"email":"changed@example.test","displayName":"Solar Admin","currentPassword":"Admin@123456","newPassword":"new-test-password","confirmPassword":"new-test-password"}`, http.StatusNoContent},
+	} {
+		if rec := send("PATCH", "/api/v1/admin/auth/me", tc.body); rec.Code != tc.want {
+			t.Fatalf("PATCH status %d, want %d: %s", rec.Code, tc.want, rec.Body.String())
+		}
+	}
+	if rec := send("POST", "/api/v1/admin/auth/login", `{"email":"changed@example.test","password":"new-test-password"}`); rec.Code != http.StatusOK {
+		t.Fatalf("login with updated credentials: %d", rec.Code)
+	}
+	if rec := send("POST", "/api/v1/admin/auth/login", `{"email":"changed@example.test","password":"Admin@123456"}`); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("old password should fail: %d", rec.Code)
+	}
+}
+
 func TestHealthEndpoints(t *testing.T) {
 	app, _, _ := setupTestApp(t)
 

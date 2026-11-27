@@ -547,15 +547,36 @@
   .solar-home .solar-product-photo { height: 124px; }
 }
 
-.product-search-dialog { width:min(calc(100% - 32px), 580px); max-height:calc(100dvh - 32px); margin:clamp(24px,12vh,120px) auto 0; border:1px solid #d9e5f3; border-radius:20px; background:#fff; color:#13365f; padding:clamp(18px,4vw,30px); box-shadow:0 24px 70px #082b5250; }
+.product-search-dialog { width:min(calc(100% - 32px), 620px); max-height:calc(100dvh - clamp(24px,12vh,120px) - 16px); margin:clamp(24px,12vh,120px) auto 0; border:1px solid #d9e5f3; border-radius:24px; background:#fff; color:#13365f; padding:0; box-shadow:0 24px 70px #082b5250; }
+.product-search-heading { display:flex; align-items:flex-start; gap:clamp(10px,2vw,16px); padding:clamp(16px,4vw,28px); background:linear-gradient(125deg,#edf5ff,#f9fbff 75%); border-bottom:1px solid #dce8f5; }
+.product-search-emblem { display:grid; flex:none; place-items:center; width:44px; height:44px; border-radius:14px; background:#dcecff; color:#124f93; }
+.product-search-body { padding:clamp(16px,4vw,28px); }
+.product-search-tip { margin:12px 0 16px; color:#425975; font-size:.8125rem; line-height:1.5; }
+.product-search-catalog { display:flex; align-items:center; gap:10px; min-height:44px; padding:10px 12px; border:1px solid #dce8f5; border-radius:12px; background:#f7faff; color:#164f92; font-size:.875rem; font-weight:650; }
+.product-search-catalog:hover { background:#eaf3ff; }
+.product-search-suggestions { margin-top:16px; }
+.product-search-suggestions h3 { margin-bottom:8px; font-size:.875rem; font-weight:700; }
+.product-search-suggestions ul { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.product-search-suggestions a { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:56px; padding:9px 12px; border:1px solid #dce8f5; border-radius:12px; color:#164f92; }
+.product-search-suggestions a:hover { background:#eef6ff; }
+.product-search-suggestions svg { flex:none; }
+.product-search-suggestions strong,.product-search-suggestions small { display:block; overflow-wrap:anywhere; }
+.product-search-suggestions strong { font-size:.8125rem; line-height:1.35; }
+.product-search-suggestions small,.product-search-status { color:#425975; font-size:.75rem; }
+.product-search-status { min-height:24px; }
+.solar-site .product-search-suggestions a:focus-visible { outline:2px solid #2874b6; outline-offset:2px; }
+@media(max-width:479px) { .product-search-suggestions ul { grid-template-columns:minmax(0,1fr); } }
+.product-search-catalog svg:last-child { margin-inline-start:auto; }
+.solar-site .product-search-dialog :is(.product-search-close,.product-search-catalog):focus-visible { outline:2px solid #2874b6; outline-offset:2px; }
 .product-search-dialog::backdrop { background:#071c3a9c; backdrop-filter:blur(4px); }
 .product-search-dialog[open] { animation:product-search-enter .18s ease-out both; }
 @keyframes product-search-enter { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:translateY(0); } }
 .product-search-form { display:flex; gap:.65rem; }
 .product-search-field { min-width:0; flex:1; display:flex; align-items:center; gap:.7rem; padding-inline: .85rem; border:1px solid #c8d9eb; border-radius:12px; background:#f7faff; color:#315f8d; }
-.product-search-field:focus-within { outline:2px solid #2874b6; outline-offset:1px; }
+.product-search-field:focus-within { border-color:#2874b6; background:#fff; box-shadow:0 0 0 3px #2874b625; }
 .product-search-field svg { flex-shrink:0; }
 .product-search-field input { min-width:0; width:100%; min-height:48px; background:transparent; color:#102d50; outline:none; font-size:16px; }
+.solar-site .product-search-field input:focus-visible { outline:none; }
 .product-search-form button { display:flex; align-items:center; justify-content:center; gap:.5rem; border-radius:12px; background:#0d4ea6; color:#fff; padding:.65rem 1rem; font-size:.875rem; font-weight:700; white-space:nowrap; }
 .product-search-form button:hover { background:#083974; }
 .product-search-form button:focus-visible { outline:2px solid #2874b6; outline-offset:2px; }

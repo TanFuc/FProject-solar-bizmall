@@ -2,6 +2,9 @@ package seed
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"net/mail"
 	"time"
 
 	"bmsolar-backend/internal/common/id"
@@ -13,6 +16,27 @@ import (
 )
 
 func SeedAll(db *gorm.DB, cfg *config.Config) error {
+	return seedAll(db, "admin@bmsolar.vn", "Admin@123456", true)
+}
+
+func Bootstrap(db *gorm.DB, email, password string) error {
+	address, err := mail.ParseAddress(email)
+	if err != nil || address.Address != email || len(password) < 12 || len(password) > 72 {
+		return errors.New("provide an admin email and a password of 12–72 bytes")
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		var users int64
+		if err := tx.Model(&models.User{}).Count(&users).Error; err != nil {
+			return err
+		}
+		if users != 0 {
+			return errors.New("bootstrap requires a database without user accounts")
+		}
+		return seedAll(tx, email, password, false)
+	})
+}
+
+func seedAll(db *gorm.DB, adminEmail, adminPassword string, demoAccounts bool) error {
 	now := time.Now().UTC()
 
 	// 1. Permissions & Roles
@@ -130,34 +154,52 @@ func SeedAll(db *gorm.DB, cfg *config.Config) error {
 	}
 
 	// 3. Admin Users
-	hash, _ := identity.HashPassword("Admin@123456")
+	hash, err := identity.HashPassword(adminPassword)
+	if err != nil {
+		return fmt.Errorf("hash admin password: %w", err)
+	}
 	adminUser := models.User{
 		ID:           id.New(),
-		Email:        "admin@bmsolar.vn",
+		Email:        adminEmail,
 		PasswordHash: hash,
 		DisplayName:  "BM SOLAR Administrator",
 		Status:       "active",
 	}
 	var existingUser models.User
 	if db.Where("email = ?", adminUser.Email).First(&existingUser).Error != nil {
-		db.Create(&adminUser)
-		db.Create(&models.UserRole{UserID: adminUser.ID, RoleID: dbAdminRole.ID})
+		if !demoAccounts {
+			dbAdminRole = models.Role{}
+			if err := db.Where("code = ?", "super_admin").First(&dbAdminRole).Error; err != nil {
+				return err
+			}
+		}
+		if err := db.Create(&adminUser).Error; err != nil {
+			return err
+		}
+		if err := db.Create(&models.UserRole{UserID: adminUser.ID, RoleID: dbAdminRole.ID}).Error; err != nil {
+			return err
+		}
 	} else {
 		adminUser = existingUser
 	}
 
-	salesHash, _ := identity.HashPassword("Sales@123456")
-	salesHCM := models.User{
-		ID:           id.New(),
-		Email:        "sales.hcm@bmsolar.vn",
-		PasswordHash: salesHash,
-		DisplayName:  "Tư vấn viên HCM",
-		BranchID:     &branchHCM.ID,
-		Status:       "active",
-	}
-	if db.Where("email = ?", salesHCM.Email).First(&models.User{}).Error != nil {
-		db.Create(&salesHCM)
-		db.Create(&models.UserRole{UserID: salesHCM.ID, RoleID: dbSalesRole.ID})
+	if demoAccounts {
+		salesHash, err := identity.HashPassword("Sales@123456")
+		if err != nil {
+			return err
+		}
+		salesHCM := models.User{
+			ID:           id.New(),
+			Email:        "sales.hcm@bmsolar.vn",
+			PasswordHash: salesHash,
+			DisplayName:  "Tư vấn viên HCM",
+			BranchID:     &branchHCM.ID,
+			Status:       "active",
+		}
+		if db.Where("email = ?", salesHCM.Email).First(&models.User{}).Error != nil {
+			db.Create(&salesHCM)
+			db.Create(&models.UserRole{UserID: salesHCM.ID, RoleID: dbSalesRole.ID})
+		}
 	}
 
 	// 4. Site Settings & Theme
@@ -422,116 +464,8 @@ func SeedAll(db *gorm.DB, cfg *config.Config) error {
 		}
 	}
 
-	// 11. Homepage CMS Page with Block Registry
-	homeBlocks := []map[string]any{
-		{
-			"id":         "blk_hero_1",
-			"type":       "heroCarousel",
-			"version":    1,
-			"enabled":    true,
-			"sortOrder":  1,
-			"visibility": "all",
-			"data": map[string]any{
-				"slides": []map[string]any{
-					{
-						"title":          "Giải Pháp Điện Mặt Trời & Lưu Trữ Năng Lượng Hàng Đầu",
-						"subtitle":       "Đồng hành cùng hàng ngàn hộ gia đình và doanh nghiệp Việt Nam chuyển đổi năng lượng xanh, bền vững và tiết kiệm",
-						"desktopMediaId": "hero_solar_desktop.webp",
-						"mobileMediaId":  "hero_solar_mobile.webp",
-						"overlayOpacity": 0.45,
-						"cta": map[string]any{
-							"label": "Nhận Tư Vấn & Báo Giá Miễn Phí",
-							"target": map[string]any{
-								"kind":    "leadForm",
-								"formKey": "consultation",
-							},
-						},
-					},
-				},
-			},
-		},
-		{
-			"id":         "blk_features_2",
-			"type":       "featureHighlights",
-			"version":    1,
-			"enabled":    true,
-			"sortOrder":  2,
-			"visibility": "all",
-			"data": map[string]any{
-				"items": []map[string]any{
-					{"iconToken": "shield-check", "label": "100% Thiết Bị Chính Hãng", "description": "Nhập khẩu trực tiếp từ các thương hiệu Tier 1 thế giới"},
-					{"iconToken": "award", "label": "Bảo Hành Hiệu Suất 25 Năm", "description": "Cam kết bảo dưỡng định kỳ và hỗ trợ kỹ thuật trọn đời"},
-					{"iconToken": "map-pin", "label": "Khảo Sát Tận Nơi Miễn Phí", "description": "Kỹ sư đo đạc kết cấu mái và thiết kế bản vẽ 3D chuyên sâu"},
-					{"iconToken": "zap", "label": "Thi Công Nhanh 2 - 3 Ngày", "description": "Quy trình tiêu chuẩn an toàn điện cao cấp, hòa lưới tức thì"},
-				},
-			},
-		},
-		{
-			"id":         "blk_audience_3",
-			"type":       "audienceShowcase",
-			"version":    1,
-			"enabled":    true,
-			"sortOrder":  3,
-			"visibility": "all",
-			"data": map[string]any{
-				"audienceCodes": []string{"household", "business", "industrial"},
-			},
-		},
-		{
-			"id":         "blk_categories_4",
-			"type":       "categoryShowcase",
-			"version":    1,
-			"enabled":    true,
-			"sortOrder":  4,
-			"visibility": "all",
-			"data": map[string]any{
-				"categoryIds": []string{catInverter.ID, catPanel.ID, catStorage.ID},
-				"displayMode": "grid",
-			},
-		},
-		{
-			"id":         "blk_lead_5",
-			"type":       "leadForm",
-			"version":    1,
-			"enabled":    true,
-			"sortOrder":  5,
-			"visibility": "all",
-			"data": map[string]any{
-				"headline":    "Đăng Ký Tư Vấn Khảo Sát Mái Miễn Phí",
-				"subheading":  "Đội ngũ kỹ sư BM SOLAR tại TP.HCM và Quy Nhơn sẵn sàng tư vấn giải pháp tối ưu cho công trình của bạn.",
-				"consentText": "Tôi đồng ý cho BM SOLAR liên hệ tư vấn theo Chính sách bảo mật thông tin.",
-			},
-		},
-	}
-	homeBlocksJSON, _ := json.Marshal(homeBlocks)
-
-	homePageID := id.New()
-	homeRevID := id.New()
-
-	homePage := models.Page{
-		ID:                     homePageID,
-		PageKey:                "home",
-		RouteSlug:              "/",
-		Title:                  "BM SOLAR — Giải Pháp Điện Mặt Trời & Lưu Trữ Uy Tín",
-		Locale:                 "vi-VN",
-		CurrentDraftRevisionID: &homeRevID,
-		PublishedRevisionID:    &homeRevID,
-		PublicationState:       "published",
-	}
-
-	homeRevision := models.PageRevision{
-		ID:         homeRevID,
-		PageID:     homePageID,
-		RevisionNo: 1,
-		BlocksJSON: string(homeBlocksJSON),
-		SeoJSON:    strPtr(`{"metaTitle":"BM SOLAR — Lắp Đặt Điện Mặt Trời Chính Hãng","metaDescription":"BM SOLAR cung cấp giải pháp điện mặt trời áp mái hộ gia đình, doanh nghiệp và nhà xưởng với thiết bị Tier 1, bảo hành 25 năm.","robots":"index,follow"}`),
-		CreatedBy:  &adminUser.ID,
-	}
-
-	var existingHomePage models.Page
-	if db.Where("page_key = 'home'").First(&existingHomePage).Error != nil {
-		db.Create(&homePage)
-		db.Create(&homeRevision)
+	if err := SeedHomepage(db, &adminUser.ID, []string{catInverter.ID, catPanel.ID, catStorage.ID}); err != nil {
+		return err
 	}
 
 	// 12. Solutions
@@ -625,4 +559,131 @@ func SeedAll(db *gorm.DB, cfg *config.Config) error {
 
 func strPtr(s string) *string {
 	return &s
+}
+
+// SeedHomepage creates a published homepage only when the Vietnamese page is absent.
+func SeedHomepage(db *gorm.DB, authorID *string, categoryIDs []string) error {
+	var page models.Page
+	err := db.Where("page_key = ? AND locale = ?", "home", "vi-VN").First(&page).Error
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+	// 11. Homepage CMS Page with Block Registry
+	homeBlocks := []map[string]any{
+		{
+			"id":         "blk_hero_1",
+			"type":       "heroCarousel",
+			"version":    1,
+			"enabled":    true,
+			"sortOrder":  1,
+			"visibility": "all",
+			"data": map[string]any{
+				"slides": []map[string]any{
+					{
+						"title":          "Giải Pháp Điện Mặt Trời & Lưu Trữ Năng Lượng Hàng Đầu",
+						"subtitle":       "Đồng hành cùng hàng ngàn hộ gia đình và doanh nghiệp Việt Nam chuyển đổi năng lượng xanh, bền vững và tiết kiệm",
+						"desktopMediaId": "hero_solar_desktop.webp",
+						"mobileMediaId":  "hero_solar_mobile.webp",
+						"overlayOpacity": 0.45,
+						"cta": map[string]any{
+							"label": "Nhận Tư Vấn & Báo Giá Miễn Phí",
+							"target": map[string]any{
+								"kind":    "leadForm",
+								"formKey": "consultation",
+							},
+						},
+					},
+				},
+			},
+		},
+		{
+			"id":         "blk_features_2",
+			"type":       "featureHighlights",
+			"version":    1,
+			"enabled":    true,
+			"sortOrder":  2,
+			"visibility": "all",
+			"data": map[string]any{
+				"items": []map[string]any{
+					{"iconToken": "shield-check", "label": "100% Thiết Bị Chính Hãng", "description": "Nhập khẩu trực tiếp từ các thương hiệu Tier 1 thế giới"},
+					{"iconToken": "award", "label": "Bảo Hành Hiệu Suất 25 Năm", "description": "Cam kết bảo dưỡng định kỳ và hỗ trợ kỹ thuật trọn đời"},
+					{"iconToken": "map-pin", "label": "Khảo Sát Tận Nơi Miễn Phí", "description": "Kỹ sư đo đạc kết cấu mái và thiết kế bản vẽ 3D chuyên sâu"},
+					{"iconToken": "zap", "label": "Thi Công Nhanh 2 - 3 Ngày", "description": "Quy trình tiêu chuẩn an toàn điện cao cấp, hòa lưới tức thì"},
+				},
+			},
+		},
+		{
+			"id":         "blk_audience_3",
+			"type":       "audienceShowcase",
+			"version":    1,
+			"enabled":    true,
+			"sortOrder":  3,
+			"visibility": "all",
+			"data": map[string]any{
+				"audienceCodes": []string{"household", "business", "industrial"},
+			},
+		},
+		{
+			"id":         "blk_categories_4",
+			"type":       "categoryShowcase",
+			"version":    1,
+			"enabled":    true,
+			"sortOrder":  4,
+			"visibility": "all",
+			"data": map[string]any{
+				"categoryIds": categoryIDs,
+				"displayMode": "grid",
+			},
+		},
+		{
+			"id":         "blk_lead_5",
+			"type":       "leadForm",
+			"version":    1,
+			"enabled":    true,
+			"sortOrder":  5,
+			"visibility": "all",
+			"data": map[string]any{
+				"headline":    "Đăng Ký Tư Vấn Khảo Sát Mái Miễn Phí",
+				"subheading":  "Đội ngũ kỹ sư BM SOLAR tại TP.HCM và Quy Nhơn sẵn sàng tư vấn giải pháp tối ưu cho công trình của bạn.",
+				"consentText": "Tôi đồng ý cho BM SOLAR liên hệ tư vấn theo Chính sách bảo mật thông tin.",
+			},
+		},
+	}
+	homeBlocksJSON, err := json.Marshal(homeBlocks)
+	if err != nil {
+		return err
+	}
+
+	homePageID := id.New()
+	homeRevID := id.New()
+
+	homePage := models.Page{
+		ID:                     homePageID,
+		PageKey:                "home",
+		RouteSlug:              "/",
+		Title:                  "BM SOLAR — Giải Pháp Điện Mặt Trời & Lưu Trữ Uy Tín",
+		Locale:                 "vi-VN",
+		CurrentDraftRevisionID: &homeRevID,
+		PublishedRevisionID:    &homeRevID,
+		PublicationState:       "published",
+	}
+
+	homeRevision := models.PageRevision{
+		ID:         homeRevID,
+		PageID:     homePageID,
+		RevisionNo: 1,
+		BlocksJSON: string(homeBlocksJSON),
+		SeoJSON:    strPtr(`{"metaTitle":"BM SOLAR — Lắp Đặt Điện Mặt Trời Chính Hãng","metaDescription":"BM SOLAR cung cấp giải pháp điện mặt trời áp mái hộ gia đình, doanh nghiệp và nhà xưởng với thiết bị Tier 1, bảo hành 25 năm.","robots":"index,follow"}`),
+		CreatedBy:  authorID,
+	}
+
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&homePage).Error; err != nil {
+			return err
+		}
+		return tx.Create(&homeRevision).Error
+	})
 }

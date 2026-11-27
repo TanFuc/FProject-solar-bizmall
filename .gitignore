@@ -21,6 +21,7 @@ lerna-debug.log*
 out/
 build/
 dist/
+/artifact/
 .swc/
 next-env.d.ts.bak
 *.tsbuildinfo

@@ -9,6 +9,33 @@ servers:
   - url: http://localhost:3001/api/v1
     description: Local development server
 paths:
+  /admin/seo/automatic-keywords:
+    get:
+      operationId: listAutomaticKeywords
+      tags: [Admin SEO]
+      security:
+        - BearerAuth: []
+      summary: Paginated suggestions automatically saved with content
+      parameters:
+        - { in: query, name: page, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: pageSize, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Keywords and hashtags with entity kind, entity ID, title and update date
+  /admin/seo/{entityKind}/{entityId}/keywords:
+    get:
+      operationId: getAutomaticKeywords
+      tags: [Admin SEO]
+      security:
+        - BearerAuth: []
+      parameters:
+        - { in: path, name: entityKind, required: true, schema: { type: string } }
+        - { in: path, name: entityId, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Persisted automatic keyword and hashtag suggestions
+        '404':
+          description: Suggestions have not been generated for this content
   /public/site-shell:
     get:
       operationId: getPublicSiteShell
@@ -321,6 +348,34 @@ paths:
       responses:
         '200':
           description: Current user info
+    patch:
+      operationId: updateAdminMe
+      tags: [Admin Auth]
+      security:
+        - BearerAuth: []
+      summary: Update current account and optionally change its password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, displayName, currentPassword]
+              properties:
+                email: { type: string, format: email, maxLength: 120 }
+                displayName: { type: string, maxLength: 100 }
+                currentPassword: { type: string, writeOnly: true }
+                newPassword: { type: string, writeOnly: true }
+                confirmPassword: { type: string, writeOnly: true }
+      responses:
+        '204':
+          description: Account updated
+        '400':
+          description: Invalid profile or password confirmation
+        '403':
+          description: Current password rejected
+        '409':
+          description: Duplicate email or concurrent update
   /admin/pages:
     get:
       operationId: adminListPages

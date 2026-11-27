@@ -6,6 +6,7 @@ const nextConfig = {
   experimental: { cpus: 2 },
   distDir: process.env.NEXT_BUILD_DIR || '.next',
   images: {
+    unoptimized: process.env.NEXT_IMAGE_UNOPTIMIZED === 'true',
     remotePatterns: [
  {protocol:'https',hostname:'images.bizmallgroup.com',pathname:'/**'},
       {

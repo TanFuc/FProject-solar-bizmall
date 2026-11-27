@@ -53,6 +53,15 @@ func Connect(cfg *config.Config, log *slog.Logger) (*gorm.DB, error) {
 	sqlDB.SetMaxIdleConns(10)
 	sqlDB.SetMaxOpenConns(50)
 	sqlDB.SetConnMaxLifetime(time.Hour)
+	if cfg.DBMaxOpenConns != nil {
+		sqlDB.SetMaxOpenConns(*cfg.DBMaxOpenConns)
+	}
+	if cfg.DBMaxIdleConns != nil {
+		sqlDB.SetMaxIdleConns(*cfg.DBMaxIdleConns)
+	}
+	if cfg.DBConnLifetimeMinutes != nil {
+		sqlDB.SetConnMaxLifetime(time.Duration(*cfg.DBConnLifetimeMinutes) * time.Minute)
+	}
 
 	// Run automigrations
 	if err := AutoMigrate(db); err != nil {
@@ -113,6 +122,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&models.MediaAsset{},
 		&models.MediaVariant{},
 		&models.SeoMetadata{},
+		&models.KeywordSuggestion{},
 		&models.SeoRedirect{},
 		&models.SeoJob{},
 		&models.SeoGenerationDraft{},

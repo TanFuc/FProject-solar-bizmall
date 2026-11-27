@@ -193,7 +193,7 @@ export default async function ProductsPage({ searchParams }: Props) {
           {/* Catalog listing area */}
           <div>
             <div className="mb-4">
-              <ProductSearchForm id="catalog-search-query" english={visuals.page.locale === "en-US"} query={resolvedSearchParams.q} />
+              <ProductSearchForm id="catalog-search-query" english={visuals.page.locale === "en-US"} query={resolvedSearchParams.q} preserveScroll />
             </div>
             <div className="solar-catalog-toolbar">
               <div className="flex items-center gap-3">

@@ -24,9 +24,10 @@ export interface BrandSummary {
   logoUrl?: string;
 }
 
-const browserApi = process.env.NEXT_PUBLIC_API_BASE_URL || "http://localhost:3001";
-const apiOrigin = (typeof window === "undefined" ? process.env.BMSOLAR_BACKEND_URL || browserApi : browserApi).replace(/\/$/, "");
-export const API_BASE_URL = apiOrigin.endsWith("/api/v1") ? apiOrigin : apiOrigin + "/api/v1";
+const API_PATH = "/api/v1";
+const backendOrigin = process.env.BMSOLAR_BACKEND_URL || "http://127.0.0.1:3001";
+export const API_BASE_URL =
+  typeof window === "undefined" ? new URL(API_PATH, backendOrigin).toString() : API_PATH;
 
 // Bounded in-memory cache for truly shared stable public catalog metadata (TTL: 30 seconds)
 // CMS pages and SiteShell rely strictly on in-flight de-duplication per render and are not cached here.

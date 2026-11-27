@@ -798,7 +798,7 @@ API nạp toàn bộ thông tin thương hiệu, menu, footer, và cấu hình n
 ```json
 {
   "email": "admin@bmsolar.vn",
-  "password": "Admin@123456"
+  "password": "<your-admin-password>"
 }
 ```
 - **Phản hồi Thành công (`200 OK`):**

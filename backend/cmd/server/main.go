@@ -31,6 +31,8 @@ import (
 )
 
 func main() {
+	seedHome := len(os.Args) == 2 && os.Args[1] == "seed-home"
+	bootstrap := len(os.Args) == 2 && os.Args[1] == "bootstrap"
 	cfg := config.Load()
 	if cfg.Env == "production" {
 		access := os.Getenv("JWT_ACCESS_SECRET")
@@ -68,6 +70,17 @@ func main() {
 
 	// 2. Application Instance Lock (if configured)
 	var lockFile *os.File
+	releaseInstanceLock := func() {
+		if lockFile == nil {
+			return
+		}
+		_ = lockFile.Close()
+		if err := os.Remove(cfg.AppInstanceLockPath); err != nil {
+			logger.Warn("instance_lock_release_failed", slog.String("path", cfg.AppInstanceLockPath), slog.Any("error", err))
+			return
+		}
+		logger.Info("instance_lock_released", slog.String("path", cfg.AppInstanceLockPath))
+	}
 	if cfg.AppInstanceLockPath != "" {
 		f, err := os.OpenFile(cfg.AppInstanceLockPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 		if err != nil {
@@ -96,7 +109,23 @@ func main() {
 	db, err := database.Connect(cfg, logger)
 	if err != nil {
 		logger.Error("failed_to_initialize_database", slog.Any("error", err))
+		releaseInstanceLock()
 		os.Exit(1)
+	}
+	if seedHome || bootstrap {
+		var err error
+		if bootstrap {
+			err = seed.Bootstrap(db, os.Getenv("BMSOLAR_ADMIN_EMAIL"), os.Getenv("BMSOLAR_ADMIN_PASSWORD"))
+		} else {
+			err = seed.SeedHomepage(db, nil, []string{})
+		}
+		releaseInstanceLock()
+		if err != nil {
+			logger.Error("seed_failed", slog.Any("error", err))
+			os.Exit(1)
+		}
+		logger.Info("seed_complete")
+		return
 	}
 
 	// Baseline seeding for solutions, contact channels & navigation submenus
@@ -242,9 +271,5 @@ func main() {
 	}
 
 	// Release instance lock if acquired
-	if lockFile != nil {
-		_ = lockFile.Close()
-		_ = os.Remove(cfg.AppInstanceLockPath)
-		logger.Info("instance_lock_released", slog.String("path", cfg.AppInstanceLockPath))
-	}
+	releaseInstanceLock()
 }

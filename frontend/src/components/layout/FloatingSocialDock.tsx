@@ -17,8 +17,7 @@ export function FloatingSocialDock({ initialChannels = [] }: FloatingSocialDockP
     let isMounted = true;
     async function loadFreshChannels() {
       try {
-        const apiOrigin = (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
-        const url = `${apiOrigin.endsWith('/api/v1') ? apiOrigin : `${apiOrigin}/api/v1`}/public/contact-channels?_t=${Date.now()}`;
+        const url = `/api/v1/public/contact-channels?_t=${Date.now()}`;
         const res = await fetch(url, { cache: 'no-store' });
         if (res.ok) {
           const json = await res.json();

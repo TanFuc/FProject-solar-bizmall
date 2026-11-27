@@ -1,6 +1,7 @@
 package projects
 
 import (
+	"bmsolar-backend/internal/common/keywords"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -413,6 +414,9 @@ func (h *Handler) AdminCreateProject(w http.ResponseWriter, r *http.Request) {
 		for _, pID := range req.ProductIDs {
 			tx.Create(&models.ProjectProduct{ProjectID: projID, ProductID: pID})
 		}
+		if err := keywords.Save(tx, "project", proj.ID, proj.Title, proj.Summary, keywords.Document(keywords.Optional(proj.BodyJSON))); err != nil {
+			return err
+		}
 		return identity.AuditContentWrite(tx, r.Context(), "create", "project", proj.ID)
 	})
 
@@ -462,6 +466,9 @@ func (h *Handler) AdminUpdateProject(w http.ResponseWriter, r *http.Request) {
 	proj.ID = id
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&proj).Error; err != nil {
+			return err
+		}
+		if err := keywords.Save(tx, "project", proj.ID, proj.Title, proj.Summary, keywords.Document(keywords.Optional(proj.BodyJSON))); err != nil {
 			return err
 		}
 		return identity.AuditContentWrite(tx, r.Context(), "update", "project", proj.ID)

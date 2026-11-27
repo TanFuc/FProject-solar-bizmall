@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"bmsolar-backend/internal/common/keywords"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -399,7 +400,12 @@ func (h *Handler) AdminCreateCategory(w http.ResponseWriter, r *http.Request) {
 		c.Status = "published"
 	}
 
-	if err := h.db.Create(&c).Error; err != nil {
+	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&c).Error; err != nil {
+			return err
+		}
+		return keywords.Save(tx, "category", c.ID, c.Name, keywords.Optional(c.Description))
+	}); err != nil {
 		errors.WriteJSON(w, r, errors.Conflict("CATEGORY_EXISTS", "Category slug already exists"))
 		return
 	}
@@ -418,7 +424,15 @@ func (h *Handler) AdminUpdateCategory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_ = json.NewDecoder(r.Body).Decode(&existing)
-	h.db.Save(&existing)
+	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(&existing).Error; err != nil {
+			return err
+		}
+		return keywords.Save(tx, "category", existing.ID, existing.Name, keywords.Optional(existing.Description))
+	}); err != nil {
+		errors.WriteJSON(w, r, errors.Internal("Failed to save content"))
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": existing})
@@ -462,7 +476,12 @@ func (h *Handler) AdminCreateBrand(w http.ResponseWriter, r *http.Request) {
 		b.Slug = slug.Make(b.Name)
 	}
 
-	if err := h.db.Create(&b).Error; err != nil {
+	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&b).Error; err != nil {
+			return err
+		}
+		return keywords.Save(tx, "brand", b.ID, b.Name, keywords.Optional(b.Description))
+	}); err != nil {
 		errors.WriteJSON(w, r, errors.Conflict("BRAND_EXISTS", "Brand slug already exists"))
 		return
 	}
@@ -481,7 +500,15 @@ func (h *Handler) AdminUpdateBrand(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_ = json.NewDecoder(r.Body).Decode(&existing)
-	h.db.Save(&existing)
+	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(&existing).Error; err != nil {
+			return err
+		}
+		return keywords.Save(tx, "brand", existing.ID, existing.Name, keywords.Optional(existing.Description))
+	}); err != nil {
+		errors.WriteJSON(w, r, errors.Internal("Failed to save content"))
+		return
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": existing})
@@ -598,6 +625,9 @@ func (h *Handler) AdminCreateProduct(w http.ResponseWriter, r *http.Request) {
 				SortOrder: idx,
 			})
 		}
+		if err := keywords.Save(tx, "product", prod.ID, prod.Name, prod.SKU, prod.Summary, keywords.Document(prod.Description)); err != nil {
+			return err
+		}
 		return identity.AuditContentWrite(tx, r.Context(), "create", "product", prod.ID)
 	})
 
@@ -643,6 +673,9 @@ func (h *Handler) AdminUpdateProduct(w http.ResponseWriter, r *http.Request) {
 	prod.ID = prodID
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&prod).Error; err != nil {
+			return err
+		}
+		if err := keywords.Save(tx, "product", prod.ID, prod.Name, prod.SKU, prod.Summary, keywords.Document(prod.Description)); err != nil {
 			return err
 		}
 		return identity.AuditContentWrite(tx, r.Context(), "update", "product", prod.ID)

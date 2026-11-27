@@ -37,23 +37,16 @@ export function constructMetadata({
   canonicalPath = '/',
   contentLocale = 'vi-VN',
   englishAvailable = false,
-  ogImage = '/images/logo.png',
-  keywords = [
-    'điện mặt trời BM Solar',
-    'lắp điện mặt trời Quy Nhơn',
-    'lắp điện mặt trời TP.HCM',
-    'inverter hybrid deye',
-    'tấm pin canadian solar 550w',
-    'pin lưu trữ lithium BESS',
-    'tổng thầu EPC solar',
-  ],
+  ogImage = '/images/social-bm-solar.png',
   noIndex = false,
 }: SEOProps = {}): Metadata {
   const cleanPath = canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`;
   const vietnameseUrl = `${SITE_URL}${cleanPath === '/' ? '' : cleanPath.replace(/\/$/, '')}`;
   const englishUrl = cleanPath === "/" ? vietnameseUrl + "/en" : vietnameseUrl + "?lang=en";
   const canonicalUrl = contentLocale === "en-US" && englishAvailable ? englishUrl : vietnameseUrl;
-  const imageUrl = ogImage.startsWith('http') ? ogImage : `${SITE_URL}${ogImage.startsWith('/') ? '' : '/'}${ogImage}`;
+  const fallbackImage = '/images/social-bm-solar.png';
+  const image = ogImage === '/images/logo.png' || ogImage === SITE_URL + '/images/logo.png' ? fallbackImage : ogImage;
+  const imageUrl = new URL(image, SITE_URL).toString();
 
   // Prevent title/template duplication: remove trailing ' | BM SOLAR...' from child page titles
   const cleanTitle = title.replace(/\s*\|\s*BM\s+SOLAR(?:\s+Việt\s+Nam)?$/i, '').trim();
@@ -66,7 +59,6 @@ export function constructMetadata({
       template: '%s | BM SOLAR Việt Nam',
     },
     description,
-    keywords,
     icons: {
       icon: [
         { url: '/favicon.ico', sizes: 'any' },
@@ -94,8 +86,7 @@ export function constructMetadata({
       images: [
         {
           url: imageUrl,
-          width: 1200,
-          height: 630,
+          ...(image === fallbackImage ? { width: 1200, height: 630 } : {}),
           alt: effectiveTitle,
         },
       ],

@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { ProductSpecifications } from './ProductSpecifications';
 import MediaManager from '@/components/admin/MediaManager';
 import { AdminContentNavigation } from '@/components/admin/AdminContentNavigation';
+import { HomeBannerEditor } from '@/components/admin/HomeBannerEditor';
+import { AccountEditor } from '@/components/admin/AccountEditor';
+import { KeywordResearch } from '@/components/admin/KeywordResearch';
 import Image from 'next/image';
 import { replaceDocument } from '@/lib/api/content-body';
 import { RichContentEditor } from '@/components/admin/RichContentEditor';
@@ -260,7 +263,7 @@ const TAB_TITLES: Record<string, string> = {
   settings: 'CMS Cache & Trạng Thái',
 };
 
-export default function AdminDashboard({ section }: { section?: "about" | "media" }) {
+export default function AdminDashboard({ section }: { section?: "about" | "media" | "banner" | "account" | "seo" }) {
   const [checkingSession, setCheckingSession] = useState(true);
   const [token, setToken] = useState<string | null>(null);
   const [email, setEmail] = useState('admin@bmsolar.vn');
@@ -1803,9 +1806,6 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-brand-primary text-slate-800"
                 placeholder="••••••••••••"
               />
-              <p className="text-[11px] text-slate-400 mt-1">
-                Mật khẩu mặc định hệ thống: <code>Admin@123456</code>
-              </p>
             </div>
 
             <button
@@ -1869,7 +1869,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
               <span className="font-medium text-white/50">Hệ Thống</span>
               <span className="text-white/30">/</span>
               <span className="font-bold text-white bg-white/10 border border-white/15 px-3 py-1 rounded-lg backdrop-blur-xs shadow-xs">
-                {section === 'about' ? 'Giới thiệu' : section === 'media' ? 'Ảnh & nội dung' : TAB_TITLES[activeTab]}
+                {section === 'seo' ? 'Từ khóa & hashtag' : section === 'account' ? 'Tài khoản của tôi' : section === 'banner' ? 'Banner trang chủ' : section === 'about' ? 'Giới thiệu' : section === 'media' ? 'Ảnh & nội dung' : TAB_TITLES[activeTab]}
               </span>
             </div>
           </div>
@@ -1931,9 +1931,9 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       </div>
 
       {/* ==================== 2. MAIN LAYOUT CONTAINER ==================== */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex min-h-0 flex-col overflow-hidden md:flex-row">
         {/* SIDEBAR NAVIGATION */}
-        <aside className="w-64 bg-white border-r border-slate-200 flex flex-col shrink-0 select-none shadow-xs">
+        <aside className="max-h-44 w-full bg-white border-r border-slate-200 flex flex-col shrink-0 select-none shadow-xs md:max-h-none md:w-64">
           <div className="p-4 border-b border-slate-100">
             <p className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Bảng Điều Hành</p>
             <p className="text-sm font-extrabold text-slate-900 mt-0.5">BMSOLAR Admin Console</p>
@@ -2156,7 +2156,10 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
 
         {/* CONTENT BODY */}
         <main className="min-w-0 flex-1 overflow-y-auto bg-slate-50 p-4 md:p-6">
-          {section && <MediaManager key={section} aboutOnly={section === "about"} token={token} />}
+          {section === 'seo' ? <KeywordResearch getToken={ensureValidToken} /> :
+            section === 'account' ? <AccountEditor getToken={ensureValidToken} onSaved={profile => setEmail(profile.email)} /> :
+            section === 'banner' ? <HomeBannerEditor getToken={ensureValidToken} /> :
+            section && <MediaManager key={section} aboutOnly={section === "about"} token={token} />}
           {/* Status Message Banner */}
           {revalidateStatus && (
             <div className="mb-5 p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 flex items-center justify-between shadow-xs animate-in fade-in duration-200">

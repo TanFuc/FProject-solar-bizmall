@@ -41,6 +41,8 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 		pr.Use(identity.RequirePermission("seo.metadata.manage"))
 
 		pr.Get("/admin/seo/{entityKind}/{entityId}", h.GetSeoMetadata)
+		pr.Get("/admin/seo/{entityKind}/{entityId}/keywords", h.GetAutomaticKeywords)
+		pr.Get("/admin/seo/automatic-keywords", h.ListAutomaticKeywords)
 		pr.Put("/admin/seo/{entityKind}/{entityId}", h.UpdateSeoMetadata)
 
 		// Redirects

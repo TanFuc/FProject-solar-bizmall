@@ -63,13 +63,7 @@ go test -v ./test/...
 ```bash
 go run ./cmd/seed
 ```
-Tạo sẵn tài khoản quản trị:
-- **Email:** `admin@bmsolar.vn`
-- **Mật khẩu:** `Admin@123456`
-
-Tài khoản nhân viên kinh doanh HCM:
-- **Email:** `sales.hcm@bmsolar.vn`
-- **Mật khẩu:** `Sales@123456`
+Lệnh trên dành cho môi trường phát triển. Trên Plesk production, dùng `bash start-backend.sh bootstrap` để tự đặt email và mật khẩu quản trị.
 
 ### 3. Khởi động Backend API
 ```bash

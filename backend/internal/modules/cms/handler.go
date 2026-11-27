@@ -1,6 +1,7 @@
 package cms
 
 import (
+	"bmsolar-backend/internal/common/keywords"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -1109,6 +1110,9 @@ func (h *Handler) CreatePage(w http.ResponseWriter, r *http.Request) {
 		if err := tx.Create(&rev).Error; err != nil {
 			return err
 		}
+		if err := keywords.Save(tx, "page", page.ID, page.Title, keywords.Document(rev.BlocksJSON)); err != nil {
+			return err
+		}
 		return identity.AuditContentWrite(tx, r.Context(), "create", "page", page.ID)
 	})
 
@@ -1158,7 +1162,24 @@ func (h *Handler) UpdatePage(w http.ResponseWriter, r *http.Request) {
 		page.RouteSlug = input.RouteSlug
 	}
 
-	h.db.Save(&page)
+	if err := h.db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Save(&page).Error; err != nil {
+			return err
+		}
+		var revision models.PageRevision
+		if page.CurrentDraftRevisionID != nil {
+			if err := tx.First(&revision, "id = ?", *page.CurrentDraftRevisionID).Error; err != nil {
+				return err
+			}
+		}
+		if err := keywords.Save(tx, "page", page.ID, page.Title, keywords.Document(revision.BlocksJSON)); err != nil {
+			return err
+		}
+		return identity.AuditContentWrite(tx, r.Context(), "update", "page", page.ID)
+	}); err != nil {
+		errors.WriteJSON(w, r, errors.Internal("Failed to update page"))
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"data": page,
@@ -1215,6 +1236,13 @@ func (h *Handler) CreatePageRevision(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if err := tx.Model(&models.Page{}).Where("id = ?", pageID).Update("current_draft_revision_id", revID).Error; err != nil {
+			return err
+		}
+		var page models.Page
+		if err := tx.First(&page, "id = ?", pageID).Error; err != nil {
+			return err
+		}
+		if err := keywords.Save(tx, "page", pageID, page.Title, keywords.Document(newRev.BlocksJSON)); err != nil {
 			return err
 		}
 		return identity.AuditContentWrite(tx, r.Context(), "save_revision", "page", pageID)

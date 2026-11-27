@@ -1,11 +1,14 @@
 import Link from 'next/link';
-import { FileText, Images, LayoutDashboard } from 'lucide-react';
+import { FileText, Images, LayoutDashboard, UserRound } from 'lucide-react';
 
-export function AdminContentNavigation({ current, showDashboard = false }: { current?: 'about' | 'media'; showDashboard?: boolean }) {
+export function AdminContentNavigation({ current, showDashboard = false }: { current?: 'about' | 'media' | 'banner' | 'account' | 'seo'; showDashboard?: boolean }) {
   const items = [
     ...(showDashboard ? [{ key: 'dashboard', href: '/admin', label: 'Bảng điều khiển', Icon: LayoutDashboard }] : []),
     { key: 'about', href: '/admin/gioi-thieu', label: 'Giới thiệu', Icon: FileText },
+    { key: 'banner', href: '/admin/banner', label: 'Banner trang chủ', Icon: Images },
     { key: 'media', href: '/admin/media', label: 'Ảnh & nội dung', Icon: Images },
+    { key: 'account', href: '/admin/tai-khoan', label: 'Tài khoản của tôi', Icon: UserRound },
+    { key: 'seo', href: '/admin/seo', label: 'Từ khóa & hashtag', Icon: FileText },
   ];
   return <div className="mb-2 space-y-1">
     <p className="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">Nội dung website</p>

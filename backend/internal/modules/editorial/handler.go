@@ -1,6 +1,7 @@
 package editorial
 
 import (
+	"bmsolar-backend/internal/common/keywords"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -359,6 +360,9 @@ func (h *Handler) AdminCreateArticle(w http.ResponseWriter, r *http.Request) {
 				TagID:      tID,
 			})
 		}
+		if err := keywords.Save(tx, "article", article.ID, article.Title, article.Excerpt, keywords.Document(article.BodyJSON)); err != nil {
+			return err
+		}
 		return identity.AuditContentWrite(tx, r.Context(), "create", "article", article.ID)
 	})
 
@@ -411,6 +415,9 @@ func (h *Handler) AdminUpdateArticle(w http.ResponseWriter, r *http.Request) {
 	article.ID = id
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&article).Error; err != nil {
+			return err
+		}
+		if err := keywords.Save(tx, "article", article.ID, article.Title, article.Excerpt, keywords.Document(article.BodyJSON)); err != nil {
 			return err
 		}
 		return identity.AuditContentWrite(tx, r.Context(), "update", "article", article.ID)

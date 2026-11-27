@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
@@ -8,7 +8,7 @@ import { NavigationItemTree } from '@/types/bmsolar-api';
 import { useBranch } from '@/lib/contacts/branchContext';
 import { useTranslation } from '@/lib/i18n';
 import { resolveInternalRoute } from '@/lib/utils/routes';
-import { Menu, ChevronDown, Search, ArrowRight, X } from 'lucide-react';
+import { Menu, ChevronDown, Search, ArrowRight, X, LayoutGrid } from 'lucide-react';
 import { ProductSearchForm } from '@/components/ui/ProductSearchForm';
 import { MobileDrawer } from './MobileDrawer';
 import { useMobileDrawerState } from './mobileDrawerState';
@@ -22,6 +22,7 @@ interface HeaderProps {
 export function Header({ navigation, brand }: HeaderProps) {
   const { isOpen: isDrawerOpen, open: openDrawer, close: closeDrawer } = useMobileDrawerState();
   const searchDialog = useRef<HTMLDialogElement>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
   const searchTrigger = useRef<HTMLButtonElement>(null);
   const { openConsultationModal } = useBranch();
   const { isEnglish } = useTranslation();
@@ -38,20 +39,32 @@ export function Header({ navigation, brand }: HeaderProps) {
   return (
     <>
       <dialog ref={searchDialog} className="product-search-dialog" aria-labelledby="solar-search-heading"
-        onClose={() => searchTrigger.current?.focus()}
+        onClose={() => { setSearchOpen(false); searchTrigger.current?.focus(); }}
         onClick={event => { if (event.target === event.currentTarget) {
           const box = event.currentTarget.getBoundingClientRect();
           if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) event.currentTarget.close();
         } }}>
-        <div className="mb-5 flex items-start justify-between gap-3">
-          <div>
+        <div className="product-search-heading">
+          <span className="product-search-emblem"><Search size={23} aria-hidden="true" /></span>
+          <div className="min-w-0 flex-1">
             <h2 id="solar-search-heading" className="text-xl font-extrabold sm:text-2xl">{isEnglish ? 'Search products' : 'Tìm kiếm sản phẩm'}</h2>
             <p className="mt-1 text-sm text-slate-600">{isEnglish ? 'Search by product name or model number.' : 'Tra cứu theo tên sản phẩm hoặc mã model.'}</p>
           </div>
-          <button type="button" className="grid size-10 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-700 hover:bg-slate-200 focus-visible:ring-2 focus-visible:ring-brand-primary"
+          <button type="button" className="product-search-close grid size-10 shrink-0 place-items-center rounded-full bg-white text-slate-700 hover:bg-slate-100"
             aria-label={isEnglish ? 'Close search' : 'Đóng tìm kiếm'} onClick={() => searchDialog.current?.close()}><X size={19} aria-hidden="true" /></button>
         </div>
-        <ProductSearchForm english={isEnglish} id="solar-search-query" />
+        <div className="product-search-body">
+          <ProductSearchForm english={isEnglish} id="solar-search-query" suggestions={searchOpen}
+            onNavigate={() => searchDialog.current?.close()} />
+          <p className="product-search-tip">
+            {isEnglish ? 'For a more precise result, enter the model number exactly as printed on the device.' : 'Để tìm chính xác hơn, nhập mã model như trên tem thiết bị.'}
+          </p>
+          <Link href={isEnglish ? '/san-pham?lang=en' : '/san-pham'} className="product-search-catalog" onClick={() => searchDialog.current?.close()}>
+            <LayoutGrid size={17} aria-hidden="true" />
+            {isEnglish ? 'Browse all products' : 'Xem toàn bộ sản phẩm'}
+            <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </div>
       </dialog>
 
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-100 shadow-xs transition-all relative">
@@ -153,6 +166,7 @@ export function Header({ navigation, brand }: HeaderProps) {
               aria-haspopup="dialog"
               onClick={() => {
                 searchDialog.current?.showModal();
+                setSearchOpen(true);
                 searchDialog.current?.querySelector<HTMLInputElement>("input[type=search]")?.focus();
               }}
               className="p-2.5 rounded-full text-slate-600 hover:text-brand-primary hover:bg-slate-100 transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary"

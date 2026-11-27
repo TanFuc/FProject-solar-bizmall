@@ -35,6 +35,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Group(func(pr chi.Router) {
 		pr.Use(RequireAuth(h.cfg))
 		pr.Get("/admin/auth/me", h.Me)
+		pr.Patch("/admin/auth/me", h.UpdateMe)
 
 		pr.Group(func(ur chi.Router) {
 			ur.Use(RequirePermission("identity.user.manage"))
@@ -181,9 +182,14 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var account models.User
+	if err := h.db.Preload("Roles.Permissions").Where("id = ? AND status = ?", user.ID, "active").First(&account).Error; err != nil {
+		errors.WriteJSON(w, r, errors.Unauthorized("Account unavailable"))
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
-		"data": user,
+		"data": BuildAuthUser(&account),
 	})
 }
 

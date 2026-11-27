@@ -81,7 +81,7 @@ func (h *Handler) hydrateMedia(blocks []Block) error {
 		for j := range data.Slides {
 			slide := &data.Slides[j]
 			if slide.DesktopMediaID != "" {
-				url, err := media.ResolvePublicURL(h.db, h.cfg, slide.DesktopMediaID)
+				url, err := media.ResolveVariantURL(h.db, h.cfg, slide.DesktopMediaID, "large")
 				if err != nil {
 					return err
 				}
@@ -89,8 +89,12 @@ func (h *Handler) hydrateMedia(blocks []Block) error {
 					slide.DesktopMediaURL = url
 				}
 			}
-			if slide.MobileMediaID != "" {
-				url, err := media.ResolvePublicURL(h.db, h.cfg, slide.MobileMediaID)
+			mobileID := slide.MobileMediaID
+			if mobileID == "" && slide.MobileMediaURL == "" {
+				mobileID = slide.DesktopMediaID
+			}
+			if mobileID != "" {
+				url, err := media.ResolveVariantURL(h.db, h.cfg, mobileID, "medium")
 				if err != nil {
 					return err
 				}
