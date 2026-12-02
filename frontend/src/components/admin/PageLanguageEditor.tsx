@@ -114,7 +114,7 @@ export function PageLanguageEditor({ pages, call, reload, getToken, initialPageK
       setReference(base.content);
       const template = textFields(base.content).reduce<unknown>(
         (content, field) => setField(content, field.path, ''), base.content) as FormData;
-      const content = draft?.content ?? { ...template, blocks: template.blocks.filter(block => !object(block) || block.id !== "editor_long_content").map(block => {
+      const content = draft?.content ?? { ...template, blocks: template.blocks.filter(block => !object(block) || !["editor_long_content", "about_service_details"].includes(String(block.id))).map(block => {
         if (!object(block) || !object(block.data) || !object(block.data.copy)) return block;
         const copy = { ...block.data.copy };
         delete copy.brandStoryDocument;
@@ -189,6 +189,16 @@ export function PageLanguageEditor({ pages, call, reload, getToken, initialPageK
 
   const longBlock = editor?.blocks.find(block => object(block) && block.id === "editor_long_content");
   const longDocument = object(longBlock) && object(longBlock.data) ? longBlock.data.document : undefined;
+  const serviceBlock = editor?.blocks.find(block => object(block) && block.id === 'about_service_details');
+  const serviceDocument = object(serviceBlock) && object(serviceBlock.data) ? serviceBlock.data.document : undefined;
+  const saveDocument = (id: string, sortOrder: number, document: unknown) => {
+    setDirty(true);
+    setEditor(current => {
+      if (!current) return current;
+      const block = { id, type: 'richText', enabled: true, version: 1, sortOrder, visibility: 'all', data: { document } };
+      return { ...current, blocks: [...current.blocks.filter(item => !object(item) || item.id !== id), block] };
+    });
+  };
 
   function renderField(path: Path, name?: string) {
     const value = String(readField(editor, path) ?? '');
@@ -295,12 +305,10 @@ export function PageLanguageEditor({ pages, call, reload, getToken, initialPageK
       {editor && <form onSubmit={save} aria-busy={busy}>
         <label>Tiêu đề trang<input required value={title} onChange={event => { setTitle(event.target.value); setDirty(true); }} /></label>
         <RichContentEditor key={pageKey + ":" + locale + ":" + documentReset} label="Nội dung dài của trang" value={longDocument} getToken={getToken}
-          onChange={document => { setDirty(true); setEditor(current => {
-            if (!current) return current;
-            const block = { id: "editor_long_content", type: "richText", enabled: true, version: 1,
-              sortOrder: 80, visibility: "all", data: { document } };
-            return { ...current, blocks: [...current.blocks.filter(item => !object(item) || item.id !== block.id), block] };
-          }); }} />
+          onChange={document => saveDocument('editor_long_content', 80, document)} />
+        {pageKey === 'about' && <RichContentEditor key={locale + ':service:' + documentReset}
+          label="Khảo sát, phương án và bàn giao" value={serviceDocument} getToken={getToken}
+          onChange={document => saveDocument('about_service_details', 85, document)} />}
         {initialPageKey === "about" && Boolean(longBlock) && <div className="mb-5 flex"><button type="button" disabled={busy} className="!border !border-red-200 !bg-white !text-red-700 hover:!bg-red-50" onClick={() => {
           if (!window.confirm("Xóa phần nội dung dài khỏi bản đang chỉnh sửa?")) return;
           setDirty(true);

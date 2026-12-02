@@ -1,10 +1,11 @@
 import Link from 'next/link';
 import { FileText, Images, LayoutDashboard, UserRound } from 'lucide-react';
 
-export function AdminContentNavigation({ current, showDashboard = false }: { current?: 'about' | 'media' | 'banner' | 'account' | 'seo'; showDashboard?: boolean }) {
+export function AdminContentNavigation({ current, showDashboard = false }: { current?: 'about' | 'media' | 'banner' | 'account' | 'seo' | 'navigation'; showDashboard?: boolean }) {
   const items = [
     ...(showDashboard ? [{ key: 'dashboard', href: '/admin', label: 'Bảng điều khiển', Icon: LayoutDashboard }] : []),
     { key: 'about', href: '/admin/gioi-thieu', label: 'Giới thiệu', Icon: FileText },
+    { key: 'navigation', href: '/admin/menu', label: 'Menu đầu trang', Icon: LayoutDashboard },
     { key: 'banner', href: '/admin/banner', label: 'Banner trang chủ', Icon: Images },
     { key: 'media', href: '/admin/media', label: 'Ảnh & nội dung', Icon: Images },
     { key: 'account', href: '/admin/tai-khoan', label: 'Tài khoản của tôi', Icon: UserRound },

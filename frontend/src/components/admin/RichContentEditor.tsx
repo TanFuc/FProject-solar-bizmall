@@ -62,7 +62,15 @@ const TextFormat = Mark.create({
       font: element.getAttribute('data-font'),
       size: Number(element.getAttribute('data-size')) || null,
       color: element.getAttribute('data-color'),
-    }) }];
+    }) }, { tag: 'span[style]', getAttrs: element => {
+      const family = element.style.fontFamily.toLowerCase().replace(/["']/g, '').split(',')[0]?.trim();
+      const font = Object.keys(documentFonts).find(key => key === family || documentFonts[key as keyof typeof documentFonts].toLowerCase().startsWith(family + ','));
+      const size = element.style.fontSize.endsWith('pt') ? Math.round(parseFloat(element.style.fontSize) * 4 / 3) : parseFloat(element.style.fontSize);
+      const rgb = element.style.color.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
+      const color = rgb ? '#' + rgb.slice(1).map(channel => Number(channel).toString(16).padStart(2, '0')).join('') : element.style.color;
+      const attrs = textStyleAttributes({ font, size, color });
+      return attrs.font || attrs.size || attrs.color ? attrs : false;
+    } }];
   },
   renderHTML({ mark }) {
     const attrs = textStyleAttributes(mark.attrs);
@@ -88,11 +96,12 @@ const extensions = [
   TextAlign.configure({ types: ['heading', 'paragraph'] }),
 ];
 
-export function RichContentEditor({ label, value, onChange, getToken }: {
+export function RichContentEditor({ label, value, onChange, getToken, documentLayout = false }: {
   label: string;
   value: unknown;
   onChange: (document: RichNode) => void;
   getToken: () => Promise<string>;
+  documentLayout?: boolean;
 }) {
   const id = useId();
   const filePicker = useRef<HTMLInputElement>(null);
@@ -135,6 +144,7 @@ export function RichContentEditor({ label, value, onChange, getToken }: {
         bold: editor.isActive('bold'), italic: editor.isActive('italic'), underline: editor.isActive('underline'),
         bulletList: editor.isActive('bulletList'), orderedList: editor.isActive('orderedList'), quote: editor.isActive('blockquote'),
         heading: String(editor.getAttributes('heading').level || 'paragraph'),
+        wordCount: editor.getText().trim().split(/\s+/).filter(Boolean).length,
         image: editor.state.selection instanceof NodeSelection && editor.state.selection.node.type.name === 'image' ? editor.getAttributes('image') : null,
       };
     },
@@ -213,7 +223,7 @@ export function RichContentEditor({ label, value, onChange, getToken }: {
       disabled={busy || !editor} onMouseDown={event => event.preventDefault()} onClick={action}>{icon}</button>
   );
 
-  return <section className="rich-editor" aria-labelledby={id} aria-busy={busy} data-image-upload={busy ? 'pending' : 'idle'}>
+  return <section className={documentLayout ? 'rich-editor rich-editor-document' : 'rich-editor'} aria-labelledby={id} aria-busy={busy} data-image-upload={busy ? 'pending' : 'idle'}>
     <div className="rich-editor-header">
       <h3 id={id}>{label}</h3>
       <div role="group" aria-label="Chế độ hiển thị">
@@ -283,7 +293,8 @@ export function RichContentEditor({ label, value, onChange, getToken }: {
       </div>}
       {busy && <p role="status" className="rich-editor-status">Đang tải ảnh…</p>}
       {error && <p role="alert" className="rich-editor-error">{error}</p>}
-      <EditorContent editor={editor} />
+      <EditorContent className="rich-editor-workspace" editor={editor} />
+      {documentLayout && <p className="rich-editor-word-count">{state?.wordCount ?? 0} từ</p>}
     </div>
     {mode !== 'edit' && <div className="rich-preview">
       <div className={mode === 'mobile' ? 'rich-preview-mobile' : 'rich-preview-desktop'}>

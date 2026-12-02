@@ -16,7 +16,7 @@ export function ProductSpecifications({ value, onChange }: { value?: string; onC
   const duplicate = rows.some((row, index) => row.name.trim() && rows.slice(0, index).some(previous => previous.name.trim() === row.name.trim()));
   return <section className="space-y-3 rounded-xl border border-slate-200 p-4" data-invalid-specifications={duplicate || undefined}>
     <h4 className="text-sm font-bold text-slate-800">Thông số kỹ thuật</h4>
-    <p className="text-xs text-slate-600">Model / SKU lấy từ trường mã sản phẩm. Các dòng dưới đây hiển thị trên trang chi tiết.</p>
+    <p className="text-xs text-slate-600">Model / SKU lấy từ trường mã sản phẩm. Các khóa tài liệu gồm <code>datasheetUrl</code>, <code>manualUrl</code>, <code>installationGuideUrl</code> và <code>warrantyUrl</code>. Dùng <code>priceText</code> cho giá hiển thị.</p>
     {rows.map((row, index) => <div key={index} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
       <input aria-label={'Tên thông số ' + (index + 1)} className="min-w-0 rounded-lg border px-3 py-2 text-sm" value={row.name} required
         onChange={e => update(rows.map((item, i) => i === index ? { ...item, name: e.target.value } : item))} />

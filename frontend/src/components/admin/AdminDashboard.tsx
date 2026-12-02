@@ -3,10 +3,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { ProductSpecifications } from './ProductSpecifications';
+import { productMediaSource } from '@/lib/api/public-adapters';
 import MediaManager from '@/components/admin/MediaManager';
 import { AdminContentNavigation } from '@/components/admin/AdminContentNavigation';
 import { HomeBannerEditor } from '@/components/admin/HomeBannerEditor';
 import { AccountEditor } from '@/components/admin/AccountEditor';
+import { NavigationEditor } from '@/components/admin/NavigationEditor';
 import { KeywordResearch } from '@/components/admin/KeywordResearch';
 import Image from 'next/image';
 import { replaceDocument } from '@/lib/api/content-body';
@@ -263,7 +265,7 @@ const TAB_TITLES: Record<string, string> = {
   settings: 'CMS Cache & Trạng Thái',
 };
 
-export default function AdminDashboard({ section }: { section?: "about" | "media" | "banner" | "account" | "seo" }) {
+export default function AdminDashboard({ section }: { section?: "about" | "media" | "banner" | "account" | "seo" | "navigation" }) {
   const [checkingSession, setCheckingSession] = useState(true);
   const [token, setToken] = useState<string | null>(null);
   const [email, setEmail] = useState('admin@bmsolar.vn');
@@ -1376,7 +1378,10 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
 
   const handleOpenEditProduct = (prod: ProductCard) => {
     setIsNewProduct(false);
-    setEditingProduct({ ...prod });
+    const rows: unknown = 'media' in prod ? prod.media : undefined;
+    const mediaIds = Array.isArray(rows) ? rows.flatMap((row: unknown) =>
+      row && typeof row === 'object' && 'mediaId' in row && typeof row.mediaId === 'string' ? [row.mediaId] : []) : prod.mediaIds;
+    setEditingProduct({ ...prod, mediaIds });
   };
 
   const handleDeleteProduct = async (id: string) => {
@@ -1869,7 +1874,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
               <span className="font-medium text-white/50">Hệ Thống</span>
               <span className="text-white/30">/</span>
               <span className="font-bold text-white bg-white/10 border border-white/15 px-3 py-1 rounded-lg backdrop-blur-xs shadow-xs">
-                {section === 'seo' ? 'Từ khóa & hashtag' : section === 'account' ? 'Tài khoản của tôi' : section === 'banner' ? 'Banner trang chủ' : section === 'about' ? 'Giới thiệu' : section === 'media' ? 'Ảnh & nội dung' : TAB_TITLES[activeTab]}
+                {section === 'navigation' ? 'Menu đầu trang' : section === 'seo' ? 'Từ khóa & hashtag' : section === 'account' ? 'Tài khoản của tôi' : section === 'banner' ? 'Banner trang chủ' : section === 'about' ? 'Giới thiệu' : section === 'media' ? 'Ảnh & nội dung' : TAB_TITLES[activeTab]}
               </span>
             </div>
           </div>
@@ -2156,7 +2161,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
 
         {/* CONTENT BODY */}
         <main className="min-w-0 flex-1 overflow-y-auto bg-slate-50 p-4 md:p-6">
-          {section === 'seo' ? <KeywordResearch getToken={ensureValidToken} /> :
+          {section === 'navigation' ? <NavigationEditor getToken={ensureValidToken} /> : section === 'seo' ? <KeywordResearch getToken={ensureValidToken} /> :
             section === 'account' ? <AccountEditor getToken={ensureValidToken} onSaved={profile => setEmail(profile.email)} /> :
             section === 'banner' ? <HomeBannerEditor getToken={ensureValidToken} /> :
             section && <MediaManager key={section} aboutOnly={section === "about"} token={token} />}
@@ -3426,7 +3431,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                       <div className="h-44 relative bg-slate-100">
                         <Image
                           src={
-                            p.coverMediaUrl ||
+                            productMediaSource(p.coverMediaUrl) ||
                             'https://images.unsplash.com/photo-1509391365360-2e959784a276?auto=format&fit=crop&w=600&q=80'
                           }
                           alt={p.name}
@@ -4321,6 +4326,18 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 <ImageUploadField label="Ảnh đại diện sản phẩm" value={editingProduct.coverMediaUrl} assetId={editingProduct.coverMediaId}
   getToken={ensureValidToken}
   onUpload={({ id, url }) => setEditingProduct(current => current && ({ ...current, coverMediaUrl: url, coverMediaId: id }))} />
+                <fieldset className="mt-4 grid gap-3">
+                  <legend className="text-sm font-bold text-slate-800">Thư viện ảnh sản phẩm</legend>
+                  {(editingProduct.mediaIds ?? []).map((assetId, index) => <div key={assetId} className="flex items-start gap-2">
+                    <div className="min-w-0 flex-1"><ImageUploadField label={`Ảnh ${index + 1}`} assetId={assetId} getToken={ensureValidToken}
+                      onUpload={({ id }) => setEditingProduct(current => current && ({ ...current, mediaIds: [...new Set(current.mediaIds?.map(item => item === assetId ? id : item))] }))} /></div>
+                    <button type="button" className="min-h-11 px-2 text-sm font-semibold text-red-700" onClick={() =>
+                      setEditingProduct(current => current && ({ ...current, mediaIds: current.mediaIds?.filter(item => item !== assetId) }))}>Gỡ ảnh</button>
+                  </div>)}
+                  {(editingProduct.mediaIds?.length ?? 0) < 12 && <ImageUploadField key={editingProduct.mediaIds?.length ?? 0}
+                    label="Thêm ảnh vào thư viện" getToken={ensureValidToken}
+                    onUpload={({ id }) => setEditingProduct(current => current && ({ ...current, mediaIds: [...new Set([...(current.mediaIds ?? []), id])] }))} />}
+                </fieldset>
               </div>
 
               <div>
@@ -4335,7 +4352,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
               </div>
               <ProductSpecifications key={editingProduct.id} value={editingProduct.specificationJson}
                 onChange={specificationJson => setEditingProduct(current => current && ({ ...current, specificationJson }))} />
-              <RichContentEditor label="Mô tả chi tiết sản phẩm" value={editingProduct.description} getToken={ensureValidToken}
+              <RichContentEditor label="Mô tả chi tiết sản phẩm" value={editingProduct.description} getToken={ensureValidToken} documentLayout
                 onChange={document => setEditingProduct(current => current && ({ ...current, description: JSON.stringify(document) }))} />
               </AdminContentLanguages>
 
