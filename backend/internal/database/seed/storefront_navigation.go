@@ -34,29 +34,30 @@ func StorefrontNavigation(db *gorm.DB) error {
 		}
 		brandLogos := [][2]string{
 			{"deye", "/images/brands/deye.png"},
-			{"huawei", "/images/brands/huawei.png"},
-			{"aiko", "/images/brands/aiko.png"},
-			{"byd", "/images/brands/byd.png"},
+			{"huawei", "/images/brands/huawei.webp"},
+			{"aiko", "/images/brands/aiko.webp"},
+			{"byd", "/images/brands/byd.webp"},
 			{"longi", "/images/brands/longi.png"},
-			{"canadian-solar", "/images/brands/canadian-solar.svg"},
-			{"growatt", "/images/brands/growatt.svg"},
-			{"solis", "/images/brands/solis.svg"},
-			{"panasonic", "/images/brands/panasonic.svg"},
-			{"trina", "/images/brands/trina.svg"},
-			{"risen", "/images/brands/risen.svg"},
-			{"jinko", "/images/brands/jinko.svg"},
-			{"sigenergy", "/images/brands/sigenergy.svg"},
-			{"sungrow", "/images/brands/sungrow.svg"},
-			{"anker", "/images/brands/anker.svg"},
-			{"victron", "/images/brands/victron.svg"},
-			{"fimer", "/images/brands/fimer.svg"},
-			{"dyness", "/images/brands/dyness.svg"},
-			{"pylontech", "/images/brands/pylontech.svg"},
-			{"evercore", "/images/brands/evercore.svg"},
+			{"canadian-solar", "/images/brands/canadian-solar.webp"},
+			{"solis", "/images/brands/solis.webp"},
+			{"panasonic", "/images/brands/panasonic.webp"},
+			{"trina", "/images/brands/trina.webp"},
+			{"risen", "/images/brands/risen.webp"},
+			{"tongwei", "/images/brands/tongwei.webp"},
+			{"ja-solar", "/images/brands/ja-solar.webp"},
+			{"sigenergy", "/images/brands/sigenergy.webp"},
+			{"hoymiles", "/images/brands/hoymiles.webp"},
+			{"sungrow", "/images/brands/sungrow.webp"},
+			{"anker", "/images/brands/anker.webp"},
+			{"victron", "/images/brands/victron.webp"},
+			{"fimer", "/images/brands/fimer.webp"},
+			{"dyness", "/images/brands/dyness.webp"},
+			{"alphaess", "/images/brands/alphaess.webp"},
+			{"sunkean", "/images/brands/sunkean.webp"},
 		}
 		for _, entry := range brandLogos {
 			slug, path := entry[0], entry[1]
-			mime := "image/svg+xml"
+			mime := "image/webp"
 			if path[len(path)-4:] == ".png" {
 				mime = "image/png"
 			}
@@ -66,7 +67,7 @@ func StorefrontNavigation(db *gorm.DB) error {
 			}).FirstOrCreate(&logo).Error; err != nil {
 				return err
 			}
-			if err := tx.Model(&models.Brand{}).Where("slug = ? AND (logo_media_id IS NULL OR logo_media_id = '')", slug).
+			if err := tx.Model(&models.Brand{}).Where("slug = ?", slug).
 				Update("logo_media_id", logo.ID).Error; err != nil {
 				return err
 			}

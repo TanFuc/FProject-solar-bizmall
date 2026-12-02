@@ -36,29 +36,27 @@ func seedEquipmentReferences(tx *gorm.DB, tab models.NavigationItem, category st
 }
 
 var brandLogoByLabel = map[string]string{
-	"AIKO Solar":     "/images/brands/aiko.png",
-	"Panasonic":      "/images/brands/panasonic.svg",
-	"Trina Solar":    "/images/brands/trina.svg",
-	"Risen Solar":    "/images/brands/risen.svg",
-	"Canadian Solar": "/images/brands/canadian-solar.svg",
-	"Tongwei Solar":  "/images/brands/tongwei.svg",
+	"AIKO Solar":     "/images/brands/aiko.webp",
+	"Panasonic":      "/images/brands/panasonic.webp",
+	"Trina Solar":    "/images/brands/trina.webp",
+	"Risen Solar":    "/images/brands/risen.webp",
+	"Canadian Solar": "/images/brands/canadian-solar.webp",
+	"Tongwei Solar":  "/images/brands/tongwei.webp",
+	"JA Solar":       "/images/brands/ja-solar.webp",
 	"LONGi Solar":    "/images/brands/longi.png",
-	"Jinko Solar":    "/images/brands/jinko.svg",
-	"Sigenergy":      "/images/brands/sigenergy.svg",
-	"Hoymiles":       "/images/brands/hoymiles.svg",
-	"Huawei":         "/images/brands/huawei.png",
-	"Sungrow":        "/images/brands/sungrow.svg",
-	"Solis":          "/images/brands/solis.svg",
-	"Anker SOLIX":    "/images/brands/anker.svg",
-	"FIMER":          "/images/brands/fimer.svg",
-	"Victron Energy": "/images/brands/victron.svg",
+	"Sigenergy":      "/images/brands/sigenergy.webp",
+	"Hoymiles":       "/images/brands/hoymiles.webp",
+	"Huawei":         "/images/brands/huawei.webp",
+	"Sungrow":        "/images/brands/sungrow.webp",
+	"Solis":          "/images/brands/solis.webp",
+	"Anker SOLIX":    "/images/brands/anker.webp",
+	"FIMER":          "/images/brands/fimer.webp",
+	"Victron Energy": "/images/brands/victron.webp",
 	"Deye":           "/images/brands/deye.png",
-	"Growatt":        "/images/brands/growatt.svg",
-	"BYD":            "/images/brands/byd.png",
-	"Dyness":         "/images/brands/dyness.svg",
-	"Pylontech":      "/images/brands/pylontech.svg",
-	"AlphaESS":       "/images/brands/alphaess.svg",
-	"EverCore":       "/images/brands/evercore.svg",
+	"BYD":            "/images/brands/byd.webp",
+	"Dyness":         "/images/brands/dyness.webp",
+	"AlphaESS":       "/images/brands/alphaess.webp",
+	"Sunkean":        "/images/brands/sunkean.webp",
 }
 
 func seedEquipmentReference(tx *gorm.DB, parent models.NavigationItem, reference equipmentReference, order int, create bool) (models.NavigationItem, bool, error) {
@@ -79,7 +77,7 @@ func seedEquipmentReference(tx *gorm.DB, parent models.NavigationItem, reference
 		return item, false, err
 	}
 	if template.ImageURL != nil {
-		if err := tx.Model(&models.NavigationItem{}).Where("id = ? AND (image_url IS NULL OR image_url = '')", template.ID).
+		if err := tx.Model(&models.NavigationItem{}).Where("id = ? AND (image_url IS NULL OR image_url = '' OR image_url LIKE '/images/brands/%.svg')", template.ID).
 			Update("image_url", *template.ImageURL).Error; err != nil {
 			return item, false, err
 		}
@@ -123,6 +121,9 @@ var equipmentReferences = map[string][]equipmentReferenceGroup{
 		}},
 		{equipmentReference{"Tongwei Solar", "thuong-hieu/tongwei", ""}, []equipmentReference{
 			{"Tongwei TOPCon", "tongwei-ntype-topcon", "N-type TOPCon"},
+		}},
+		{equipmentReference{"JA Solar", "thuong-hieu/ja-solar", ""}, []equipmentReference{
+			{"DeepBlue 4.0 Pro", "ja-solar-deepblue-4-pro", "N-type TOPCon"},
 		}},
 	},
 	"bien-tan-inverter": {
@@ -174,7 +175,6 @@ var equipmentReferences = map[string][]equipmentReferenceGroup{
 		{equipmentReference{"Anker SOLIX", "anker-solix", ""}, []equipmentReference{
 			{"Solarbank 3", "bo-luu-tru-dien-mat-troi-anker-solix-solarbank-3", ""},
 		}},
-		{equipmentReference{"Pylontech", "lithium-pylontech", ""}, nil},
 		{equipmentReference{"Hoymiles", "luu-tru-lithium-hoymiles", ""}, nil},
 		{equipmentReference{"AlphaESS", "lithium-alpha-ess", ""}, nil},
 	},
