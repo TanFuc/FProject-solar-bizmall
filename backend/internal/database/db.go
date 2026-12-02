@@ -136,6 +136,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&models.AuditLog{},
 		&models.OutboxEvent{},
 		&models.Solution{},
+		&models.AssistantConfig{},
 	); err != nil {
 		return err
 	}

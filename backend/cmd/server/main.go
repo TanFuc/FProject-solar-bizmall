@@ -17,6 +17,7 @@ import (
 	"bmsolar-backend/internal/config"
 	"bmsolar-backend/internal/database"
 	"bmsolar-backend/internal/database/seed"
+	"bmsolar-backend/internal/modules/assistant"
 	"bmsolar-backend/internal/modules/catalog"
 	"bmsolar-backend/internal/modules/cms"
 	"bmsolar-backend/internal/modules/editorial"
@@ -260,6 +261,10 @@ func main() {
 		// SEO & Sitemaps
 		seoHandler := seo.NewHandler(db, cfg)
 		seoHandler.RegisterRoutes(api)
+
+		// BM SOLAR Assistant (Guided FAQ & Contextual Intro)
+		assistantHandler := assistant.NewHandler(db, cfg)
+		assistantHandler.RegisterRoutes(api)
 	})
 
 	// Server instance

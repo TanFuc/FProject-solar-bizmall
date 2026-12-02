@@ -560,7 +560,7 @@ func seedAll(db *gorm.DB, adminEmail, adminPassword string, demoAccounts bool) e
 		}
 	}
 
-	return nil
+	return SeedAssistantConfigs(db)
 }
 
 func strPtr(s string) *string {

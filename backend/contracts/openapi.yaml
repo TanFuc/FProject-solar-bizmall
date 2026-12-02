@@ -609,6 +609,109 @@ paths:
       responses:
         '200': {description: Tag records including slug and displayName}
 
+  /public/assistant:
+    get:
+      operationId: getPublicAssistant
+      tags: [Public]
+      summary: Resolve published BM SOLAR Assistant guidance for a normalized public path and locale
+      parameters:
+        - in: query
+          name: path
+          schema: { type: string, default: / }
+        - in: query
+          name: locale
+          schema: { type: string, enum: [vi-VN, en-US], default: vi-VN }
+      responses:
+        '200':
+          description: Active published assistant config or enabled=false
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PublicAssistantResponse'
+
+  /admin/assistant-configs:
+    get:
+      operationId: listAdminAssistantConfigs
+      tags: [AdminCMS]
+      security: [{ BearerAuth: [] }]
+      summary: List assistant configurations with search, scope and status filters
+      responses:
+        '200': { description: List of assistant configurations }
+    post:
+      operationId: createAdminAssistantConfig
+      tags: [AdminCMS]
+      security: [{ BearerAuth: [] }]
+      summary: Create a new assistant draft configuration
+      responses:
+        '201': { description: Created draft configuration }
+        '409': { description: Duplicate target conflict with existingId }
+
+  /admin/assistant-configs/{id}:
+    get:
+      operationId: getAdminAssistantConfig
+      tags: [AdminCMS]
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Assistant configuration detail }
+    put:
+      operationId: updateAdminAssistantConfig
+      tags: [AdminCMS]
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated draft }
+        '409': { description: Revision conflict }
+    delete:
+      operationId: deleteAdminAssistantConfig
+      tags: [AdminCMS]
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Deleted configuration }
+
+  /admin/assistant-configs/{id}/publish:
+    post:
+      operationId: publishAdminAssistantConfig
+      tags: [AdminCMS]
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Published configuration }
+
+  /admin/assistant-configs/{id}/unpublish:
+    post:
+      operationId: unpublishAdminAssistantConfig
+      tags: [AdminCMS]
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Unpublished configuration (draft preserved) }
+
 components:
   securitySchemes:
     BearerAuth:
@@ -802,3 +905,46 @@ components:
             code: { type: string }
             message: { type: string }
             requestId: { type: string }
+
+    AssistantFAQAction:
+      type: object
+      required: [type, label]
+      properties:
+        type: { type: string, enum: [internal_link, open_consultation] }
+        label: { type: string, maxLength: 60 }
+        url: { type: string }
+
+    AssistantFAQItem:
+      type: object
+      required: [id, question, answer]
+      properties:
+        id: { type: string }
+        question: { type: string, maxLength: 160 }
+        answer: { type: string, maxLength: 2000 }
+        action:
+          $ref: '#/components/schemas/AssistantFAQAction'
+
+    PublicAssistantResponse:
+      type: object
+      required: [enabled, locale, resolvedPath, faqs]
+      properties:
+        enabled: { type: boolean }
+        locale: { type: string }
+        scope: { type: string, enum: [site, path, product_detail, product] }
+        targetKey: { type: string }
+        resolvedPath: { type: string }
+        intro: { type: string, maxLength: 250 }
+        typingEnabled: { type: boolean }
+        autoDismissSeconds: { type: integer, minimum: 3, maximum: 30 }
+        faqs:
+          type: array
+          maxItems: 12
+          items:
+            $ref: '#/components/schemas/AssistantFAQItem'
+        productContext:
+          type: object
+          properties:
+            id: { type: string }
+            slug: { type: string }
+            name: { type: string }
+            sku: { type: string }
