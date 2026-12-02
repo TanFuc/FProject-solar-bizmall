@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 64" width="210" height="64" role="img" aria-label="GROWATT">
+  <rect width="210" height="64" rx="8" fill="#ffffff"/>
+  <circle cx="22" cy="32" r="8" fill="#00A651"/>
+  <circle cx="22" cy="32" r="3.5" fill="#12243D"/>
+  <text x="38" y="39" font-family="Inter,Segoe UI,system-ui,sans-serif" font-size="27" font-weight="800" letter-spacing="-0.03em" fill="#00A651">GROWATT</text>
+</svg>
