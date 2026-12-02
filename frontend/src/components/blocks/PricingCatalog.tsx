@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import Image from 'next/image';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -393,7 +393,19 @@ function TurnkeyContactFooter({
   );
 }
 
-export function PricingGroupContent({
+export function smoothScrollToEstimate() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  window.setTimeout(() => {
+    const target = document.getElementById('cau-hinh');
+    if (!target) return;
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    target.classList.remove('is-estimate-pulse');
+    void target.offsetWidth;
+    target.classList.add('is-estimate-pulse');
+  }, 60);
+}
+
+function PricingGroupContent({
   item,
   layout,
   english,
@@ -482,13 +494,19 @@ export function PricingGroupContent({
                       : 'solar-catalog-entries'
                   }
                 >
-                  {rows.map(row => {
+                  {rows.map((row, idx) => {
                     const isActive = selectedOptionId === row.id;
+                    const rowHref = entryHref(row, layout);
+                    const jumpsToEstimate = layout === 'installation' && rowHref.includes('#cau-hinh');
                     return (
-                      <li key={row.id}>
+                      <li key={row.id} style={{ animationDelay: `${Math.min(idx, 7) * 35}ms` }}>
                         <Link
-                          href={entryHref(row, layout)}
-                          onClick={onNavigate}
+                          href={rowHref}
+                          scroll={jumpsToEstimate && !onNavigate ? false : undefined}
+                          onClick={() => {
+                            onNavigate?.();
+                            if (jumpsToEstimate && !onNavigate) smoothScrollToEstimate();
+                          }}
                           aria-current={isActive ? 'true' : undefined}
                           className={isActive ? 'is-selected' : undefined}
                         >
@@ -568,12 +586,23 @@ export function PricingCatalog({
   equipment?: NavigationItemTree;
 }) {
   const [active, setActive] = useState<string | null>(initialTab ?? (showAll ? null : ''));
+  const selectionRef = useRef<HTMLDivElement>(null);
   const tabs = group.children ?? [];
   const selected = tabs.find(tab => tab.id === active) ?? tabs[0];
   const layout = pricingLayout(group);
   if (!selected || !layout) return null;
 
   const isInstallation = layout === 'installation';
+
+  const handleSelectTab = (tabId: string | null) => {
+    setActive(tabId);
+    if (!onNavigate && selectionRef.current) {
+      const rect = selectionRef.current.getBoundingClientRect();
+      if (rect.top < 72 || rect.top > window.innerHeight * 0.65) {
+        selectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+  };
 
   return (
     <div className={`solar-catalog solar-catalog-layout-${layout}`}>
@@ -585,7 +614,7 @@ export function PricingCatalog({
         )}
         <div className="solar-catalog-tabs" role="group" aria-label={group.label}>
           {showAll && (
-            <button type="button" aria-pressed={active === null} onClick={() => setActive(null)}>
+            <button type="button" aria-pressed={active === null} onClick={() => handleSelectTab(null)}>
               {english ? 'Show all' : 'Tất cả'}
             </button>
           )}
@@ -593,7 +622,7 @@ export function PricingCatalog({
             const Icon = tabIcon(tab);
             const isPressed = active !== null && selected.id === tab.id;
             return (
-              <button key={tab.id} type="button" aria-pressed={isPressed} onClick={() => setActive(tab.id)}>
+              <button key={tab.id} type="button" aria-pressed={isPressed} onClick={() => handleSelectTab(tab.id)}>
                 {isInstallation ? (
                   <>
                     <span className="solar-tab-icon" aria-hidden="true">
@@ -614,17 +643,19 @@ export function PricingCatalog({
         </div>
       </div>
 
-      <div className="solar-catalog-selection">
-        {(active === null ? tabs : [selected]).map(tab => (
-          <PricingGroupContent
-            key={tab.id}
-            item={tab}
-            layout={layout}
-            english={english}
-            selectedOptionId={selectedOptionId}
-            onNavigate={onNavigate}
-          />
-        ))}
+      <div ref={selectionRef} className="solar-catalog-selection">
+        <div key={active ?? 'all'} className="solar-catalog-panel-animate">
+          {(active === null ? tabs : [selected]).map(tab => (
+            <PricingGroupContent
+              key={tab.id}
+              item={tab}
+              layout={layout}
+              english={english}
+              selectedOptionId={selectedOptionId}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </div>
       </div>
 
       {isInstallation && (
@@ -645,7 +676,11 @@ export function PricingCatalog({
                 <li key={combo.id}>
                   <Link
                     href={`/gia-lap-tron-goi?combo=${combo.id}#cau-hinh`}
-                    onClick={onNavigate}
+                    scroll={!onNavigate ? false : undefined}
+                    onClick={() => {
+                      onNavigate?.();
+                      if (!onNavigate) smoothScrollToEstimate();
+                    }}
                     className={isSelected ? 'is-selected' : undefined}
                     aria-current={isSelected ? 'true' : undefined}
                   >
