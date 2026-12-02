@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import {
   useFullPageNavigationPending,
@@ -8,23 +8,12 @@ import {
   setupNavigationClickListener,
 } from './navigationState';
 import { useTranslation } from '@/lib/i18n';
-import { FullscreenLoader } from './FullscreenLoader';
-
-/**
- * Global route navigation progress takeover for BM SOLAR.
- *
- * Mounts in Header (preserving imports).
- * Listens to truthful pending navigation state and renders the branded fullscreen
- * viewport overlay portaled directly to document.body, escaping Header's
- * backdrop-filter stacking context.
- *
- * Finishes truthfully when destination pathname/searchParams commit.
- */
 export function RouteProgressBar() {
   const { isEnglish } = useTranslation();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const isPending = useFullPageNavigationPending();
+  const [show, setShow] = useState(false);
   const isInitialMount = useRef(true);
 
   // Initialize global click capture for same-origin internal navigations
@@ -42,14 +31,16 @@ export function RouteProgressBar() {
     finishNavigation();
   }, [pathname, searchParams]);
 
-  if (!isPending) return null;
+  useEffect(() => {
+    if (!isPending) {
+      setShow(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShow(true), 160);
+    return () => window.clearTimeout(timer);
+  }, [isPending]);
 
-  return (
-    <FullscreenLoader
-      id="bm-route-loader"
-      portal={true}
-      label={isEnglish ? "Loading BM SOLAR…" : "Đang tải BM SOLAR…"}
-      sublabel={isEnglish ? "Please wait a moment" : "Xin vui lòng chờ trong giây lát"}
-    />
-  );
+  if (!isPending || !show) return null;
+  return <div className="solar-route-progress" role="progressbar"
+    aria-label={isEnglish ? 'Loading page' : 'Đang tải trang'} />;
 }

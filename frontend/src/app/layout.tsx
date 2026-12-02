@@ -1,11 +1,11 @@
 import React from 'react';
-import { cookies, headers } from 'next/headers';
+import { headers } from 'next/headers';
 import type { Metadata, Viewport } from 'next';
 import '@fontsource-variable/inter/wght.css';
 import '@/styles/globals.css';
 import { getCurrentContentLocale } from '@/lib/api/localized-page';
 import { localizeSiteShell } from '@/lib/i18n/site-shell';
-import { getSiteShell } from '@/lib/api/client';
+import { getProducts, getSiteShell } from '@/lib/api/client';
 import { BranchProvider } from '@/lib/contacts/branchContext';
 import { I18nProvider } from '@/lib/i18n';
 import { TopBar } from '@/components/layout/TopBar';
@@ -14,7 +14,6 @@ import { Footer } from '@/components/layout/Footer';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { ConsultationModal } from '@/components/layout/ConsultationModal';
 import { FloatingSocialDock } from '@/components/layout/FloatingSocialDock';
-import { StartupLoader } from '@/components/ui/StartupLoader';
 import { constructMetadata } from '@/lib/seo/metadata';
 import {
   getOrganizationSchema,
@@ -47,11 +46,11 @@ export default async function RootLayout({
   if ((await headers()).get("x-bmsolar-admin") === "1") {
     return <html lang="vi"><body className="solar-site min-h-screen bg-slate-50 antialiased">{children}</body></html>;
   }
-  const isLanguageTransition = (await cookies()).has("BM_LOCALE_TRANSITION");
   const locale = await getCurrentContentLocale();
   const language = locale === "en-US" ? "en" : "vi";
   let siteShell: SiteShellData | null = null;
   let shellUnavailable = false;
+  const searchPreview = getProducts({ pageSize: 6, locale });
 
   try {
     siteShell = await getSiteShell(locale);
@@ -108,6 +107,11 @@ export default async function RootLayout({
     );
   }
 
+  // Give suggestions a short head start without making the header wait on a slow catalog.
+  const preview = await Promise.race([
+    searchPreview,
+    new Promise<undefined>(resolve => setTimeout(resolve, 300)),
+  ]);
   return (
     <html lang={language}>
       <head>
@@ -115,14 +119,14 @@ export default async function RootLayout({
       </head>
       <body id="top" className="solar-site min-h-screen flex flex-col bg-surface-white text-ink antialiased">
         {/* Branded Startup Loader on Hard Refresh/F5 until Document Load/Hydration */}
-        {!isLanguageTransition && <StartupLoader english={language === "en"} />}
         <I18nProvider initialLocale={language}>
           <BranchProvider initialBranches={siteShell.utilityBar.branches} globalChannels={siteShell.footer.socialLinks} brand={siteShell.brand}>
             {/* Desktop Topbar */}
             <TopBar />
 
             {/* Main Navigation Header */}
-            <Header navigation={siteShell.navigation} brand={siteShell.brand} />
+            <Header navigation={siteShell.navigation} brand={siteShell.brand}
+              searchPreview={preview && { products: preview.data, total: preview.meta.total, english: language === "en" }} />
 
             {/* Main Content Area */}
             <main className="flex-1 w-full">{children}</main>

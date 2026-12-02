@@ -12,7 +12,7 @@ const STARTUP_LOADER_ID = 'bm-startup-loader';
  * Requirements:
  * - Shows immediately on initial load covering the full viewport (z-[99999]).
  * - Dismisses truthfully upon critical readiness (document load/hydration) without artificial delays.
- * - Minimum brief display (350ms) ensures smooth branded transition rather than jarring flash.
+ * - Starts the fade as soon as hydration reaches the next animation frame.
  * - Bounded release path (max 2.5s) ensures visitors are never trapped by stalled resources.
  * - Supports no-JS visitors cleanly via noscript CSS override.
  */
@@ -37,15 +37,7 @@ export function StartupLoader({ english = false }: { english?: boolean }) {
     // Attempt registration
     registerLoader(STARTUP_LOADER_ID);
 
-    // Give a smooth minimum visual moment (400ms) so users see the branded loading screen
-    // before cleanly fading out into the hydrated application
-    const minTimer = setTimeout(() => {
-      if (document.readyState === 'complete') {
-        dismiss();
-      } else {
-        window.addEventListener('load', () => dismiss(), { once: true });
-      }
-    }, 450);
+    const ready = requestAnimationFrame(dismiss);
 
     // Safety fallback: auto-dismiss after 2.5s max to prevent trapping visitors
     const safetyTimer = setTimeout(() => {
@@ -61,7 +53,7 @@ export function StartupLoader({ english = false }: { english?: boolean }) {
     window.addEventListener('keydown', handleKeyDown);
 
     return () => {
-      clearTimeout(minTimer);
+      cancelAnimationFrame(ready);
       clearTimeout(safetyTimer);
       window.removeEventListener('keydown', handleKeyDown);
       unregisterLoader(STARTUP_LOADER_ID);

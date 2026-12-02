@@ -9,6 +9,7 @@ const nextConfig = {
     unoptimized: process.env.NEXT_IMAGE_UNOPTIMIZED === 'true',
     remotePatterns: [
  {protocol:'https',hostname:'images.bizmallgroup.com',pathname:'/**'},
+      { protocol: 'https', hostname: 'static.longi.com', pathname: '/5_412_612_*.png' },
       {
         protocol: 'http',
         hostname: 'localhost',

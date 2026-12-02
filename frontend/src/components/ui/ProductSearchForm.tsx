@@ -1,41 +1,64 @@
 'use client';
 
-import { ArrowRight, Search } from 'lucide-react';
+import { ArrowRight, Package, Search } from 'lucide-react';
 import Form from 'next/form';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { getProducts } from '@/lib/api/client';
 import type { ProductCard } from '@/types/bmsolar-api';
 
-export function ProductSearchForm({ english, query = '', id, suggestions = false, preserveScroll = false, onNavigate }: {
+type Category = { slug: string; label: string; image?: string | null };
+export type SearchPreview = { products: ProductCard[]; total: number; english: boolean };
+
+function SearchThumbnail({ cover, fallback }: { cover?: string; fallback?: string | null }) {
+  const [failed, setFailed] = useState<string[]>([]);
+  const image = [cover, fallback].find(url => url && !failed.includes(url));
+  return <span className="product-search-thumbnail">
+    {image ? <img src={image} alt="" width={64} height={64}
+      onError={() => setFailed(current => [...current, image])} /> : <Package size={24} aria-hidden="true" />}
+  </span>;
+}
+
+export function ProductSearchForm({ english, query = '', id, suggestions = false, categories = [], initialPreview, preserveScroll = false, onNavigate }: {
   english: boolean;
   query?: string;
   id: string;
   suggestions?: boolean;
+  categories?: Category[];
+  initialPreview?: SearchPreview;
   preserveScroll?: boolean;
   onNavigate?: () => void;
 }) {
   const [text, setText] = useState(query);
+  const [category, setCategory] = useState('');
   const term = text.trim();
-  const [result, setResult] = useState<{ term: string; english: boolean; products: ProductCard[] }>();
+  const preview = !term && !category && initialPreview?.english === english ? initialPreview : undefined;
+  const [result, setResult] = useState<{ term: string; category: string; english: boolean; products: ProductCard[]; total: number }>();
   const t = (vi: string, en: string) => english ? en : vi;
   useEffect(() => { setText(query); }, [query]);
   useEffect(() => {
-    if (!suggestions || term.length === 1) return;
+    if (!suggestions || preview) return;
     let active = true;
     const timer = window.setTimeout(async () => {
-      const { data } = await getProducts({ search: term, pageSize: 6, locale: english ? 'en-US' : 'vi-VN' });
-      if (active) setResult({ term, english, products: data });
-    }, term ? 300 : 0);
+      const { data, meta } = await getProducts({ search: term, category: category || undefined, pageSize: 6, locale: english ? 'en-US' : 'vi-VN' });
+      if (active) setResult({ term, category, english, products: data, total: meta.total });
+    }, term ? 180 : 0);
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [english, suggestions, term]);
-  const products = result?.term === term && result.english === english ? result.products : undefined;
+  }, [category, english, preview, suggestions, term]);
+  const current = preview ?? (result?.term === term && result.category === category && result.english === english ? result : undefined);
+  const products = current?.products;
+  const queryParams = new URLSearchParams();
+  if (term) queryParams.set('q', term);
+  if (category) queryParams.set('category', category);
+  if (english) queryParams.set('lang', 'en');
+  const resultsHref = '/san-pham' + (queryParams.size ? '?' + queryParams.toString() : '');
   return <>
   <Form action="/san-pham" prefetch={false} scroll={!preserveScroll} role="search" className="product-search-form" onSubmit={onNavigate}>
     {english && <input type="hidden" name="lang" value="en" />}
+    {category && <input type="hidden" name="category" value={category} />}
     <label htmlFor={id} className="sr-only">{t('Tên sản phẩm hoặc mã thiết bị', 'Product name or SKU')}</label>
     <div className="product-search-field">
       <Search size={20} aria-hidden="true" />
@@ -45,23 +68,43 @@ export function ProductSearchForm({ english, query = '', id, suggestions = false
     </div>
     <button type="submit">{t('Tìm kiếm', 'Search')}<ArrowRight size={16} aria-hidden="true" /></button>
   </Form>
+  {suggestions && categories.length > 0 && <div className="product-search-filters" role="group" aria-label={t('Lọc theo danh mục', 'Filter by category')}>
+    <button type="button" aria-pressed={!category} onClick={() => setCategory('')}>{t('Tất cả', 'All')}</button>
+    {categories.map(option => <button type="button" key={option.slug} aria-pressed={category === option.slug}
+      onClick={() => setCategory(option.slug)}>{option.label}</button>)}
+  </div>}
   {suggestions && <section className="product-search-suggestions" aria-labelledby={id + '-suggestions'}>
-    <h3 id={id + '-suggestions'}>{term ? t('Sản phẩm phù hợp', 'Matching products') : t('Sản phẩm gợi ý', 'Suggested products')}</h3>
-    <p role="status" className={products?.length ? 'sr-only' : 'product-search-status'}>
-      {term.length === 1 ? t('Nhập thêm một ký tự để xem gợi ý.', 'Enter one more character to see suggestions.')
-        : !products ? t('Đang tải gợi ý…', 'Loading suggestions…')
-        : products.length ? t(`${products.length} sản phẩm.`, `${products.length} products.`)
-        : t('Chưa có sản phẩm gợi ý.', 'No product suggestions available.')}
-    </p>
+    <div className="product-search-result-heading">
+      <h3 id={id + '-suggestions'}>{term ? t('Sản phẩm phù hợp', 'Matching products') : t('Sản phẩm trong danh mục', 'Catalog products')}</h3>
+      <p role="status" className="product-search-status">{current ? t(`${current.total} sản phẩm`, `${current.total} products`) : t('Đang tìm…', 'Searching…')}</p>
+    </div>
+    {current && !products?.length && <div className="product-search-empty">
+      <Package size={24} aria-hidden="true" />
+      <p>{t('Chưa có sản phẩm phù hợp.', 'No matching products.')}</p>
+      {(category || term) && <button type="button" onClick={() => { setCategory(''); setText(''); }}>{t('Xóa bộ lọc', 'Clear filters')}</button>}
+    </div>}
     {!!products?.length && <ul>
-      {products.map(product => <li key={product.id}>
+      {products.map(product => {
+        const categoryImage = categories.find(option => option.slug === product.category?.slug)?.image;
+        return <li key={product.id}>
         <Link href={`/san-pham/${encodeURIComponent(product.slug)}${english ? '?lang=en' : ''}`}
           prefetch={false} onClick={onNavigate}>
-          <span><strong>{product.name}</strong>{product.sku && <small>{product.sku}</small>}</span>
+          <SearchThumbnail cover={product.coverMediaUrl} fallback={categoryImage} />
+          <div className="product-search-result-copy">
+            <small>{[product.brandName, product.category?.name].filter(Boolean).join(' · ')}</small>
+            <strong>{product.name}</strong>
+            {product.sku && <small className="product-search-model">{product.sku}</small>}
+            {!product.coverMediaUrl && categoryImage && <small>{t('Ảnh minh họa danh mục', 'Category illustration')}</small>}
+            {product.summary && <p>{product.summary}</p>}
+          </div>
           <ArrowRight size={16} aria-hidden="true" />
         </Link>
-      </li>)}
+      </li>;
+      })}
     </ul>}
+    <Link href={resultsHref} className="product-search-all" onClick={onNavigate}>
+      {t('Xem kết quả trong danh mục', 'View results in catalog')}<ArrowRight size={17} aria-hidden="true" />
+    </Link>
   </section>}
   </>;
 }

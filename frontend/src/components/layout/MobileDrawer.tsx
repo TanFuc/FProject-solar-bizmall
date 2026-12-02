@@ -9,7 +9,8 @@ import { useTranslation } from '@/lib/i18n';
 import { resolveInternalRoute } from '@/lib/utils/routes';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { NavigationItemTree } from '@/types/bmsolar-api';
-import { X, Phone, MessageCircle, MapPin, ChevronRight, Globe } from 'lucide-react';
+import { X, Phone, MessageCircle, MapPin, ChevronDown, ChevronRight, Globe } from 'lucide-react';
+import { PricingCatalog, pricingLayout } from '@/components/blocks/PricingCatalog';
 import { Button } from '@/components/ui/Button';
 
 interface MobileDrawerProps {
@@ -32,10 +33,15 @@ export function MobileDrawer({ isOpen, onClose, navigation }: MobileDrawerProps)
 
   const [isRendered, setIsRendered] = useState(isOpen);
   const [isAnimating, setIsAnimating] = useState(false);
+  const [expanded, setExpanded] = useState<string>();
   const drawerRef = useRef<HTMLDivElement>(null);
   const previousActiveElementRef = useRef<HTMLElement | null>(null);
 
   // Synchronize opening and closing with CSS transitions
+  useEffect(() => {
+    if (!isOpen) setExpanded(undefined);
+  }, [isOpen]);
+
   useEffect(() => {
     let animTimer: ReturnType<typeof setTimeout>;
     if (isOpen) {
@@ -134,7 +140,7 @@ export function MobileDrawer({ isOpen, onClose, navigation }: MobileDrawerProps)
 
   return (
     <div
-      className="fixed inset-0 z-50 lg:hidden flex justify-end"
+      className="fixed inset-0 z-50 xl:hidden flex justify-end"
       role="dialog"
       aria-modal="true"
       aria-label="Menu điều hướng di động"
@@ -151,7 +157,7 @@ export function MobileDrawer({ isOpen, onClose, navigation }: MobileDrawerProps)
       {/* Drawer Panel sliding from the RIGHT */}
       <div
         ref={drawerRef}
-        className={`relative w-[85%] max-w-sm bg-white h-full shadow-2xl flex flex-col z-10 overflow-y-auto transform transition-transform duration-300 ease-out will-change-transform ${
+        className={`relative w-[calc(100%-16px)] max-w-lg bg-white h-full shadow-2xl flex flex-col z-10 overflow-y-auto transform transition-transform duration-300 ease-out motion-reduce:transition-none ${
           isAnimating ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -182,6 +188,70 @@ export function MobileDrawer({ isOpen, onClose, navigation }: MobileDrawerProps)
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Navigation Links */}
+        <nav className="p-4 flex-1 space-y-1">
+          {navigation.map((item) => (
+            <div key={item.id} className="border-b border-slate-50 last:border-none">
+              {item.children?.length ? <button type="button"
+                className="flex w-full min-h-12 items-center justify-between gap-3 rounded-lg px-2 py-3 text-left text-base font-medium text-ink hover:bg-slate-50 aria-expanded:bg-slate-100"
+                aria-expanded={expanded === item.id}
+                aria-controls={expanded === item.id ? `mobile-group-${item.id}` : undefined}
+                onClick={() => setExpanded(expanded === item.id ? undefined : item.id)}>
+                {item.label}<ChevronDown size={18} aria-hidden="true" />
+              </button> : <Link
+                href={resolveInternalRoute(item.targetRef ?? item.externalUrl)}
+                onClick={onClose}
+                className="flex items-center justify-between py-3 px-2 text-base font-medium text-ink hover:text-brand-primary hover:bg-slate-50 rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary"
+              >
+                <span>{item.label}</span>
+              </Link>}
+
+              {/* Sub-items */}
+              {expanded === item.id && item.children && (
+                <div id={`mobile-group-${item.id}`} className="rounded-xl bg-surface p-2 space-y-1">
+                  <Link href={resolveInternalRoute(item.targetRef ?? item.externalUrl)} onClick={onClose}
+                    className="flex min-h-11 items-center rounded-lg px-3 font-bold text-brand-primary">
+                    {isEnglish ? 'View all' : 'Xem tất cả'} · {item.label}
+                  </Link>
+                  {pricingLayout(item) ? <PricingCatalog group={item} english={isEnglish} onNavigate={onClose} /> : item.children.map((sub) => (
+                    <div key={sub.id}>
+                    <Link
+                      href={resolveInternalRoute(sub.targetRef ?? sub.externalUrl)}
+                      onClick={onClose}
+                      className="block min-h-12 py-3 px-3 rounded-lg bg-white hover:bg-slate-50 transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary group"
+                    >
+                      <div className="text-sm font-semibold text-slate-800 group-hover:text-brand-primary transition-colors flex items-center gap-2">
+                        {sub.imageUrl && <img src={sub.imageUrl} alt="" loading="lazy" className="size-9 shrink-0 rounded object-cover" />}
+                        <span className="flex-1">{sub.label}</span>
+                        <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-brand-primary group-hover:translate-x-0.5 transition-all" />
+                      </div>
+                      {sub.priceText && <strong className="solar-pricing-amount">{sub.priceText}</strong>}
+                      {sub.description && (
+                        <p className="text-xs text-slate-500 mt-0.5 line-clamp-2 leading-relaxed">
+                          {sub.description}
+                        </p>
+                      )}
+                    </Link>
+                    {sub.children?.map(detail => <div key={detail.id}><Link
+                      href={resolveInternalRoute(detail.targetRef ?? detail.externalUrl)} onClick={onClose}
+                      className="ml-3 flex min-h-11 items-center justify-between gap-2 px-2 py-2 text-sm text-brand-primary">
+                      {detail.imageUrl && <img src={detail.imageUrl} alt="" loading="lazy" className="size-8 shrink-0 rounded object-cover" />}
+                      <span className="flex-1">{detail.label}</span><ChevronRight size={15} aria-hidden="true" className="shrink-0" />
+                    </Link>
+                    {detail.children?.map(child => <Link key={child.id}
+                      href={resolveInternalRoute(child.targetRef ?? child.externalUrl)} onClick={onClose}
+                      className="ml-7 flex min-h-11 items-center gap-2 px-2 py-2 text-sm text-brand-primary">
+                      <span className="flex-1">{child.label}</span><ChevronRight size={15} aria-hidden="true" className="shrink-0" />
+                    </Link>)}
+                    </div>)}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </nav>
 
         {/* Branch Switcher Card */}
         <div className="p-4 bg-surface border-b border-slate-100">
@@ -215,48 +285,6 @@ export function MobileDrawer({ isOpen, onClose, navigation }: MobileDrawerProps)
           </p>
           <LanguageSwitcher variant="drawer" />
         </div>
-
-        {/* Navigation Links */}
-        <nav className="p-4 flex-1 space-y-1">
-          {navigation.map((item) => (
-            <div key={item.id} className="border-b border-slate-50 last:border-none">
-              <Link
-                href={resolveInternalRoute(item.targetRef)}
-                onClick={onClose}
-                className="flex items-center justify-between py-3 px-2 text-base font-medium text-ink hover:text-brand-primary hover:bg-slate-50 rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary"
-              >
-                <span>{item.label}</span>
-                {item.children && item.children.length > 0 ? (
-                  <ChevronRight className="w-4 h-4 text-slate-400" />
-                ) : null}
-              </Link>
-
-              {/* Sub-items */}
-              {item.children && item.children.length > 0 && (
-                <div className="pl-4 pb-2 space-y-1">
-                  {item.children.map((sub) => (
-                    <Link
-                      key={sub.id}
-                      href={resolveInternalRoute(sub.targetRef)}
-                      onClick={onClose}
-                      className="block py-2 px-3 rounded-lg hover:bg-slate-50 transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary group"
-                    >
-                      <div className="text-sm font-semibold text-slate-800 group-hover:text-brand-primary transition-colors flex items-center justify-between">
-                        <span>{sub.label}</span>
-                        <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-brand-primary group-hover:translate-x-0.5 transition-all" />
-                      </div>
-                      {sub.description && (
-                        <p className="text-xs text-slate-500 mt-0.5 line-clamp-2 leading-relaxed">
-                          {sub.description}
-                        </p>
-                      )}
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-        </nav>
 
         {/* Quick Contact & Consultation CTA */}
         <div className="p-4 border-t border-slate-100 bg-slate-50 space-y-3 pb-8">
