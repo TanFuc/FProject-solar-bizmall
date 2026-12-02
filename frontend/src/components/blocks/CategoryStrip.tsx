@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Lightbulb } from 'lucide-react';
 import type { ProductCategoryItem } from '@/types/bmsolar-api';
 
 const icons = {
@@ -32,12 +32,12 @@ export function CategoryStrip({ categories, english = false, selected }: {
       const icon = categoryIcon(category.slug);
       const params = new URLSearchParams({ category: category.slug });
       if (english) params.set('lang', 'en');
-      return <Link key={category.id} href={'/san-pham?' + params} scroll={false}
+      return <Link key={category.id} href={'/san-pham?' + params + '#thuong-hieu'}
         aria-current={selected === category.slug ? 'true' : undefined} className="solar-category" data-category-icon={icon}>
         <span className="solar-category-icon">
-          <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          {category.slug === 'den-nang-luong' ? <Lightbulb size={32} aria-hidden="true" /> : <svg width="48" height="48" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             {icons[icon]}
-          </svg>
+          </svg>}
         </span>
         <h2>{category.name}</h2>
         <ArrowUpRight className="solar-category-arrow" size={17} aria-hidden="true" />

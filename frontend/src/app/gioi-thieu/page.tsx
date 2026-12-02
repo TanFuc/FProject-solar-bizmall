@@ -27,6 +27,7 @@ export default async function AboutPage() {
  };
  const target = (key: string, fallback: string) => safeLink(copy[key]) || fallback;
  const sections = [
+   { id: 'tong-quan-du-an', label: visuals.page.locale === 'en-US' ? 'Project overview' : 'Tổng quan dự án' },
    { id: 'cau-chuyen-thuong-hieu', label: copy.content002 },
    { id: 'tam-nhin', label: copy.content018 },
    { id: 'ung-dung', label: copy.content031 },
@@ -41,6 +42,13 @@ export default async function AboutPage() {
           {section.label}<ArrowRight size={18} aria-hidden="true" />
         </a>)}
       </nav>}
+      <section id="tong-quan-du-an" className="solar-container solar-page-section solar-about-project-overview">
+        <h2>{visuals.page.locale === 'en-US' ? 'Project overview' : 'Tổng quan dự án'}</h2>
+        <p>{visuals.page.locale === 'en-US'
+          ? 'BM SOLAR develops rooftop solar and energy storage solutions for homes, businesses and factories. Each proposal starts with a survey of the site, its electrical loads and backup requirements.'
+          : 'BM SOLAR phát triển giải pháp điện mặt trời mái nhà và lưu trữ cho hộ gia đình, doanh nghiệp và nhà xưởng. Mỗi phương án bắt đầu từ khảo sát hiện trạng, phụ tải điện và nhu cầu dự phòng.'}</p>
+        <Link href="https://bizmallgroup.com/">{visuals.page.locale === 'en-US' ? 'Visit BizMall Group' : 'Xem trang BizMall Group'}<ArrowRight size={17} aria-hidden="true" /></Link>
+      </section>
 
       {/* 2. Breadcrumb */}
 

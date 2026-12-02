@@ -6,17 +6,16 @@ import { pageCopy } from '@/lib/api/visuals';
 import { BrandStrip } from '@/components/blocks/BrandStrip';
 import React from 'react';
 import { Metadata } from 'next';
-import { getBrands, getProductCategories, getAudiences, getProducts, getProjects, getArticles } from '@/lib/api/client';
+import { getBrands, getProductCategories, getAudiences, getProducts, getArticles } from '@/lib/api/client';
 import { constructMetadata } from '@/lib/seo/metadata';
 import { HeroCarousel } from '@/components/blocks/HeroCarousel';
 import { CategoryStrip } from '@/components/blocks/CategoryStrip';
 import { SolutionShowcase } from '@/components/blocks/SolutionShowcase';
 import { FeatureHighlights } from '@/components/blocks/FeatureHighlights';
 import { FeaturedProducts } from '@/components/blocks/FeaturedProducts';
-import { ProjectShowcase } from '@/components/blocks/ProjectShowcase';
 import { NewsSection } from '@/components/blocks/NewsSection';
 import { ConsultationFormBlock } from '@/components/blocks/ConsultationFormBlock';
-import { items, category, audience, product, project, article, heroSlides, featureItems } from '@/lib/api/blocks';
+import { items, category, audience, product, article, heroSlides, featureItems } from '@/lib/api/blocks';
 
 
 
@@ -51,9 +50,9 @@ function curatedFirst<T extends { id: string }>(curated: T[] | undefined, publis
 
 export default async function HomePage() {
   const page = await getLocalizedPage("home");
-  const [categories, audienceRows, products, projects, articles, brands, translate] = await Promise.all([
+  const [categories, audienceRows, products, articles, brands, translate] = await Promise.all([
     getProductCategories(), getAudiences(), allPublished(p => getProducts({ page: p, pageSize: 50, locale: page.locale })),
-    allPublished(p => getProjects({ page: p, pageSize: 50, locale: page.locale })), allPublished(p => getArticles({ page: p, pageSize: 50, locale: page.locale })), getBrands(), labelsForLocale(page.locale),
+    allPublished(p => getArticles({ page: p, pageSize: 50, locale: page.locale })), getBrands(), labelsForLocale(page.locale),
   ]);
 
   // Find blocks or use rich structured fallback blocks
@@ -61,7 +60,6 @@ export default async function HomePage() {
   const catBlock = page.blocks.find((b) => b.type === 'categoryShowcase');
   const audBlock = page.blocks.find((b) => b.type === 'audienceShowcase');
   const prodBlock = page.blocks.find((b) => b.type === 'featuredProducts');
-  const projBlock = page.blocks.find((b) => b.type === 'projectShowcase');
   const newsBlock = page.blocks.find((b) => b.type === 'newsSection');
   const leadBlock = page.blocks.find((b) => b.type === 'leadForm');
 
@@ -69,20 +67,20 @@ export default async function HomePage() {
   const highlights = featureItems(page.blocks.find(b=>b.type==='featureHighlights')?.data.items);
   const categoryIds = Array.isArray(catBlock?.data.categoryIds) ? catBlock.data.categoryIds.filter((id): id is string => typeof id === 'string') : [];
   const categoryRows = categoryIds.length ? categoryIds.flatMap(id => categories.filter(c => c.id === id)) : categories;
+  const showcaseCategories = items(catBlock?.data.categories, category) || categoryRows;
+  const lights = categories.find(category => category.slug === 'den-nang-luong');
+  const productGroups = lights && !showcaseCategories.some(category => category.slug === lights.slug)
+    ? [...showcaseCategories, lights] : showcaseCategories;
   const audiences = items(audBlock?.data.audiences, audience) || audienceRows;
   const slides = heroSlides(heroBlock?.data.slides);
   return (
     <div className="solar-home">
       <HeroCarousel slides={slides} />
-      <CmsNavigationFeatures locale={page.locale} routes={['/gia-lap-tron-goi', '/gia-thiet-bi', '/du-an']} />
+      <CmsNavigationFeatures locale={page.locale} routes={['/gia-lap-tron-goi', '/san-pham', '/dia-diem']} />
       <CmsLongContent blocks={page.blocks} />
-      <CategoryStrip english={page.locale === "en-US"} categories={(items(catBlock?.data.categories, category) || categoryRows).map(item => ({ ...item, name: translate(item.name) }))} />
+      <CategoryStrip english={page.locale === "en-US"} categories={productGroups.map(item => ({ ...item, name: translate(item.name) }))} />
       <SolutionShowcase audiences={audiences.map(item => ({ ...item, label: translate(item.label), description: item.description && translate(item.description) }))} title={copy.solutions} />
       <FeaturedProducts title={copy.products} products={curatedFirst(items(prodBlock?.data.products, product), products)} />
-      <ProjectShowcase title={copy.projects} eyebrow={copy.projectsEyebrow} description={copy.projectsDescription} linkLabel={copy.projectsLink} projects={(curatedFirst(items(projBlock?.data.projects, project), projects)).map(item => ({ ...item,
-        projectType: item.projectType && { ...item.projectType, name: translate(item.projectType.name) },
-        province: item.province && { ...item.province, name: translate(item.province.name) },
-      }))} />
       <FeatureHighlights items={highlights} headline={copy.features} />
       <NewsSection title={copy.news} eyebrow={copy.newsEyebrow} description={copy.newsDescription} linkLabel={copy.newsLink} articles={curatedFirst(items(newsBlock?.data.articles, article), articles)} />
       <BrandStrip english={page.locale === "en-US"} brands={brands} headline={typeof page.blocks.find(b=>b.type==='socialGrid')?.data.headline==='string' ? String(page.blocks.find(b=>b.type==='socialGrid')?.data.headline) : undefined} />

@@ -8,7 +8,7 @@ import { mediaSource } from '@/lib/api/content-body';
 type Kind = 'products' | 'projects' | 'news' | 'solutions';
 type Card = { kind: Kind; href: string; title: string; image?: string; group?: string };
 
-const kinds: Kind[] = ['products', 'projects', 'news', 'solutions'];
+const kinds: Kind[] = ['products', 'news', 'solutions'];
 const details = {
   products: { path: '/san-pham', vi: 'Sản phẩm', en: 'Products', Icon: Package },
   projects: { path: '/du-an', vi: 'Dự án', en: 'Projects', Icon: Building2 },
@@ -28,7 +28,7 @@ async function SuggestedContent({ kind, slug, group, preferredSlugs }: Props) {
   const english = locale === 'en-US';
   const current = kind ? details[kind].path + (slug ? '/' + slug : '') : undefined;
   const path = (type: Kind, slug: string) => details[type].path + '/' + slug;
-  const priority = kind ? [kind, ...kinds.filter(type => type !== kind)] : ['projects', 'solutions', 'news', 'products'] as Kind[];
+  const priority = kind ? [kind, ...kinds.filter(type => type !== kind)] : ['solutions', 'news', 'products'] as Kind[];
   const load: Record<Kind, () => Promise<Card[]>> = {
     products: async () => (await getProducts({ pageSize: 5, locale, category: kind === 'products' ? group : undefined })).data.map(row => ({
       kind: 'products', href: path('products', row.slug), title: row.name, image: row.coverMediaUrl, group: row.category?.slug,

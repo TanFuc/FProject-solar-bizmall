@@ -1,10 +1,12 @@
 import { ProductSearchForm } from '@/components/ui/ProductSearchForm';
+import { SearchBrandSuggestions } from '@/components/ui/SearchBrandSuggestions';
 import { ContentSuggestions } from '@/components/blocks/ContentSuggestions';
 import { labelsForLocale } from '@/lib/api/localized-page';
 import { CmsJourney } from '@/components/blocks/CmsSections';
 import Link from 'next/link';
 import { ArrowRight, RotateCcw } from 'lucide-react';
-import { getProducts, getAudiences, getProductCategories, getBrands } from '@/lib/api/client';
+import { getProducts, getAudiences, getProductCategories, getBrands, getSiteShell } from '@/lib/api/client';
+import { equipmentBrandSuggestions } from '@/lib/utils/equipment-directory';
 import { getPageVisuals } from '@/lib/api/visuals';
 import { visualMetadata } from '@/lib/api/visual-metadata';
 import { PageHero, SectionHeading } from '@/components/layout/PageHero';
@@ -45,7 +47,7 @@ export default async function ProductsPage({ searchParams }: Props) {
   const resolvedSearchParams = (await searchParams) || {};
   const page = Math.max(1, Number(resolvedSearchParams.page) || 1);
   const visuals = await getPageVisuals('products');
-  const [listing, categoryRows, audienceRows, brands, translate] = await Promise.all([
+  const [listing, categoryRows, audienceRows, brands, translate, searchShell] = await Promise.all([
     getProducts({ locale: visuals.page.locale,
       page,
       pageSize: 9,
@@ -57,8 +59,9 @@ export default async function ProductsPage({ searchParams }: Props) {
     }),
     getProductCategories(),
     getAudiences(),
-    getBrands(),
+    getBrands(resolvedSearchParams.category),
     labelsForLocale(visuals.page.locale),
+    resolvedSearchParams.q?.trim() ? getSiteShell(visuals.page.locale) : undefined,
   ]);
 
   const allCategories = categoryRows.map(item => ({ ...item, name: translate(item.name) }));
@@ -71,7 +74,7 @@ export default async function ProductsPage({ searchParams }: Props) {
     ? block.data.categoryIds.filter((v): v is string => typeof v === 'string')
     : [];
   const categories = ids.length
-    ? ids.flatMap((id) => allCategories.filter((c) => c.id === id))
+    ? allCategories.filter(category => ids.includes(category.id) || category.slug === 'den-nang-luong')
     : allCategories;
 
   const href = (key: string, value?: string) => {
@@ -79,6 +82,7 @@ export default async function ProductsPage({ searchParams }: Props) {
     for (const [name, text] of Object.entries(resolvedSearchParams)) {
       if (text && name !== 'page') query.set(name, text);
     }
+    if (key === 'category') query.delete('brand');
     if (value) query.set(key, value);
     else query.delete(key);
     const qs = query.toString();
@@ -109,7 +113,7 @@ export default async function ProductsPage({ searchParams }: Props) {
         <div className="solar-catalog-layout">
           {/* Sidebar filters with client transitions and scroll preservation */}
           <aside className="solar-catalog-sidebar" aria-label={ui("Bộ lọc sản phẩm", "Product filters")}>
-            <h3>{ui("Danh mục", "Categories")}</h3>
+            <h3>{ui("Nhóm sản phẩm", "Product groups")}</h3>
             <Link
               href={href('category')}
               scroll={false}
@@ -118,7 +122,7 @@ export default async function ProductsPage({ searchParams }: Props) {
             >
               {ui("Tất cả", "All")}
             </Link>
-            {categories.map((category) => (
+            {allCategories.map((category) => (
               <Link
                 key={category.id}
                 href={href('category', category.slug)}
@@ -192,10 +196,23 @@ export default async function ProductsPage({ searchParams }: Props) {
 
           {/* Catalog listing area */}
           <div>
+            <section id="thuong-hieu" className="solar-category-brands" aria-labelledby="thuong-hieu-heading">
+              <h2 id="thuong-hieu-heading">{ui('Thương hiệu', 'Brands')}</h2>
+              {brands.length ? <ul>{brands.map(brand => {
+                const params = new URLSearchParams({ brand: brand.slug });
+                if (resolvedSearchParams.category) params.set('category', resolvedSearchParams.category);
+                if (visuals.page.locale === 'en-US') params.set('lang', 'en');
+                return <li key={brand.id}><Link href={'/san-pham?' + params + '#danh-sach-san-pham'}
+                  aria-current={resolvedSearchParams.brand === brand.slug ? 'true' : undefined}>
+                  {brand.logoUrl && <img src={brand.logoUrl} alt="" width={110} height={40} loading="lazy" />}
+                  <span>{brand.name}</span>
+                </Link></li>;
+              })}</ul> : <p>{ui('Nhóm này chưa có sản phẩm theo thương hiệu. Hãy liên hệ BM SOLAR để được tư vấn.', 'Contact BM SOLAR for advice on this product group.')}</p>}
+            </section>
             <div className="mb-4">
               <ProductSearchForm id="catalog-search-query" english={visuals.page.locale === "en-US"} query={resolvedSearchParams.q} preserveScroll />
             </div>
-            <div className="solar-catalog-toolbar">
+            <div id="danh-sach-san-pham" className="solar-catalog-toolbar">
               <div className="flex items-center gap-3">
                 <p>
                   <strong>{copy.listTitle}</strong>
@@ -271,6 +288,9 @@ export default async function ProductsPage({ searchParams }: Props) {
                 </Link>
               </div>
             )}
+            {searchShell && <SearchBrandSuggestions brands={equipmentBrandSuggestions(searchShell.navigation)}
+              term={resolvedSearchParams.q} products={listing.data} english={visuals.page.locale === 'en-US'}
+              id="catalog-suggested-brands" />}
 
             <Pagination
               path="/san-pham"

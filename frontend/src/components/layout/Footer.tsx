@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Phone, Mail, MapPin, ArrowUpRight } from 'lucide-react';
+import { Phone, Mail, MapPin, ArrowUpRight, Star } from 'lucide-react';
 import { SiteShellData } from '@/types/bmsolar-api';
 import { useBranch } from '@/lib/contacts/branchContext';
 import { useTranslation } from '@/lib/i18n';
@@ -16,14 +16,14 @@ interface Props {
 }
 
 export function Footer({ brand, footerData, branches }: Props) {
-  const { t } = useTranslation();
+  const { t, isEnglish } = useTranslation();
   const { activeHotline, activeZalo, activeBranch } = useBranch();
   const email = activeBranch?.channels.find((channel) => channel.type === 'email');
-  const logoUrl = '/images/logo-footer.png';
-  const logoAlt = brand?.logo.alt || brand?.name || 'BM SOLAR';
+  const logoUrl = brand?.logo?.url || '/images/logo-footer.png';
+  const logoAlt = brand?.logo?.alt || brand?.name || 'BM SOLAR';
 
   return (
-    <footer className="text-white border-t border-white/10 bg-[#082b52]">
+    <footer className="text-white border-t border-white/10 bg-[#082b52] pt-12 pb-6">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 pb-8">
           {/* Brand Info & Genuine Logo */}
@@ -113,8 +113,8 @@ export function Footer({ brand, footerData, branches }: Props) {
               >
                 <MapPin size={14} className="shrink-0 text-accent-orange mt-0.5" />
                 <div>
-                  <span className="font-semibold text-white/90 group-hover:text-accent-orange transition-colors">
-                    {branch.isHeadquarters ? '⭐ ' : ''}
+                  <span className="inline-flex items-center gap-1 font-semibold text-white/90 group-hover:text-accent-orange transition-colors">
+                    {branch.isHeadquarters && <Star size={12} className="text-accent-orange shrink-0" aria-hidden="true" />}
                     {branch.name}
                   </span>
                   <p className="text-[11px] text-white/50 line-clamp-1">{branch.streetAddress}</p>
@@ -134,6 +134,10 @@ export function Footer({ brand, footerData, branches }: Props) {
           </div>
         </div>
 
+        <div className="border-t border-white/10 pt-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-white/60">
+          <p>{footerData.legalText || '© 2026 BM SOLAR. Tất cả quyền được bảo lưu.'}</p>
+          <p>{isEnglish ? 'Tier-1 Solar EPC & Energy Storage' : 'Tổng Thầu EPC Điện Mặt Trời & Lưu Trữ Năng Lượng Tier-1'}</p>
+        </div>
       </div>
     </footer>
   );

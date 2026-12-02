@@ -6,15 +6,15 @@ import { object } from '@/lib/api/blocks';
 import { ImageUploadField } from './ImageUploadField';
 import { resolveInternalRoute } from '@/lib/utils/routes';
 
-type Item = { id: string; label: string; description: string; href: string; imageUrl: string; priceText: string; sortOrder: number; parentId: string; depth: number };
-const empty: Item = { id: '', label: '', description: '', href: '', imageUrl: '', priceText: '', sortOrder: 0, parentId: '', depth: 0 };
+type Item = { id: string; label: string; description: string; href: string; imageUrl: string; priceText: string; quoteVnd: number; sortOrder: number; parentId: string; depth: number };
+const empty: Item = { id: '', label: '', description: '', href: '', imageUrl: '', priceText: '', quoteVnd: 0, sortOrder: 0, parentId: '', depth: 0 };
 const text = (value: unknown) => typeof value === 'string' ? value : '';
 
 function flatten(value: unknown, parentId = '', depth = 0): Item[] {
   if (!Array.isArray(value)) return [];
   return value.filter(object).flatMap(row => [{
     id: text(row.id), label: text(row.label), description: text(row.description),
-    href: resolveInternalRoute(text(row.targetRef) || text(row.externalUrl)), imageUrl: text(row.imageUrl), priceText: text(row.priceText), parentId, depth,
+    href: resolveInternalRoute(text(row.targetRef) || text(row.externalUrl)), imageUrl: text(row.imageUrl), priceText: text(row.priceText), quoteVnd: typeof row.quoteVnd === "number" ? row.quoteVnd : 0, parentId, depth,
     sortOrder: typeof row.sortOrder === 'number' ? row.sortOrder : 0,
   }, ...flatten(row.children, text(row.id), depth + 1)]);
 }
@@ -76,7 +76,7 @@ export function NavigationEditor({ getToken }: { getToken: () => Promise<string>
         if (event.currentTarget.querySelector('[data-image-upload="pending"]')) return;
         void run(() => call('/admin/navigation/items' + (form.id ? '/' + form.id : ''), {
           method: form.id ? 'PUT' : 'POST',
-          body: JSON.stringify({ label: form.label, description: form.description, href: form.href, imageUrl: form.imageUrl, priceText: form.priceText, parentId: form.parentId || null, sortOrder: form.sortOrder }),
+          body: JSON.stringify({ label: form.label, description: form.description, href: form.href, imageUrl: form.imageUrl, priceText: form.priceText, quoteVnd: form.quoteVnd, parentId: form.parentId || null, sortOrder: form.sortOrder }),
         }), 'Đã lưu mục menu.');
       }}>
         <h2>{form.id ? 'Sửa mục menu' : 'Thêm mục menu'}</h2>
@@ -106,6 +106,7 @@ export function NavigationEditor({ getToken }: { getToken: () => Promise<string>
             }}>Tạo danh mục và điền đường dẫn</button>
           </details>
           <label>Mô tả<textarea maxLength={255} value={form.description} onChange={e => update({ description: e.target.value })} /></label>
+          <label>Báo giá lắp đặt tham khảo (VNĐ)<input type="number" min={0} max={100000000000000} step={1} value={form.quoteVnd || ""} onChange={e => update({ quoteVnd: Number(e.target.value) })} /></label>
           <label>Giá hiển thị<input maxLength={100} value={form.priceText} onChange={e => update({ priceText: e.target.value })} /></label>
           <label>Nhóm cha<select value={form.parentId} onChange={e => update({ parentId: e.target.value })}>
             <option value="">Menu chính</option>

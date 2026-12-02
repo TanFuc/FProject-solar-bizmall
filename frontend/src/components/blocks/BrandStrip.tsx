@@ -19,14 +19,18 @@ export function BrandStrip({ brands, headline, english = false }: { brands: Publ
     <section className="solar-brand-strip w-full my-6 sm:my-8" aria-label={ui("Thương hiệu đối tác", "Equipment brands")}>
       {/* Section Header */}
       <div className="solar-brand-header flex flex-col sm:flex-row sm:items-end justify-between gap-2.5 mb-4 sm:mb-6">
-        <div>
-          <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-wider text-[#FF6B19] mb-1">
-            <ShieldCheck className="w-3.5 h-3.5 text-[#FF6B19]" />
-            <span>{ui("Đối Tác Tier 1 Bloomberg", "Equipment partners")}</span>
+        <div className="flex items-center gap-2.5">
+          <span className="grid size-9 place-items-center rounded-xl bg-[#0D4EA6]/10 text-[#0D4EA6]" aria-hidden="true">
+            <ShieldCheck className="w-5 h-5" />
+          </span>
+          <div>
+            <h2 className="text-lg sm:text-2xl font-black text-[#0B1E36] tracking-tight">
+              {headline || ui("Thương Hiệu Thiết Bị Tier-1 Đồng Hành", "Tier-1 Equipment Partners")}
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 mt-0.5">
+              {ui("100% nhập khẩu chính ngạch đầy đủ CO/CQ, VAT và bảo hành chính hãng toàn quốc.", "100% genuine imports with full CO/CQ, VAT invoices, and nationwide warranty.")}
+            </p>
           </div>
-          <h2 className="text-lg sm:text-2xl font-black text-[#0B1E36] tracking-tight">
-            {headline || ui("Thương Hiệu Thiết Bị Đồng Hành", "Equipment brands")}
-          </h2>
         </div>
         <Link
           href="/san-pham"
@@ -44,7 +48,7 @@ export function BrandStrip({ brands, headline, english = false }: { brands: Publ
             key={brand.id}
             href={`/san-pham?brand=${brand.slug}`}
             className="solar-brand-card group relative flex flex-col items-center justify-center p-3 sm:p-3.5 rounded-xl sm:rounded-2xl bg-white border border-slate-200/90 hover:border-[#0D4EA6]/60 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 text-center min-h-[54px] sm:min-h-[64px]"
-            title={`Xem các sản phẩm của ${brand.name}`}
+            title={ui(`Xem các sản phẩm của ${brand.name}`, `View ${brand.name} products`)}
           >
             {brand.logoUrl ? (
               <VisualImage

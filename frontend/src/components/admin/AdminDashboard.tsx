@@ -3961,6 +3961,12 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   getToken={ensureValidToken}
   onUpload={({ url }) => setEditingBranch(current => current && ({ ...current, imageUrl: url }))}
   onUrlChange={url => setEditingBranch(current => current && ({ ...current, imageUrl: url }))} />
+                  <label className="block text-sm font-medium">
+                    Video trung tâm / cửa hàng
+                    <input type="url" value={editingBranch.videoUrl ?? ''} placeholder="https://…/video.mp4"
+                      onChange={event => setEditingBranch(current => current && ({ ...current, videoUrl: event.currentTarget.value }))}
+                      className="mt-1 block w-full rounded-lg border border-slate-200 px-3 py-2" />
+                  </label>
                 </div>
               </div>
 
