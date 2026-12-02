@@ -10,6 +10,7 @@ import { BranchProvider } from '@/lib/contacts/branchContext';
 import { I18nProvider } from '@/lib/i18n';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
+import { ProductSuggestions } from '@/components/blocks/ProductSuggestions';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { ConsultationModal } from '@/components/layout/ConsultationModal';
 import { FloatingSocialDock } from '@/components/layout/FloatingSocialDock';
@@ -49,7 +50,7 @@ export default async function RootLayout({
   const language = locale === "en-US" ? "en" : "vi";
   let siteShell: SiteShellData | null = null;
   let shellUnavailable = false;
-  const searchPreview = getProducts({ pageSize: 6, locale });
+  const searchPreview = getProducts({ pageSize: 8, locale });
 
   try {
     siteShell = await getSiteShell(locale);
@@ -126,6 +127,9 @@ export default async function RootLayout({
 
             {/* Main Content Area */}
             <main className="flex-1 w-full">{children}</main>
+
+            {/* Global Product Recommendations across all public pages */}
+            <ProductSuggestions initialProducts={preview?.data} locale={locale} />
 
             {/* Global Footer */}
             <Footer
