@@ -3281,3 +3281,398 @@ select {
   margin-top: 0;
   height: 240px;
 }
+
+/* ==========================================================================
+   Sitewide Motion Choreography & Executive Polish (All 7 Public Pages)
+   ========================================================================== */
+
+:root {
+  --solar-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --solar-motion-fast: 180ms;
+  --solar-motion-base: 320ms;
+  --solar-motion-slow: 640ms;
+}
+
+/* 1. Top Scroll Reading Progress Bar */
+.solar-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 90;
+  pointer-events: none;
+  background: transparent;
+}
+
+.solar-scroll-progress > span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, #0d4ea6 0%, #1d72d8 60%, #ff6b19 100%);
+  will-change: transform;
+}
+
+/* 2. Smooth Back-to-Top Button */
+.solar-back-to-top {
+  position: fixed;
+  right: 20px;
+  bottom: 84px;
+  z-index: 45;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: #0d2e63;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 24px rgba(8, 35, 74, 0.28);
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(14px) scale(0.92);
+  transition:
+    opacity var(--solar-motion-base) var(--solar-motion-ease),
+    transform var(--solar-motion-base) var(--solar-motion-ease),
+    visibility var(--solar-motion-base) var(--solar-motion-ease),
+    background-color var(--solar-motion-fast) ease;
+}
+
+.solar-back-to-top.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
+}
+
+.solar-back-to-top:hover {
+  background: #ff6b19;
+  border-color: #ff6b19;
+  transform: translateY(-3px) scale(1.04);
+}
+
+.solar-back-to-top:active {
+  transform: translateY(0) scale(0.96);
+}
+
+@media (min-width: 1024px) {
+  .solar-back-to-top {
+    bottom: 28px;
+    right: 24px;
+  }
+}
+
+/* 3. Progressive Scroll-Reveal Transitions */
+[data-reveal='ready'] {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 580ms var(--solar-motion-ease) var(--solar-reveal-delay, 0ms),
+    transform 580ms var(--solar-motion-ease) var(--solar-reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+[data-reveal='ready'][data-revealed='true'] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* 4. Hero & Inner-Hero Entrance Choreography */
+@keyframes solarHeroRise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes solarHeroMediaSettle {
+  from {
+    transform: scale(1.06);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.solar-inner-hero > img {
+  animation: solarHeroMediaSettle 1.35s var(--solar-motion-ease) both;
+}
+
+.solar-inner-hero-copy .solar-eyebrow {
+  animation: solarHeroRise 520ms var(--solar-motion-ease) 40ms both;
+}
+
+.solar-inner-hero-copy h1 {
+  animation: solarHeroRise 620ms var(--solar-motion-ease) 100ms both;
+}
+
+.solar-inner-hero-copy > p:not(.solar-eyebrow) {
+  animation: solarHeroRise 620ms var(--solar-motion-ease) 180ms both;
+}
+
+.solar-inner-hero-actions {
+  animation: solarHeroRise 620ms var(--solar-motion-ease) 250ms both;
+}
+
+/* 5. Tactile Buttons & Interactive Arrows */
+.solar-orange-button,
+.solar-outline-button {
+  transition:
+    transform var(--solar-motion-fast) var(--solar-motion-ease),
+    box-shadow var(--solar-motion-fast) var(--solar-motion-ease),
+    background-color var(--solar-motion-fast) ease,
+    border-color var(--solar-motion-fast) ease;
+}
+
+.solar-orange-button:hover {
+  background: #ea6608;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(255, 107, 25, 0.34);
+}
+
+.solar-outline-button:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: #ffffff;
+  transform: translateY(-2px);
+}
+
+.solar-orange-button:active,
+.solar-outline-button:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.solar-orange-button svg,
+.solar-outline-button svg,
+.solar-page-section-heading > a svg {
+  transition: transform var(--solar-motion-fast) var(--solar-motion-ease);
+}
+
+.solar-orange-button:hover svg,
+.solar-outline-button:hover svg,
+.solar-page-section-heading > a:hover svg {
+  transform: translateX(4px);
+}
+
+/* 6. Solutions & Audience Cards (Home + /giai-phap) */
+.solar-audience-card {
+  transition:
+    transform var(--solar-motion-base) var(--solar-motion-ease),
+    box-shadow var(--solar-motion-base) var(--solar-motion-ease);
+}
+
+.solar-audience-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 20px 38px rgba(8, 35, 74, 0.18);
+}
+
+.solar-audience-card img {
+  transition: transform 680ms var(--solar-motion-ease);
+}
+
+.solar-audience-card:hover img {
+  transform: scale(1.06);
+}
+
+.solar-audience-card .solar-round-arrow {
+  transition:
+    transform var(--solar-motion-base) var(--solar-motion-ease),
+    background-color var(--solar-motion-fast) ease;
+}
+
+.solar-audience-card:hover .solar-round-arrow {
+  transform: translate(2px, -2px) scale(1.06);
+  background: #ff6b19;
+  color: #ffffff;
+}
+
+/* 7. Project Tiles (/dia-diem) */
+.solar-project-tile {
+  transition:
+    transform var(--solar-motion-base) var(--solar-motion-ease),
+    box-shadow var(--solar-motion-base) var(--solar-motion-ease);
+}
+
+.solar-project-tile:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 22px 42px rgba(8, 35, 74, 0.22);
+}
+
+.solar-project-tile img {
+  transition: transform 720ms var(--solar-motion-ease);
+}
+
+.solar-project-tile:hover img {
+  transform: scale(1.07);
+}
+
+.solar-project-tile > div {
+  transition: transform var(--solar-motion-base) var(--solar-motion-ease);
+}
+
+.solar-project-tile:hover > div {
+  transform: translateY(-4px);
+}
+
+.solar-project-tile:hover > .solar-round-arrow {
+  background: #ff6b19;
+  color: #ffffff;
+  transform: scale(1.08);
+}
+
+/* 8. News Cards (Home + /tin-tuc) */
+.solar-news-list article,
+.solar-news-featured > a,
+.solar-news-featured-side > a {
+  transition:
+    transform var(--solar-motion-base) var(--solar-motion-ease),
+    box-shadow var(--solar-motion-base) var(--solar-motion-ease),
+    border-color var(--solar-motion-fast) ease;
+}
+
+.solar-news-list article:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 18px 34px rgba(13, 46, 99, 0.11);
+  border-color: #bfd4ec;
+}
+
+.solar-news-list article img,
+.solar-news-featured img {
+  transition: transform 620ms var(--solar-motion-ease);
+}
+
+.solar-news-list article:hover img,
+.solar-news-featured > a:hover img {
+  transform: scale(1.05);
+}
+
+.solar-news-list article:hover h3 {
+  color: #0d4ea6;
+}
+
+/* 9. About Page Gallery & Process Cards (/gioi-thieu) */
+.solar-about-gallery > div {
+  overflow: hidden;
+  transition:
+    transform var(--solar-motion-base) var(--solar-motion-ease),
+    box-shadow var(--solar-motion-base) var(--solar-motion-ease);
+}
+
+.solar-about-gallery > div:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 34px rgba(13, 46, 99, 0.14);
+}
+
+.solar-about-gallery > div img {
+  transition: transform 680ms var(--solar-motion-ease);
+}
+
+.solar-about-gallery > div:hover img {
+  transform: scale(1.06);
+}
+
+.solar-process-grid article {
+  transition:
+    transform var(--solar-motion-base) var(--solar-motion-ease),
+    box-shadow var(--solar-motion-base) var(--solar-motion-ease),
+    border-color var(--solar-motion-fast) ease;
+}
+
+.solar-process-grid article:hover {
+  transform: translateY(-4px);
+  border-color: #0d4ea6;
+  box-shadow: 0 14px 28px rgba(13, 78, 166, 0.1);
+}
+
+/* 10. Contact Actions & FAQ (/lien-he) */
+.solar-contact-actions > a {
+  transition:
+    transform var(--solar-motion-base) var(--solar-motion-ease),
+    box-shadow var(--solar-motion-base) var(--solar-motion-ease),
+    border-color var(--solar-motion-fast) ease,
+    background-color var(--solar-motion-fast) ease;
+}
+
+.solar-contact-actions > a:hover {
+  transform: translateY(-4px);
+  border-color: #0d4ea6;
+  background: #ffffff;
+  box-shadow: 0 14px 28px rgba(13, 78, 166, 0.1);
+}
+
+.solar-contact-actions > a > svg:last-child {
+  transition: transform var(--solar-motion-fast) var(--solar-motion-ease);
+}
+
+.solar-contact-actions > a:hover > svg:last-child {
+  transform: translate(3px, -3px);
+  color: #ff6b19;
+}
+
+.solar-contact-faq details {
+  transition:
+    border-color var(--solar-motion-fast) ease,
+    box-shadow var(--solar-motion-fast) ease;
+}
+
+.solar-contact-faq details[open] {
+  border-color: #0d4ea6;
+  box-shadow: 0 10px 24px rgba(13, 78, 166, 0.08);
+}
+
+/* 11. Product Catalog & Brand Matrix Micro-Polish (/san-pham & /gia-lap-tron-goi) */
+.solar-listing-product {
+  transition:
+    transform var(--solar-motion-base) var(--solar-motion-ease),
+    box-shadow var(--solar-motion-base) var(--solar-motion-ease),
+    border-color var(--solar-motion-fast) ease;
+}
+
+.solar-listing-product:hover {
+  border-color: #0d4ea6;
+}
+
+.solar-brand-matrix-grid a {
+  transition:
+    transform var(--solar-motion-fast) var(--solar-motion-ease),
+    box-shadow var(--solar-motion-fast) var(--solar-motion-ease),
+    border-color var(--solar-motion-fast) ease;
+}
+
+.solar-brand-matrix-grid a:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 22px rgba(13, 78, 166, 0.1);
+}
+
+.solar-service-card {
+  transition:
+    transform var(--solar-motion-base) var(--solar-motion-ease),
+    box-shadow var(--solar-motion-base) var(--solar-motion-ease);
+}
+
+.solar-service-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 18px 34px rgba(13, 46, 99, 0.1);
+}
+
+/* 12. Reduced Motion Accessibility Safeguard */
+@media (prefers-reduced-motion: reduce) {
+  .solar-scroll-progress,
+  [data-reveal='ready'] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .solar-inner-hero > img,
+  .solar-inner-hero-copy .solar-eyebrow,
+  .solar-inner-hero-copy h1,
+  .solar-inner-hero-copy > p,
+  .solar-inner-hero-actions {
+    animation: none !important;
+  }
+}

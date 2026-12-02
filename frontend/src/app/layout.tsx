@@ -14,6 +14,7 @@ import { ProductSuggestions } from '@/components/blocks/ProductSuggestions';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { ConsultationModal } from '@/components/layout/ConsultationModal';
 import { FloatingSocialDock } from '@/components/layout/FloatingSocialDock';
+import { SiteMotionOrchestrator } from '@/components/layout/SiteMotionOrchestrator';
 import { constructMetadata } from '@/lib/seo/metadata';
 import {
   getOrganizationSchema,
@@ -121,6 +122,9 @@ export default async function RootLayout({
         {/* Branded Startup Loader on Hard Refresh/F5 until Document Load/Hydration */}
         <I18nProvider initialLocale={language}>
           <BranchProvider initialBranches={siteShell.utilityBar.branches} globalChannels={siteShell.footer.socialLinks} brand={siteShell.brand}>
+            {/* Sitewide scroll progress, progressive section reveals, and back-to-top */}
+            <SiteMotionOrchestrator />
+
             {/* Main Navigation Header */}
             <Header navigation={siteShell.navigation} brand={siteShell.brand}
               searchPreview={preview && { products: preview.data, total: preview.meta.total, english: language === "en" }} />
