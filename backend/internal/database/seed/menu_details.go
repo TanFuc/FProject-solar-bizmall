@@ -8,6 +8,13 @@ import (
 	"gorm.io/gorm"
 )
 
+var installationPreviewImages = map[string]string{
+	"/giai-phap/ho-gia-dinh":           "https://images.bizmallgroup.com/01M6TP4KD9HNRWYKZ9QNKGBAKH.jpg",
+	"/giai-phap/doanh-nghiep":          "https://images.bizmallgroup.com/01M6TP4SJEJ2Y7W113MJEYB031.jpg",
+	"/giai-phap/nha-xuong-cong-nghiep": "https://images.bizmallgroup.com/01M6TP4PS6300GAMM6GRHVDX58.jpg",
+	"/lien-he#tu-van":                  "https://images.bizmallgroup.com/01M6TP4VY5Z57SZ379ZKDEVH0E.jpg",
+}
+
 // PricingMenuDetails fills empty submenu sections with links to the local catalog and consultation form.
 func PricingMenuDetails(db *gorm.DB) error {
 	return db.Transaction(func(tx *gorm.DB) error {
@@ -47,12 +54,6 @@ func PricingMenuDetails(db *gorm.DB) error {
 			"/san-pham?category=bess":                        "bess.jpg",
 			"/san-pham?category=phu-kien-he-thong-khung":     "accessories.jpg",
 		}
-		solutionImages := map[string]string{
-			"/giai-phap/ho-gia-dinh":           "https://images.bizmallgroup.com/01M6TP4KD9HNRWYKZ9QNKGBAKH.jpg",
-			"/giai-phap/doanh-nghiep":          "https://images.bizmallgroup.com/01M6TP4SJEJ2Y7W113MJEYB031.jpg",
-			"/giai-phap/nha-xuong-cong-nghiep": "https://images.bizmallgroup.com/01M6TP4PS6300GAMM6GRHVDX58.jpg",
-			"/lien-he#tu-van":                  "https://images.bizmallgroup.com/01M6TP4VY5Z57SZ379ZKDEVH0E.jpg",
-		}
 		for _, group := range groups {
 			if group.TargetRef == nil {
 				continue
@@ -83,13 +84,22 @@ func PricingMenuDetails(db *gorm.DB) error {
 				if filename := equipmentImages[*tab.TargetRef]; filename != "" {
 					image = "/images/header/" + filename
 				}
-				if photo := solutionImages[*tab.TargetRef]; photo != "" {
+				if photo := installationPreviewImages[*tab.TargetRef]; photo != "" {
 					image = photo
 				}
-				if tab.ImageURL != nil && *tab.ImageURL != "" && *tab.ImageURL != legacy {
+				switch tab.Label {
+				case "Bơm nước năng lượng mặt trời":
+					image = "/images/designs/giai-phap-feature-1.png"
+				case "Vận hành và bảo trì":
+					image = "/images/designs/giai-phap-feature-2.png"
+				case "Vệ sinh và kiểm tra":
+					image = "/images/designs/giai-phap-feature-3.png"
+				}
+				sharedFallback := installationPreviewImages["/lien-he#tu-van"]
+				if tab.ImageURL != nil && *tab.ImageURL != "" && *tab.ImageURL != legacy && *tab.ImageURL != sharedFallback {
 					image = *tab.ImageURL
 				}
-				if image != legacy && tab.ImageURL != nil && *tab.ImageURL == legacy {
+				if image != legacy && tab.ImageURL != nil && (*tab.ImageURL == legacy || *tab.ImageURL == sharedFallback) {
 					if err := tx.Model(&tab).Update("image_url", image).Error; err != nil {
 						return err
 					}

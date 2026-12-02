@@ -24,7 +24,7 @@ func Pricing(db *gorm.DB) error {
 		details             []string
 		entries             []entry
 	}{
-		{"gia-lap-tron-goi", "Giá Lắp Trọn Gói", "Xem các phương án lắp đặt điện mặt trời theo nhu cầu sử dụng và gửi yêu cầu khảo sát để nhận báo giá.", []string{
+		{"gia-lap-tron-goi", "Giải pháp trọn gói", "Chọn phương án điện mặt trời theo nhu cầu sử dụng và gửi yêu cầu khảo sát để nhận báo giá.", []string{
 			"Thông tin cần chuẩn bị", "Gửi hóa đơn điện gần đây, ảnh mái và khung giờ sử dụng điện. Nếu cần nguồn dự phòng, liệt kê các thiết bị cần duy trì và thời gian dự kiến sử dụng.",
 			"Nội dung cần đối chiếu trong báo giá", "Kiểm tra danh mục thiết bị, khung đỡ, dây dẫn, tủ bảo vệ, thi công, cấu hình vận hành và điều kiện bảo hành. Ghi rõ các hạng mục phát sinh do hiện trạng mái hoặc tủ điện.",
 		}, []entry{
@@ -45,6 +45,7 @@ func Pricing(db *gorm.DB) error {
 			{"Hệ đồng bộ All-in-One", "Tra cứu cấu hình tích hợp theo model.", "/san-pham?category=all-in-one"},
 			{"Hệ lưu trữ BESS", "Tìm hệ lưu trữ theo dung lượng và điều kiện lắp đặt.", "/san-pham?category=bess"},
 			{"Phụ kiện solar", "Tra cứu phụ kiện phù hợp với thiết bị và phương án lắp đặt.", "/san-pham?category=phu-kien-he-thong-khung"},
+			{"Đèn năng lượng", "Đèn chiếu sáng sử dụng năng lượng mặt trời.", "/san-pham?category=den-nang-luong"},
 		}},
 	}
 	return db.Transaction(func(tx *gorm.DB) error {
@@ -77,6 +78,11 @@ func Pricing(db *gorm.DB) error {
 			if result.Error != nil {
 				return result.Error
 			}
+			if group.key == "gia-lap-tron-goi" {
+				if err := tx.Model(&page).Where("title = ?", "Giá Lắp Trọn Gói").Update("title", group.title).Error; err != nil {
+					return err
+				}
+			}
 			if result.RowsAffected == 1 {
 				document, err := formattedDocument(group.details)
 				if err != nil {
@@ -104,6 +110,16 @@ func Pricing(db *gorm.DB) error {
 				Attrs(models.NavigationItem{ID: id.New(), MenuID: menu.ID, Label: group.title, Description: strPtr(group.summary), ImageURL: &cover, TargetKind: "internalRoute", TargetRef: &route, Visibility: "all", SortOrder: 50 + index*10}).FirstOrCreate(&parent)
 			if result.Error != nil {
 				return result.Error
+			}
+			if group.key == "gia-lap-tron-goi" {
+				if err := tx.Model(&parent).Where("label = ?", "Giá Lắp Trọn Gói").Updates(models.NavigationItem{Label: group.title, Description: strPtr(group.summary)}).Error; err != nil {
+					return err
+				}
+			}
+			if group.key == "gia-thiet-bi" {
+				if err := tx.Model(&parent).Update("visibility", "hidden").Error; err != nil {
+					return err
+				}
 			}
 			if result.RowsAffected == 0 && parent.ImageURL == nil && parent.Label == group.title &&
 				parent.Description != nil && *parent.Description == group.summary {
@@ -187,6 +203,16 @@ func Pricing(db *gorm.DB) error {
 }
 
 func formattedDocument(details []string) (json.RawMessage, error) {
+	doc, err := formattedDocumentRoot(details)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Document json.RawMessage `json:"document"`
+	}{doc})
+}
+
+func formattedDocumentRoot(details []string) (json.RawMessage, error) {
 	type node struct {
 		Type    string         `json:"type"`
 		Attrs   map[string]int `json:"attrs,omitempty"`
@@ -202,7 +228,5 @@ func formattedDocument(details []string) (json.RawMessage, error) {
 		}
 		doc.Content = append(doc.Content, block)
 	}
-	return json.Marshal(struct {
-		Document node `json:"document"`
-	}{doc})
+	return json.Marshal(doc)
 }

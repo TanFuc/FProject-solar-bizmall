@@ -42,6 +42,32 @@ func TestPricingSeedAndHeaderEditing(t *testing.T) {
 	if bytes.Count(tree, []byte(`"priceText":"3–4 kWp"`)) != 2 {
 		t.Fatal("expect one reference capacity in each household profile after reseeding")
 	}
+	const directory = "/gia-thiet-bi/danh-muc/"
+	var reference models.NavigationItem
+	if err := db.First(&reference, "label = ?", "AIKO Solar").Error; err != nil {
+		t.Fatal(err)
+	}
+	var stellar models.NavigationItem
+	if err := db.First(&stellar, "parent_id = ? AND label = ?", reference.ID, "Stellar Series").Error; err != nil {
+		t.Fatal(err)
+	}
+	request("PUT", "/admin/navigation/items/"+reference.ID,
+		[]byte(`{"label":"AIKO reference","href":"https://vietnamsolar.vn/thuong-hieu/aiko/","imageUrl":"/images/custom-aiko.png","parentId":"`+*reference.ParentID+`"}`),
+		http.StatusOK)
+	request("PUT", "/admin/navigation/items/"+stellar.ID,
+		[]byte(`{"label":"Stellar Series","href":"https://vietnamsolar.vn/stellar-series/","imageUrl":"https://vietnamsolar.vn/stellar.png","parentId":"`+reference.ID+`"}`),
+		http.StatusOK)
+	if err := seed.PricingCatalog(db, cfg); err != nil {
+		t.Fatal(err)
+	}
+	shell := request("GET", "/public/site-shell", nil, http.StatusOK)
+	if !bytes.Contains(shell, []byte(`"targetRef":"`+directory+reference.ID+`"`)) ||
+		!bytes.Contains(shell, []byte(`"targetRef":"`+directory+stellar.ID+`"`)) ||
+		!bytes.Contains(shell, []byte(`"label":"AIKO reference"`)) ||
+		!bytes.Contains(shell, []byte(`"imageUrl":"/images/custom-aiko.png"`)) ||
+		bytes.Contains(shell, []byte("vietnamsolar.vn")) {
+		t.Fatal("reseeding must migrate old external entries and preserve local admin edits")
+	}
 	created := request("POST", "/admin/navigation/items", []byte(`{"label":"Test","href":"/test"}`), http.StatusCreated)
 	var response struct{ Data struct{ ID string } }
 	if err := json.Unmarshal(created, &response); err != nil || response.Data.ID == "" {
@@ -65,15 +91,52 @@ func TestPricingSeedAndHeaderEditing(t *testing.T) {
 	}
 	request("POST", "/admin/navigation/items", []byte(`{"label":"Level five","href":"/test/five","parentId":"`+response.Data.ID+`"}`), http.StatusBadRequest)
 	request("PUT", "/admin/navigation/items/"+levelThree, []byte(`{"label":"Renamed group","href":"/test/three","parentId":"`+levelTwo+`"}`), http.StatusOK)
-	request("PUT", path, []byte(`{"label":"Updated","href":"/updated","priceText":"Liên hệ"}`), http.StatusOK)
-	shell := request("GET", "/public/site-shell", nil, http.StatusOK)
-	if !bytes.Contains(shell, []byte(`"priceText":"Liên hệ"`)) {
+	request("PUT", path, []byte(`{"label":"Updated","href":"/updated","priceText":"Liên hệ","quoteVnd":12000000}`), http.StatusOK)
+	shell = request("GET", "/public/site-shell", nil, http.StatusOK)
+	if !bytes.Contains(shell, []byte(`"priceText":"Liên hệ"`)) || !bytes.Contains(shell, []byte(`"quoteVnd":12000000`)) {
 		t.Fatal("updated price is missing from the public navigation")
 	}
 	request("DELETE", path, nil, http.StatusNoContent)
 	tree = request("GET", "/admin/navigation", nil, http.StatusOK)
 	if bytes.Contains(tree, []byte("/test/three")) || bytes.Contains(tree, []byte("/test/four")) {
 		t.Fatal("deleting the parent left a visible descendant")
+	}
+}
+
+func TestPricingExamplesSeedSearchableProductDetails(t *testing.T) {
+	app, db, _ := setupTestApp(t)
+	if err := seed.Pricing(db); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := seed.CatalogPreview(db); err != nil {
+			t.Fatal(err)
+		}
+	}
+	get := func(path string) []byte {
+		t.Helper()
+		response := httptest.NewRecorder()
+		app.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/v1/public"+path, nil))
+		if response.Code != http.StatusOK {
+			t.Fatalf("GET %s returned %d: %s", path, response.Code, response.Body.String())
+		}
+		return response.Body.Bytes()
+	}
+	catalog := get("/products?category=goi-lap-dat&pageSize=12")
+	if count := bytes.Count(catalog, []byte(`"slug":"preview-goi-`)); count != 7 {
+		t.Fatalf("expected seven seeded packages after reseeding, got %d", count)
+	}
+	for _, fixture := range []struct{ slug, spec string }{
+		{"preview-goi-ho-gia-dinh-5kwp", `"capacityKwp":"5"`},
+		{"preview-aiko-stellar", `"wattage":"650"`},
+		{"preview-bess", `"capacityKWh":"120"`},
+	} {
+		detail := get("/products/" + fixture.slug)
+		if !bytes.Contains(detail, []byte(fixture.spec)) ||
+			!bytes.Contains(detail, []byte(`"documentJson":`)) ||
+			!bytes.Contains(detail, []byte(`"coverUrl":`)) {
+			t.Fatalf("seeded detail lacks specs, rich content, or cover: %s", fixture.slug)
+		}
 	}
 }
 
