@@ -2,7 +2,10 @@ import { ContentSuggestions } from '@/components/blocks/ContentSuggestions';
 import { documentText } from '@/lib/api/content-body';
 import { CmsJourney, CmsProcess } from '@/components/blocks/CmsSections';
 import { getPageVisuals } from '@/lib/api/visuals';
-import { getSolutions } from '@/lib/api/client';
+import { getSiteShell, getSolutions } from '@/lib/api/client';
+import { PricingCatalog } from '@/components/blocks/PricingCatalog';
+import { resolveInternalRoute } from '@/lib/utils/routes';
+import { localizeSiteShell } from '@/lib/i18n/site-shell';
 import { visualMetadata } from '@/lib/api/visual-metadata';
 import { PageHero } from '@/components/layout/PageHero';
 import React from 'react';
@@ -20,9 +23,11 @@ export async function generateMetadata() {
 
 export default async function SolutionsPage() {
   const visuals = await getPageVisuals('solutions');
-  const solutions = await getSolutions(visuals.page.locale);
+  const [solutions, shell] = await Promise.all([getSolutions(visuals.page.locale), getSiteShell(visuals.page.locale)]);
   const copy = visuals.copy;
   const english = visuals.page.locale === "en-US";
+  const navigation = english ? localizeSiteShell(shell).navigation : shell.navigation;
+  const solutionMenu = navigation.find(item => resolveInternalRoute(item.targetRef) === '/giai-phap');
   const principleSteps = [
     {
       num: '01',
@@ -54,6 +59,11 @@ export default async function SolutionsPage() {
     <div className="solar-page solar-page-giai-phap w-full flex flex-col bg-white">
       {/* 1. Hero Section matching BM_SOLAR_giai-phap_desktop.png */}
       <PageHero visuals={visuals}/>
+      {solutionMenu && <section className="solar-container solar-page-section">
+        <h2 className="solar-catalog-page-heading">{solutionMenu.label}</h2>
+        {solutionMenu.description && <p className="solar-catalog-page-description">{solutionMenu.description}</p>}
+        <PricingCatalog group={solutionMenu} english={english} showAll />
+      </section>}
 
       {/* 2. Breadcrumb */}
 

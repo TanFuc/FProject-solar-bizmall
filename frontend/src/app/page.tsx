@@ -1,4 +1,5 @@
 import { ContentSuggestions } from '@/components/blocks/ContentSuggestions';
+import { CmsNavigationFeatures } from '@/components/blocks/CmsNavigationFeatures';
 import { CmsLongContent } from '@/components/blocks/CmsLongContent';
 import { getLocalizedPage, labelsForLocale, pageHasPublishedEnglish } from '@/lib/api/localized-page';
 import { pageCopy } from '@/lib/api/visuals';
@@ -73,6 +74,7 @@ export default async function HomePage() {
   return (
     <div className="solar-home">
       <HeroCarousel slides={slides} />
+      <CmsNavigationFeatures locale={page.locale} routes={['/gia-lap-tron-goi', '/gia-thiet-bi', '/du-an']} />
       <CmsLongContent blocks={page.blocks} />
       <CategoryStrip english={page.locale === "en-US"} categories={(items(catBlock?.data.categories, category) || categoryRows).map(item => ({ ...item, name: translate(item.name) }))} />
       <SolutionShowcase audiences={audiences.map(item => ({ ...item, label: translate(item.label), description: item.description && translate(item.description) }))} title={copy.solutions} />

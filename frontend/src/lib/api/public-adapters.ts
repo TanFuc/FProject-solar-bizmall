@@ -1,10 +1,19 @@
 import { ArticleItem, PaginatedResponse, ProductCard, ProjectItem } from '@/types/bmsolar-api';
 import { object } from './blocks';
 const text = (v: unknown): string | undefined => typeof v === 'string' && v.trim() ? v : undefined;
+export function productMediaSource(value: string | undefined) {
+ return value?.replace(/^http:\/\/localhost:3000(?=\/images\/header\/[a-z-]+\.jpg$)/, '');
+}
 export function productFromApi(v: unknown): ProductCard | undefined {
  if (!object(v) || !text(v.id) || !text(v.sku) || !text(v.slug) || !text(v.name)) return undefined;
- const category = text(v.categorySlug) && text(v.categoryName) ? {slug:String(v.categorySlug),name:String(v.categoryName)} : undefined;
- return {hasEnglish:v.hasEnglish===true,id:String(v.id),sku:String(v.sku),slug:String(v.slug),name:String(v.name),summary:text(v.summary)||'',status:'published',brandName:text(v.brandName),coverMediaUrl:text(v.coverMediaUrl)||text(v.coverUrl),category};
+ const categorySlug = text(v.categorySlug) ?? (object(v.category) ? text(v.category.slug) : undefined);
+ const categoryName = text(v.categoryName) ?? (object(v.category) ? text(v.category.name) : undefined);
+ const category = categorySlug && categoryName ? { slug: categorySlug, name: categoryName } : undefined;
+ const brandName = text(v.brandName) ?? (object(v.brand) ? text(v.brand.name) : undefined);
+ const cover = text(v.coverMediaUrl) || text(v.coverUrl);
+ // Local preview fixtures reference assets bundled with the frontend.
+ const coverMediaUrl = productMediaSource(cover);
+ return {hasEnglish:v.hasEnglish===true,id:String(v.id),sku:String(v.sku),slug:String(v.slug),name:String(v.name),summary:text(v.summary)||'',status:'published',brandName,coverMediaUrl,category};
 }
 export function projectFromApi(v: unknown): ProjectItem | undefined {
  if (!object(v) || !text(v.id) || !text(v.slug) || !text(v.title)) return undefined;

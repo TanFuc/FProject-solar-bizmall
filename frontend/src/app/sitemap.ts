@@ -4,6 +4,7 @@ import {
   getProjects,
   getArticles,
   getSolutions,
+  getPageBySlug,
 } from '@/lib/api/client';
 import { PaginatedResponse } from '@/types/bmsolar-api';
 
@@ -111,5 +112,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const solutionRoutes: MetadataRoute.Sitemap = solutions.map(solution => ({
     url: `${SITE_URL}/giai-phap/${solution.slug}`, changeFrequency: "monthly", priority: 0.7,
   }));
-  return [...staticRoutes, ...productRoutes, ...projectRoutes, ...articleRoutes, ...solutionRoutes];
+  const pricingRoutes = await Promise.all(['gia-lap-tron-goi', 'gia-thiet-bi'].map(async key => {
+    try {
+      const page = await getPageBySlug(key);
+      return [{ url: `${SITE_URL}/${key}`, lastModified: page.publishedAt || undefined }];
+    } catch {
+      return [];
+    }
+  }));
+  return [...staticRoutes, ...productRoutes, ...projectRoutes, ...articleRoutes, ...solutionRoutes, ...pricingRoutes.flat()];
 }

@@ -86,6 +86,8 @@ export interface BranchItem {
 }
 
 export interface NavigationItemTree {
+  imageUrl?: string;
+  priceText?: string;
   id: string;
   label: string;
   description?: string;
@@ -198,6 +200,7 @@ export interface AudienceItem {
 }
 
 export interface ProductCard {
+  mediaIds?: string[];
   specificationJson?: string;
   description?: string;
   english?: EnglishContent | null;

@@ -1,7 +1,9 @@
 import { aboutImages, aboutImageKey } from '@/lib/api/about-images';
 import { safeLink } from '@/lib/api/content-body';
 import { ContentSuggestions } from '@/components/blocks/ContentSuggestions';
+import { CmsNavigationFeatures } from '@/components/blocks/CmsNavigationFeatures';
 import { RichDocument } from '@/components/ui/RichDocument';
+import { CmsLongContent } from '@/components/blocks/CmsLongContent';
 import {CmsJourney,CmsProcess} from '@/components/blocks/CmsSections';
 import {getPageVisuals} from '@/lib/api/visuals';
 import {visualMetadata} from '@/lib/api/visual-metadata';
@@ -24,10 +26,21 @@ export default async function AboutPage() {
    return { src: visuals.media[key] ?? visuals.media[aboutImages[slot].fallback], alt: visuals.mediaAlt[key] ?? visuals.mediaAlt[aboutImages[slot].fallback] ?? alt };
  };
  const target = (key: string, fallback: string) => safeLink(copy[key]) || fallback;
+ const sections = [
+   { id: 'cau-chuyen-thuong-hieu', label: copy.content002 },
+   { id: 'tam-nhin', label: copy.content018 },
+   { id: 'ung-dung', label: copy.content031 },
+   { id: 'hinh-anh', label: copy.content038 },
+ ].filter(section => section.label);
   return (
     <div className="solar-page solar-page-gioi-thieu w-full flex flex-col bg-white">
       {/* 1. Hero Section matching BM_SOLAR_gioi-thieu_desktop.png */}
       <PageHero visuals={visuals}/>
+      {sections.length > 0 && <nav className="solar-about-nav solar-container" aria-label={visuals.page.title}>
+        {sections.map(section => <a key={section.id} href={`#${section.id}`}>
+          {section.label}<ArrowRight size={18} aria-hidden="true" />
+        </a>)}
+      </nav>}
 
       {/* 2. Breadcrumb */}
 
@@ -49,10 +62,10 @@ export default async function AboutPage() {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center">
+          <div className="solar-about-story grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center">
             <div className="space-y-4">
               <span className="text-[11px] font-bold text-[#FF6B19] uppercase tracking-wider">{copy.content005}</span>
-              <h3 className="text-lg sm:text-xl font-bold text-slate-900 leading-snug">{copy.content006}</h3>
+              <h3 className="font-bold text-slate-900 leading-snug">{copy.content006}</h3>
               {copy.brandStoryDocument ? <RichDocument value={copy.brandStoryDocument} /> : <>
                 <p className="text-sm leading-relaxed text-slate-600">{copy.content007}</p>
                 <p className="text-sm leading-relaxed text-slate-600">{copy.content008}</p>
@@ -158,7 +171,7 @@ export default async function AboutPage() {
       </section>
 
       {/* 5. Section 03: Một hệ thống — Nhiều giá trị (3 Cards matching BM_SOLAR_gioi-thieu_desktop.png) */}
-      <section className="py-10 lg:py-14 bg-white">
+      <section id="ung-dung" className="py-10 lg:py-14 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
@@ -221,7 +234,7 @@ export default async function AboutPage() {
       <CmsProcess copy={copy} count={4} link={target("processTarget", "/giai-phap")} />
 
       {/* 7. Section 05: Khám phá BM SOLAR qua hình ảnh */}
-      <section className="py-10 lg:py-14 bg-white">
+      <section id="hinh-anh" className="py-10 lg:py-14 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
@@ -240,6 +253,9 @@ export default async function AboutPage() {
           <div className="solar-about-gallery"><div><Image {...image("galleryEv", "")} fill sizes="(max-width:767px) 100vw,40vw" className="object-cover"/></div><div><Image {...image("galleryHome", "")} fill sizes="(max-width:767px) 50vw,30vw" className="object-cover"/></div><div><Image {...image("galleryFactory", "")} fill sizes="(max-width:767px) 50vw,30vw" className="object-cover"/></div></div>
         </div>
       </section>
+
+      <div className="solar-about-editorial"><CmsLongContent blocks={visuals.page.blocks} /></div>
+      <CmsNavigationFeatures locale={visuals.page.locale} routes={['/giai-phap', '/du-an', '/lien-he']} />
 
       {/* 8. Bottom CTA Banner */}
       <CmsJourney copy={copy} mediaUrl={image("journey").src} primaryHref={target("journeyPrimaryTarget", "/lien-he#tu-van")} secondaryHref={target("journeySecondaryTarget", "/du-an")} />
