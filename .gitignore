@@ -18,6 +18,7 @@ lerna-debug.log*
 # Next.js Build Outputs & Caches
 # ------------------------------------------------------------------------------
 .next/
+.next-*/
 out/
 build/
 dist/
