@@ -3043,3 +3043,241 @@ select {
   font-weight: 700;
   color: #0d2e63;
 }
+
+/* Compact Interactive Branch Panel on /lien-he */
+.solar-branch-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.solar-branch-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.solar-branch-panel-head h2 {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #0d2e63;
+}
+
+.solar-branch-count {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #edf4ff;
+  border: 1px solid #cfe0f5;
+  color: #0d4ea6;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.solar-branch-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 1120px) {
+  .solar-branch-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.solar-branch-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 9px 10px;
+  border: 1px solid #d5e2f0;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #1c3a5e;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.solar-branch-tab:hover {
+  border-color: #0d4ea6;
+  background: #f5f9ff;
+}
+
+.solar-branch-tab.is-active {
+  border-color: #0d4ea6;
+  background: #0d4ea6;
+  color: #ffffff;
+}
+
+.solar-branch-tab svg {
+  color: #ff6b19;
+  flex-shrink: 0;
+}
+
+.solar-branch-tab.is-active svg {
+  color: #ffb263;
+}
+
+.solar-branch-detail {
+  padding: 18px 20px;
+  border: 1px solid #d7e4f2;
+  border-radius: 14px;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.solar-branch-detail-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.solar-branch-detail-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.solar-branch-pin {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: #edf4ff;
+  color: #0d4ea6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.solar-branch-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.solar-branch-name-row h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0d2e63;
+}
+
+.solar-branch-hq-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #fff2e8;
+  border: 1px solid #ffd4b3;
+  color: #c74a04;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.solar-branch-province {
+  display: block;
+  font-size: 0.76rem;
+  color: #627a96;
+  margin-top: 2px;
+}
+
+.solar-branch-directions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  background: #fff4ec;
+  border: 1px solid #ffd8bc;
+  color: #d95204;
+  font-size: 0.78rem;
+  font-weight: 700;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.solar-branch-directions:hover {
+  background: #ff6b19;
+  border-color: #ff6b19;
+  color: #ffffff;
+}
+
+.solar-branch-address {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: #355070;
+}
+
+.solar-branch-channels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.solar-branch-channel-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid #d5e2f0;
+  background: #f7faff;
+  color: #153c6f;
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.solar-branch-channel-pill:hover {
+  border-color: #0d4ea6;
+  background: #edf4ff;
+}
+
+.solar-branch-channel-pill.is-primary {
+  border-color: #0d4ea6;
+  background: #0d4ea6;
+  color: #ffffff;
+}
+
+.solar-branch-channel-pill.is-primary:hover {
+  background: #0a3c82;
+}
+
+.solar-branch-hours {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid #e6eef7;
+  font-size: 0.78rem;
+  color: #546e8c;
+}
+
+.solar-branch-hours svg {
+  color: #0d4ea6;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.solar-branch-hours > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.solar-branch-panel .solar-branch-map {
+  margin-top: 0;
+  height: 240px;
+}
