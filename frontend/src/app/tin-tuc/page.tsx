@@ -8,6 +8,8 @@ import { getArticles, getArticleTags } from '@/lib/api/client';
 import { getPageVisuals } from '@/lib/api/visuals';
 import { visualMetadata } from '@/lib/api/visual-metadata';
 import { PageHero, SectionHeading } from '@/components/layout/PageHero';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { getBreadcrumbSchema, getWebPageSchema } from '@/lib/seo/structuredData';
 import { VisualImage } from '@/components/ui/VisualImage';
 import { Pagination } from '@/components/ui/Pagination';
 import { NewsletterSignup } from '@/components/blocks/NewsletterSignup';
@@ -40,8 +42,23 @@ export default async function NewsPage({ searchParams }: Props) {
   const [featured, ...side] = listing.data;
   const date = (value?: string) => (value ? new Date(value).toLocaleDateString(visuals.page.locale) : '');
 
+  const jsonLd = [
+    getWebPageSchema({
+      type: 'CollectionPage',
+      name: english ? 'Solar News & Events — BM SOLAR' : 'Tin tức sự kiện & Kiến thức điện mặt trời BM SOLAR',
+      description: visuals.page.seo?.metaDescription || visuals.hero?.subtitle,
+      path: '/tin-tuc',
+      locale: visuals.page.locale,
+    }),
+    getBreadcrumbSchema([
+      { name: english ? 'Home' : 'Trang chủ', url: '/' },
+      { name: english ? 'News & Events' : 'Tin tức sự kiện', url: '/tin-tuc' },
+    ]),
+  ];
+
   return (
     <div className="solar-page solar-page-tin-tuc">
+      <JsonLd data={jsonLd} />
       <PageHero visuals={visuals} />
       <section className="solar-container solar-page-section">
         <SectionHeading eyebrow={copy.sectionEyebrow} title={copy.sectionTitle} />

@@ -44,17 +44,19 @@ export async function generateMetadata({ params }: ArticleDetailPageProps): Prom
   }
 
   return constructMetadata({
-    title: `${article.title} | BM SOLAR`,
+    title: `${article.title} — BM SOLAR`,
     description: article.excerpt,
     canonicalPath: `/tin-tuc/${article.slug}`,
     contentLocale: locale,
     englishAvailable: article.hasEnglish,
     ogImage: article.coverMediaUrl,
+    ogType: 'article',
+    publishedTime: article.publishedAt,
     keywords: [
       article.title,
       article.category || 'Điện mặt trời',
       'kiến thức năng lượng mặt trời',
-      'BM Solar tin tức',
+      'BM SOLAR tin tức sự kiện',
     ],
   });
 }

@@ -6,6 +6,8 @@ import { CmsJourney, CmsProcess } from '@/components/blocks/CmsSections';
 import { getPageVisuals } from '@/lib/api/visuals';
 import { visualMetadata } from '@/lib/api/visual-metadata';
 import { PageHero } from '@/components/layout/PageHero';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { getBreadcrumbSchema, getWebPageSchema } from '@/lib/seo/structuredData';
 import { VisualImage as Image } from '@/components/ui/VisualImage';
 import Link from 'next/link';
 import { Target, Compass, Award, Check, ArrowRight, ShieldCheck, MapPin, Activity, Clock } from 'lucide-react';
@@ -43,8 +45,23 @@ export default async function AboutPage() {
     { icon: Activity, metric: '24/7 O&M', label: ui('Giám sát sản lượng & hỗ trợ kỹ thuật', '24/7 yield monitoring & engineering support') },
   ];
 
+  const jsonLd = [
+    getWebPageSchema({
+      type: 'AboutPage',
+      name: ui('Giới thiệu BM SOLAR — Tổng thầu EPC điện mặt trời', 'About BM SOLAR — Tier-1 Solar EPC'),
+      description: visuals.page.seo?.metaDescription || visuals.hero?.subtitle,
+      path: '/gioi-thieu',
+      locale: visuals.page.locale,
+    }),
+    getBreadcrumbSchema([
+      { name: ui('Trang chủ', 'Home'), url: '/' },
+      { name: ui('Giới thiệu', 'About'), url: '/gioi-thieu' },
+    ]),
+  ];
+
   return (
     <div className="solar-page solar-page-gioi-thieu w-full flex flex-col bg-white">
+      <JsonLd data={jsonLd} />
       {/* 1. Hero (hideLongContent prevents duplicating Admin rich-text body) */}
       <PageHero visuals={visuals} hideLongContent />
 

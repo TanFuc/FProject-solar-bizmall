@@ -4,6 +4,8 @@ import type { Metadata } from 'next';
 import { getCurrentContentLocale } from '@/lib/api/localized-page';
 import { getSiteShell } from '@/lib/api/client';
 import { constructMetadata } from '@/lib/seo/metadata';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { getBreadcrumbSchema, getServiceOfferSchema } from '@/lib/seo/structuredData';
 import { resolveInternalRoute } from '@/lib/utils/routes';
 import { TURNKEY_SERVICE_PAGES, findTurnkeyService } from '@/lib/data/turnkey-services';
 import { ServicePricingDetail } from '@/components/blocks/ServicePricingDetail';
@@ -25,9 +27,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return constructMetadata({ title: 'Không tìm thấy dịch vụ', noIndex: true });
   }
   return constructMetadata({
-    title: `${service.title} | BM SOLAR`,
+    title: `${service.title} — BM SOLAR`,
     description: service.subtitle,
     canonicalPath: `/gia-lap-tron-goi/${service.slug}`,
+    keywords: [service.title, service.shortLabel, 'lắp điện mặt trời trọn gói', 'báo giá điện mặt trời BM SOLAR'],
   });
 }
 
@@ -40,9 +43,22 @@ export default async function TurnkeyServiceSubPage({ params }: Props) {
   const english = locale === 'en-US';
   const shell = await getSiteShell(locale).catch(() => undefined);
   const equipment = shell?.navigation.find(item => resolveInternalRoute(item.targetRef) === '/gia-thiet-bi');
+  const jsonLd = [
+    getServiceOfferSchema({
+      name: service.title,
+      description: service.subtitle,
+      path: `/gia-lap-tron-goi/${service.slug}`,
+    }),
+    getBreadcrumbSchema([
+      { name: english ? 'Home' : 'Trang chủ', url: '/' },
+      { name: english ? 'Turnkey Pricing' : 'Giá Lắp Trọn Gói', url: '/gia-lap-tron-goi' },
+      { name: service.shortLabel, url: `/gia-lap-tron-goi/${service.slug}` },
+    ]),
+  ];
 
   return (
     <div className="solar-page solar-pricing solar-service-subpage">
+      <JsonLd data={jsonLd} />
       <section className="solar-pricing-heading">
         <img className="solar-pricing-cover" src={service.coverImage} alt="" fetchPriority="high" />
         <div className="solar-container">

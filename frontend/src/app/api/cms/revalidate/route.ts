@@ -62,10 +62,11 @@ export async function POST(req: NextRequest) {
       }
 
       invalidatePublicCache();
-      // Revalidate all affected routes
+      // Revalidate all affected routes + dynamic XML sitemap
       for (const p of result.revalidatedPaths) {
         revalidatePath(p);
       }
+      revalidatePath('/sitemap.xml');
 
       return NextResponse.json({
         revalidated: true,

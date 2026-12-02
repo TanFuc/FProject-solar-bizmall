@@ -4,6 +4,8 @@ import { getSiteShell } from '@/lib/api/client';
 import { getCurrentContentLocale } from '@/lib/api/localized-page';
 import { mediaSource } from '@/lib/api/content-body';
 import { constructMetadata } from '@/lib/seo/metadata';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { getBreadcrumbSchema, getLocalBusinessSchema, getWebPageSchema } from '@/lib/seo/structuredData';
 import { removeVietnameseDiacritics } from '@/lib/seo/hashtagPipeline';
 import { channelUrl } from '@/lib/contacts/channelUrl';
 
@@ -13,7 +15,20 @@ function regionKey(value: string) {
 
 export async function generateMetadata() {
   const locale = await getCurrentContentLocale();
-  return constructMetadata({ title: locale === 'en-US' ? 'BM SOLAR locations' : 'Địa điểm BM SOLAR', canonicalPath: '/dia-diem', contentLocale: locale });
+  const english = locale === 'en-US';
+  return constructMetadata({
+    title: english
+      ? 'BM SOLAR Branch Network & Nationwide Service Centers'
+      : 'Hệ Thống Chi Nhánh & Trung Tâm Bảo Hành BM SOLAR Toàn Quốc',
+    description: english
+      ? 'Locate BM SOLAR engineering offices and showrooms in Ho Chi Minh City, Gia Lai, Da Nang, and Hanoi for direct consultation and warranty support.'
+      : 'Tra cứu địa chỉ hệ thống chi nhánh, showroom và trung tâm bảo hành BM SOLAR tại TP.HCM, Gia Lai, Đà Nẵng, Hà Nội kèm hotline và chỉ đường Google Maps.',
+    canonicalPath: '/dia-diem',
+    contentLocale: locale,
+    keywords: english
+      ? ['BM SOLAR network', 'solar showroom Vietnam', 'BM SOLAR branches']
+      : ['hệ thống BM SOLAR', 'chi nhánh BM SOLAR', 'địa chỉ BM SOLAR', 'trung tâm bảo hành điện mặt trời'],
+  });
 }
 
 export default async function LocationsPage({ searchParams }: { searchParams: Promise<{ tinh?: string }> }) {
@@ -33,10 +48,25 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
     return '/dia-diem' + (query.size ? '?' + query.toString() : '');
   }
 
+  const jsonLd: Record<string, unknown>[] = [
+    getWebPageSchema({
+      type: 'CollectionPage',
+      name: ui('Hệ thống chi nhánh BM SOLAR', 'BM SOLAR branch network'),
+      path: '/dia-diem',
+      locale,
+    }),
+    getBreadcrumbSchema([
+      { name: ui('Trang chủ', 'Home'), url: '/' },
+      { name: ui('Hệ thống', 'Network'), url: '/dia-diem' },
+    ]),
+    ...branches.map((branch) => getLocalBusinessSchema(branch) as unknown as Record<string, unknown>),
+  ];
+
   return <div className="solar-page solar-location-page">
+    <JsonLd data={jsonLd} />
     <div className="solar-location-hero">
       <div className="solar-container">
-        <h1>{ui('Địa điểm BM SOLAR', 'BM SOLAR locations')}</h1>
+        <h1>{ui('Hệ thống BM SOLAR', 'BM SOLAR network')}</h1>
         <p>{ui('Tìm trung tâm hoặc cửa hàng theo tỉnh thành để liên hệ và xem chỉ đường.', 'Find a centre or store by province or city for contact details and directions.')}</p>
       </div>
     </div>

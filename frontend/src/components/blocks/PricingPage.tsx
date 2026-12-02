@@ -7,6 +7,8 @@ import { ProductSearchForm } from '@/components/ui/ProductSearchForm';
 import { getLocalizedPage } from '@/lib/api/localized-page';
 import { getProducts, getSiteShell } from '@/lib/api/client';
 import { constructMetadata } from '@/lib/seo/metadata';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { getBreadcrumbSchema, getServiceOfferSchema } from '@/lib/seo/structuredData';
 import { resolveInternalRoute } from '@/lib/utils/routes';
 
 async function loadPricingPage(pageKey: string) {
@@ -20,12 +22,32 @@ async function loadPricingPage(pageKey: string) {
 
 export async function pricingMetadata(pageKey: string) {
   const page = await loadPricingPage(pageKey);
+  const english = page.locale === 'en-US';
+  const defaultTitle =
+    pageKey === 'gia-lap-tron-goi'
+      ? english
+        ? 'Turnkey Rooftop Solar Pricing & ROI Calculator — BM SOLAR'
+        : 'Bảng Giá Lắp Điện Mặt Trời Trọn Gói 2026 & Dự Toán ROI — BM SOLAR'
+      : english
+        ? 'Certified Solar Equipment Price List — BM SOLAR'
+        : 'Bảng Giá Thiết Bị Điện Mặt Trời Chính Hãng CO/CQ — BM SOLAR';
+  const defaultDesc =
+    pageKey === 'gia-lap-tron-goi'
+      ? english
+        ? 'Compare turnkey solar installation packages for homes, businesses, factories, solar pumps, and O&M services with interactive ROI simulation.'
+        : 'Xem bảng giá lắp đặt điện mặt trời trọn gói cho hộ gia đình, doanh nghiệp, nhà xưởng, bơm nước NLMT, O&M kèm công cụ dự toán hoàn vốn ROI trực quan.'
+      : english
+        ? 'Reference pricing for Tier-1 solar panels, hybrid inverters, and lithium BESS batteries distributed by BM SOLAR.'
+        : 'Tra cứu danh mục và báo giá thiết bị điện mặt trời chính hãng Tier-1: tấm pin, biến tần inverter, pin lưu trữ Lithium BESS tại BM SOLAR.';
+
+  const rawTitle = (page.seo?.metaTitle || '').trim();
   return constructMetadata({
-    title: page.seo?.metaTitle || page.title,
-    description: page.seo?.metaDescription,
+    title: rawTitle.length >= 20 ? rawTitle : defaultTitle,
+    description: page.seo?.metaDescription?.trim() || defaultDesc,
     canonicalPath: '/' + pageKey,
     contentLocale: page.locale,
     englishAvailable: page.hasEnglish,
+    keywords: page.seo?.keywords,
   });
 }
 
@@ -72,8 +94,21 @@ export async function PricingPage({
     href: resolveInternalRoute(item.targetRef ?? item.externalUrl),
   }));
 
+  const jsonLd = [
+    getServiceOfferSchema({
+      name: page.title,
+      description: group?.description || page.seo?.metaDescription || page.title,
+      path: '/' + pageKey,
+    }),
+    getBreadcrumbSchema([
+      { name: english ? 'Home' : 'Trang chủ', url: '/' },
+      { name: page.title, url: '/' + pageKey },
+    ]),
+  ];
+
   return (
     <div className="solar-page solar-pricing">
+      <JsonLd data={jsonLd} />
       <section className="solar-pricing-heading">
         {group?.imageUrl && <img className="solar-pricing-cover" src={group.imageUrl} alt="" fetchPriority="high" />}
         <div className="solar-container">

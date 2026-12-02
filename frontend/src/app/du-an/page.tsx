@@ -7,6 +7,8 @@ import { getProjects, getProjectTypes, getProvinces } from '@/lib/api/client';
 import { getPageVisuals } from '@/lib/api/visuals';
 import { visualMetadata } from '@/lib/api/visual-metadata';
 import { PageHero, SectionHeading } from '@/components/layout/PageHero';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { getBreadcrumbSchema, getWebPageSchema } from '@/lib/seo/structuredData';
 import { VisualImage } from '@/components/ui/VisualImage';
 import { AutoSubmitSelect } from '@/components/ui/AutoSubmitSelect';
 import { Pagination } from '@/components/ui/Pagination';
@@ -68,8 +70,23 @@ export default async function ProjectsPage({ searchParams }: Props) {
 
   const hasActiveFilters = Boolean(resolvedSearchParams.type || resolvedSearchParams.region || resolvedSearchParams.q);
 
+  const jsonLd = [
+    getWebPageSchema({
+      type: 'CollectionPage',
+      name: ui('Dự án điện mặt trời tiêu biểu BM SOLAR', 'BM SOLAR Featured Solar Projects'),
+      description: visuals.page.seo?.metaDescription || visuals.hero?.subtitle,
+      path: '/du-an',
+      locale: visuals.page.locale,
+    }),
+    getBreadcrumbSchema([
+      { name: ui('Trang chủ', 'Home'), url: '/' },
+      { name: ui('Dự án', 'Projects'), url: '/du-an' },
+    ]),
+  ];
+
   return (
     <div className="solar-page solar-page-du-an">
+      <JsonLd data={jsonLd} />
       <PageHero visuals={visuals} />
 
       <section className="solar-container solar-page-section">

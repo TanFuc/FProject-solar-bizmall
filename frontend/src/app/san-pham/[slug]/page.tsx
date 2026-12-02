@@ -37,7 +37,7 @@ export async function generateMetadata({ params }: ProductDetailPageProps): Prom
   }
 
   return constructMetadata({
-    title: `${product.name} | BM SOLAR`,
+    title: `${product.name} — BM SOLAR`,
     description: product.summary,
     canonicalPath: `/san-pham/${product.slug}`,
     contentLocale: locale,
@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: ProductDetailPageProps): Prom
       product.name,
       product.sku,
       product.brandName || 'BM SOLAR',
-      product.category?.name || 'Điện mặt trời',
+      product.category?.name || 'Thiết bị điện mặt trời',
     ],
   });
 }

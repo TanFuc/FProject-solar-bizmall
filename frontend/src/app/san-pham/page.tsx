@@ -9,6 +9,8 @@ import { resolveBrandLogo } from '@/lib/utils/brand-logos';
 import { getPageVisuals } from '@/lib/api/visuals';
 import { visualMetadata } from '@/lib/api/visual-metadata';
 import { PageHero } from '@/components/layout/PageHero';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { getBreadcrumbSchema, getWebPageSchema } from '@/lib/seo/structuredData';
 import { VisualImage } from '@/components/ui/VisualImage';
 import { AutoSubmitSelect } from '@/components/ui/AutoSubmitSelect';
 import { Pagination } from '@/components/ui/Pagination';
@@ -94,8 +96,23 @@ export default async function ProductsPage({ searchParams }: Props) {
     resolvedSearchParams.category || resolvedSearchParams.audience || resolvedSearchParams.brand || resolvedSearchParams.sort || resolvedSearchParams.q
   );
 
+  const jsonLd = [
+    getWebPageSchema({
+      type: 'CollectionPage',
+      name: ui('Thiết bị điện mặt trời chính hãng BM SOLAR', 'BM SOLAR Certified Solar Equipment'),
+      description: visuals.page.seo?.metaDescription || visuals.hero?.subtitle,
+      path: '/san-pham',
+      locale: visuals.page.locale,
+    }),
+    getBreadcrumbSchema([
+      { name: ui('Trang chủ', 'Home'), url: '/' },
+      { name: ui('Thiết bị', 'Equipment'), url: '/san-pham' },
+    ]),
+  ];
+
   return (
     <div className="solar-page solar-page-san-pham">
+      <JsonLd data={jsonLd} />
       {/* Page Hero remains stable during client filtering */}
       <PageHero visuals={visuals} />
 

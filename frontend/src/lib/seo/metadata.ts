@@ -24,21 +24,58 @@ interface SEOProps {
   ogImage?: string;
   keywords?: string[];
   noIndex?: boolean;
+  ogType?: 'website' | 'article';
+  publishedTime?: string;
+}
+
+const DEFAULT_DESCRIPTION_VI =
+  'BM SOLAR chuyên tư vấn, thiết kế và thi công trọn gói điện mặt trời mái nhà hòa lưới, pin lưu trữ BESS và trạm sạc EV tại TP.HCM, Gia Lai, Đà Nẵng, Hà Nội.';
+const DEFAULT_DESCRIPTION_EN =
+  'BM SOLAR provides Tier-1 EPC rooftop solar, hybrid BESS energy storage, and solar water pumping solutions nationwide in Vietnam.';
+const DEFAULT_KEYWORDS_VI = [
+  'BM SOLAR',
+  'điện mặt trời',
+  'điện mặt trời mái nhà',
+  'pin lưu trữ BESS',
+  'lắp đặt điện mặt trời trọn gói',
+  'tấm pin năng lượng mặt trời',
+  'biến tần inverter hybrid',
+];
+const DEFAULT_KEYWORDS_EN = [
+  'BM SOLAR',
+  'rooftop solar Vietnam',
+  'solar EPC contractor',
+  'hybrid inverter',
+  'BESS energy storage',
+];
+
+function sanitizeDescription(raw: string | undefined, locale: 'vi-VN' | 'en-US'): string {
+  const cleaned = (raw || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!cleaned) {
+    return locale === 'en-US' ? DEFAULT_DESCRIPTION_EN : DEFAULT_DESCRIPTION_VI;
+  }
+  if (cleaned.length <= 165) return cleaned;
+  const cut = cleaned.slice(0, 162);
+  const lastSpace = cut.lastIndexOf(' ');
+  return (lastSpace > 100 ? cut.slice(0, lastSpace) : cut).trim() + '…';
 }
 
 /**
  * Constructs standard Next.js metadata with verified canonicals,
- * OpenGraph, Twitter, icons, and language alternates.
+ * OpenGraph, Twitter, keywords, icons, and language alternates.
  * Strips duplicate brand suffixes to prevent double branding with template.
  */
 export function constructMetadata({
   title = 'BM SOLAR — Tổng Thầu EPC Điện Mặt Trời & Lưu Trữ Năng Lượng',
-  description = 'BM SOLAR chuyên tư vấn, thiết kế và thi công trọn gói điện mặt trời mái nhà hòa lưới, pin lưu trữ BESS và trạm sạc EV tại Quy Nhơn, TP.HCM.',
+  description,
   canonicalPath = '/',
   contentLocale = 'vi-VN',
   englishAvailable = false,
   ogImage = '/images/social-bm-solar.png',
+  keywords,
   noIndex = false,
+  ogType = 'website',
+  publishedTime,
 }: SEOProps = {}): Metadata {
   const cleanPath = canonicalPath.startsWith('/') ? canonicalPath : `/${canonicalPath}`;
   const vietnameseUrl = `${SITE_URL}${cleanPath === '/' ? '' : cleanPath.replace(/\/$/, '')}`;
@@ -51,6 +88,15 @@ export function constructMetadata({
   // Prevent title/template duplication: remove trailing ' | BM SOLAR...' from child page titles
   const cleanTitle = title.replace(/\s*\|\s*BM\s+SOLAR(?:\s+Việt\s+Nam)?$/i, '').trim();
   const effectiveTitle = cleanTitle.length > 0 ? cleanTitle : title;
+  const effectiveDescription = sanitizeDescription(description, contentLocale);
+  const baseKeywords = contentLocale === 'en-US' ? DEFAULT_KEYWORDS_EN : DEFAULT_KEYWORDS_VI;
+  const mergedKeywords = Array.from(
+    new Set(
+      [...(keywords ?? []), ...baseKeywords]
+        .map((k) => k.trim())
+        .filter((k) => k.length > 0)
+    )
+  ).slice(0, 16);
 
   return {
     metadataBase: new URL(SITE_URL),
@@ -58,7 +104,8 @@ export function constructMetadata({
       default: effectiveTitle,
       template: '%s | BM SOLAR Việt Nam',
     },
-    description,
+    description: effectiveDescription,
+    keywords: mergedKeywords,
     icons: {
       icon: [
         { url: '/favicon.ico', sizes: 'any' },
@@ -80,7 +127,7 @@ export function constructMetadata({
     },
     openGraph: {
       title: effectiveTitle,
-      description,
+      description: effectiveDescription,
       url: canonicalUrl,
       siteName: 'BM SOLAR Việt Nam',
       images: [
@@ -91,12 +138,13 @@ export function constructMetadata({
         },
       ],
       locale: contentLocale === 'en-US' ? 'en_US' : 'vi_VN',
-      type: 'website',
+      type: ogType,
+      ...(ogType === 'article' && publishedTime ? { publishedTime } : {}),
     },
     twitter: {
       card: 'summary_large_image',
       title: effectiveTitle,
-      description,
+      description: effectiveDescription,
       images: [imageUrl],
     },
     robots: noIndex

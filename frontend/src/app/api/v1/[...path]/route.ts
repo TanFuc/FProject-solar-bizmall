@@ -1,5 +1,6 @@
 import type { NextRequest } from 'next/server';
-import { API_BASE_URL } from '@/lib/api/client';
+import { revalidatePath } from 'next/cache';
+import { API_BASE_URL, invalidatePublicCache } from '@/lib/api/client';
 
 type Context = { params: Promise<{ path: string[] }> };
 
@@ -27,7 +28,19 @@ async function proxy(request: NextRequest, context: Context) {
       if (value) responseHeaders.set(key, value);
     }
     for (const cookie of upstream.headers.getSetCookie()) responseHeaders.append('set-cookie', cookie);
-    if (path[0] === 'admin') responseHeaders.set('cache-control', 'no-store');
+    if (path[0] === 'admin') {
+      responseHeaders.set('cache-control', 'no-store');
+      // Silent SEO & ISR revalidation: any successful Admin write refreshes public pages and sitemap.xml immediately
+      if (upstream.ok && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method)) {
+        try {
+          invalidatePublicCache();
+          revalidatePath('/', 'layout');
+          revalidatePath('/sitemap.xml');
+        } catch {
+          // Never interrupt the admin API response
+        }
+      }
+    }
     return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
   } catch {
     return Response.json({ error: { message: 'Backend unavailable' } }, { status: 502 });

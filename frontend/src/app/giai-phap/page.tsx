@@ -8,6 +8,8 @@ import { resolveInternalRoute } from '@/lib/utils/routes';
 import { localizeSiteShell } from '@/lib/i18n/site-shell';
 import { visualMetadata } from '@/lib/api/visual-metadata';
 import { PageHero } from '@/components/layout/PageHero';
+import { JsonLd } from '@/components/seo/JsonLd';
+import { getBreadcrumbSchema, getWebPageSchema } from '@/lib/seo/structuredData';
 import React from 'react';
 import { Metadata } from 'next';
 import { VisualImage as Image } from '@/components/ui/VisualImage';
@@ -55,8 +57,23 @@ export default async function SolutionsPage() {
     },
   ];
 
+  const jsonLd = [
+    getWebPageSchema({
+      type: 'CollectionPage',
+      name: english ? 'Solar EPC Solutions — BM SOLAR' : 'Giải pháp điện mặt trời trọn gói BM SOLAR',
+      description: visuals.page.seo?.metaDescription || visuals.hero?.subtitle,
+      path: '/giai-phap',
+      locale: visuals.page.locale,
+    }),
+    getBreadcrumbSchema([
+      { name: english ? 'Home' : 'Trang chủ', url: '/' },
+      { name: english ? 'Solutions' : 'Giải pháp', url: '/giai-phap' },
+    ]),
+  ];
+
   return (
     <div className="solar-page solar-page-giai-phap w-full flex flex-col bg-white">
+      <JsonLd data={jsonLd} />
       {/* 1. Hero Section matching BM_SOLAR_giai-phap_desktop.png */}
       <PageHero visuals={visuals}/>
       {solutionMenu && <section className="solar-container solar-page-section">

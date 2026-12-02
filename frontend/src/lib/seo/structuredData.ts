@@ -359,3 +359,92 @@ export function getBreadcrumbSchema(items: BreadcrumbItem[]) {
     })),
   };
 }
+
+/**
+ * Generates Schema.org FAQPage structured data for FAQ accordions.
+ */
+export function getFaqSchema(items: Array<{ question: string; answer: string }>) {
+  const valid = items.filter((item) => item.question.trim() && item.answer.trim());
+  if (!valid.length) return null;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: valid.map((item) => ({
+      '@type': 'Question',
+      name: item.question.trim(),
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.answer.trim(),
+      },
+    })),
+  };
+}
+
+/**
+ * Generates Schema.org CollectionPage / AboutPage / ContactPage structured data.
+ */
+export function getWebPageSchema({
+  type = 'CollectionPage',
+  name,
+  description,
+  path,
+  locale = 'vi-VN',
+}: {
+  type?: 'CollectionPage' | 'AboutPage' | 'ContactPage' | 'WebPage';
+  name: string;
+  description?: string;
+  path: string;
+  locale?: 'vi-VN' | 'en-US';
+}) {
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  const url = `${SITE_URL}${cleanPath === '/' ? '' : cleanPath.replace(/\/$/, '')}`;
+  return {
+    '@context': 'https://schema.org',
+    '@type': type,
+    '@id': `${url}#webpage`,
+    name,
+    description: description || name,
+    url,
+    inLanguage: locale,
+    isPartOf: {
+      '@id': `${SITE_URL}/#website`,
+    },
+    about: {
+      '@id': `${SITE_URL}/#organization`,
+    },
+  };
+}
+
+/**
+ * Generates Schema.org Service structured data for turnkey pricing & O&M pages.
+ */
+export function getServiceOfferSchema({
+  name,
+  description,
+  path,
+  serviceType = 'Lắp Đặt Điện Mặt Trời Trọn Gói & Lưu Trữ Năng Lượng',
+}: {
+  name: string;
+  description: string;
+  path: string;
+  serviceType?: string;
+}) {
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  const url = `${SITE_URL}${cleanPath === '/' ? '' : cleanPath.replace(/\/$/, '')}`;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    '@id': `${url}#service`,
+    name,
+    description,
+    serviceType,
+    url,
+    provider: {
+      '@id': `${SITE_URL}/#organization`,
+    },
+    areaServed: {
+      '@type': 'Country',
+      name: 'Việt Nam',
+    },
+  };
+}
