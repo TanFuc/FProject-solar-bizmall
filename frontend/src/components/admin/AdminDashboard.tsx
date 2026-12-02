@@ -10,6 +10,7 @@ import { HomeBannerEditor } from '@/components/admin/HomeBannerEditor';
 import { AccountEditor } from '@/components/admin/AccountEditor';
 import { NavigationEditor } from '@/components/admin/NavigationEditor';
 import { KeywordResearch } from '@/components/admin/KeywordResearch';
+import { AssistantConfigManager } from '@/components/admin/AssistantConfigManager';
 import Image from 'next/image';
 import { replaceDocument } from '@/lib/api/content-body';
 import { RichContentEditor } from '@/components/admin/RichContentEditor';
@@ -265,7 +266,7 @@ const TAB_TITLES: Record<string, string> = {
   settings: 'CMS Cache & Trạng Thái',
 };
 
-export default function AdminDashboard({ section }: { section?: "about" | "media" | "banner" | "account" | "seo" | "navigation" }) {
+export default function AdminDashboard({ section }: { section?: "about" | "media" | "banner" | "account" | "seo" | "navigation" | "assistant" }) {
   const [checkingSession, setCheckingSession] = useState(true);
   const [token, setToken] = useState<string | null>(null);
   const [email, setEmail] = useState('admin@bmsolar.vn');
@@ -1874,7 +1875,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
               <span className="font-medium text-white/50">Hệ Thống</span>
               <span className="text-white/30">/</span>
               <span className="font-bold text-white bg-white/10 border border-white/15 px-3 py-1 rounded-lg backdrop-blur-xs shadow-xs">
-                {section === 'navigation' ? 'Menu đầu trang' : section === 'seo' ? 'Từ khóa & hashtag' : section === 'account' ? 'Tài khoản của tôi' : section === 'banner' ? 'Banner trang chủ' : section === 'about' ? 'Giới thiệu' : section === 'media' ? 'Ảnh & nội dung' : TAB_TITLES[activeTab]}
+                {section === 'assistant' ? 'Trợ lý BM SOLAR' : section === 'navigation' ? 'Menu đầu trang' : section === 'seo' ? 'Từ khóa & hashtag' : section === 'account' ? 'Tài khoản của tôi' : section === 'banner' ? 'Banner trang chủ' : section === 'about' ? 'Giới thiệu' : section === 'media' ? 'Ảnh & nội dung' : TAB_TITLES[activeTab]}
               </span>
             </div>
           </div>
@@ -2161,7 +2162,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
 
         {/* CONTENT BODY */}
         <main className="min-w-0 flex-1 overflow-y-auto bg-slate-50 p-4 md:p-6">
-          {section === 'navigation' ? <NavigationEditor getToken={ensureValidToken} /> : section === 'seo' ? <KeywordResearch getToken={ensureValidToken} /> :
+          {section === 'assistant' ? <AssistantConfigManager getToken={ensureValidToken} /> : section === 'navigation' ? <NavigationEditor getToken={ensureValidToken} /> : section === 'seo' ? <KeywordResearch getToken={ensureValidToken} /> :
             section === 'account' ? <AccountEditor getToken={ensureValidToken} onSaved={profile => setEmail(profile.email)} /> :
             section === 'banner' ? <HomeBannerEditor getToken={ensureValidToken} /> :
             section && <MediaManager key={section} aboutOnly={section === "about"} token={token} />}
