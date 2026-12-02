@@ -94,15 +94,17 @@ type NavigationMenu struct {
 
 func (NavigationMenu) TableName() string { return "navigation_menus" }
 
-// NavigationItem recursive menu tree up to depth 3
+// NavigationItem recursive menu tree up to depth 4
 type NavigationItem struct {
 	ID          string           `gorm:"primaryKey;size:26" json:"id"`
 	MenuID      string           `gorm:"size:26;not null;index" json:"menuId"`
 	ParentID    *string          `gorm:"size:26" json:"parentId"`
 	Label       string           `gorm:"size:100;not null" json:"label"`
 	Description *string          `gorm:"size:255" json:"description"`
+	ImageURL    *string          `gorm:"size:500" json:"imageUrl,omitempty"`
+	PriceText   *string          `gorm:"size:100" json:"priceText,omitempty"`
 	TargetKind  string           `gorm:"size:30;not null" json:"targetKind"` // internalRoute, externalUrl, contactChannel, leadForm
-	TargetRef   *string          `gorm:"size:100" json:"targetRef"`
+	TargetRef   *string          `gorm:"size:300" json:"targetRef"`
 	ExternalURL *string          `gorm:"size:500" json:"externalUrl"`
 	SortOrder   int              `gorm:"not null;default:0" json:"sortOrder"`
 	Visibility  string           `gorm:"size:20;not null;default:'all'" json:"visibility"`

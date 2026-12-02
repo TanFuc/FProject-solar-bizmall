@@ -104,6 +104,8 @@ type NavigationNodeDTO struct {
 	ID          string              `json:"id"`
 	Label       string              `json:"label"`
 	Description *string             `json:"description,omitempty"`
+	ImageURL    *string             `json:"imageUrl,omitempty"`
+	PriceText   *string             `json:"priceText,omitempty"`
 	TargetKind  string              `json:"targetKind"`
 	TargetRef   *string             `json:"targetRef,omitempty"`
 	ExternalURL *string             `json:"externalUrl,omitempty"`

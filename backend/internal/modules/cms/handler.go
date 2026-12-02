@@ -76,10 +76,10 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 		pr.Delete("/admin/solutions/{id}", h.DeleteSolution)
 
 		// Navigation
-		pr.Get("/admin/navigation", h.GetNavigation)
-		pr.Post("/admin/navigation/items", h.CreateNavigationItem)
-		pr.Put("/admin/navigation/items/{id}", h.UpdateNavigationItem)
-		pr.Delete("/admin/navigation/items/{id}", h.DeleteNavigationItem)
+		pr.With(identity.RequirePermission("cms.page.read")).Get("/admin/navigation", h.GetNavigation)
+		pr.With(identity.RequirePermission("cms.page.update")).Post("/admin/navigation/items", h.CreateNavigationItem)
+		pr.With(identity.RequirePermission("cms.page.update")).Put("/admin/navigation/items/{id}", h.UpdateNavigationItem)
+		pr.With(identity.RequirePermission("cms.page.update")).Delete("/admin/navigation/items/{id}", h.DeleteNavigationItem)
 
 		// Pages & Publishing Lifecycle
 		pr.With(identity.RequirePermission("cms.page.read")).Get("/admin/pages", h.ListPages)
@@ -166,8 +166,8 @@ func (h *Handler) GetPublicSiteShell(w http.ResponseWriter, r *http.Request) {
 
 	// Navigation Tree
 	var navItems []models.NavigationItem
-	h.db.Where("menu_id = (SELECT id FROM navigation_menus WHERE menu_key = 'main_header' LIMIT 1)").
-		Order("sort_order asc").Find(&navItems)
+	h.db.Where("menu_id = (SELECT id FROM navigation_menus WHERE menu_key = 'main_header' AND locale = 'vi-VN' AND status = 'published' LIMIT 1)").
+		Order("sort_order asc, id asc").Find(&navItems)
 
 	navTree := buildNavigationTree(navItems, nil)
 
@@ -962,60 +962,6 @@ func (h *Handler) BulkBranches(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) GetNavigation(w http.ResponseWriter, r *http.Request) {
-	var items []models.NavigationItem
-	h.db.Order("sort_order asc").Find(&items)
-	tree := buildNavigationTree(items, nil)
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"data": tree,
-	})
-}
-
-func (h *Handler) CreateNavigationItem(w http.ResponseWriter, r *http.Request) {
-	var item models.NavigationItem
-	if err := json.NewDecoder(r.Body).Decode(&item); err != nil {
-		errors.WriteJSON(w, r, errors.BadRequest("INVALID_JSON", "Malformed body"))
-		return
-	}
-	item.ID = id.New()
-	h.db.Create(&item)
-
-	w.WriteHeader(http.StatusCreated)
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"data": item,
-	})
-}
-
-func (h *Handler) UpdateNavigationItem(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-	var item models.NavigationItem
-	if err := h.db.Where("id = ?", id).First(&item).Error; err != nil {
-		errors.WriteJSON(w, r, errors.NotFound("Navigation item not found"))
-		return
-	}
-	_ = json.NewDecoder(r.Body).Decode(&item)
-	h.db.Save(&item)
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"data": item,
-	})
-}
-
-func (h *Handler) DeleteNavigationItem(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-	h.db.Delete(&models.NavigationItem{}, "id = ? OR parent_id = ?", id, id)
-
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{
-		"data": map[string]bool{"success": true},
-	})
-}
-
-// ---------------- Pages Publishing ----------------
 
 func (h *Handler) ListPages(w http.ResponseWriter, r *http.Request) {
 	p := pagination.FromRequest(r)
@@ -1440,6 +1386,8 @@ func buildNavigationTree(items []models.NavigationItem, parentID *string) []Navi
 				ID:          it.ID,
 				Label:       it.Label,
 				Description: it.Description,
+				ImageURL:    it.ImageURL,
+				PriceText:   it.PriceText,
 				TargetKind:  it.TargetKind,
 				TargetRef:   it.TargetRef,
 				ExternalURL: it.ExternalURL,

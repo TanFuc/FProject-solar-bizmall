@@ -9,6 +9,44 @@ servers:
   - url: http://localhost:3001/api/v1
     description: Local development server
 paths:
+  /admin/navigation:
+    get:
+      security: [{ BearerAuth: [] }]
+      summary: Read the editable main header tree
+      responses:
+        '200': { description: Main header navigation tree }
+  /admin/navigation/items:
+    post:
+      security: [{ BearerAuth: [] }]
+      summary: Add a main header item or a child item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HeaderNavigationInput' }
+      responses:
+        '201': { description: Created }
+        '400': { description: Invalid input }
+  /admin/navigation/items/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    put:
+      security: [{ BearerAuth: [] }]
+      summary: Update a main header item
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HeaderNavigationInput' }
+      responses:
+        '200': { description: Updated }
+        '400': { description: Invalid input }
+        '404': { description: Item absent }
+    delete:
+      security: [{ BearerAuth: [] }]
+      summary: Delete a main header item and its children
+      responses:
+        '204': { description: Deleted }
   /admin/seo/automatic-keywords:
     get:
       operationId: listAutomaticKeywords
@@ -574,6 +612,17 @@ components:
       bearerFormat: JWT
 
   schemas:
+    HeaderNavigationInput:
+      type: object
+      required: [label, href]
+      properties:
+        label: { type: string, maxLength: 100 }
+        href: { type: string, maxLength: 500 }
+        description: { type: string, maxLength: 255 }
+        imageUrl: { type: string, maxLength: 500 }
+        priceText: { type: string, maxLength: 100 }
+        sortOrder: { type: integer }
+        parentId: { type: [string, 'null'] }
     RichDocument:
       type: object
       required: [type]
