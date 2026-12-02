@@ -179,7 +179,7 @@ func MigrateBranchInformation(db *gorm.DB) error {
 			slug:      "quy-nhon",
 			name:      "Chi Nhánh Miền Trung — TP. Quy Nhơn",
 			isHQ:      false,
-			province:  "Bình Định",
+			province:  "Gia Lai",
 			address:   "01 Lê Duẩn, Phường Lý Thường Kiệt, TP. Quy Nhơn, Tỉnh Bình Định",
 			phone:     "0909 876 543",
 			email:     "quynhon@bmsolar.vn",

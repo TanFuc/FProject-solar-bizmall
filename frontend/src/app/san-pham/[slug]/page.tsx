@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/Button';
 import { ConsultationFormBlock } from '@/components/blocks/ConsultationFormBlock';
 import { ProductGallery } from '@/components/blocks/ProductGallery';
 import { mediaSource } from '@/lib/api/content-body';
-import { Download, ListChecks } from 'lucide-react';
+import { Award, CheckCircle2, Download, ListChecks, ShieldCheck } from 'lucide-react';
 
 interface ProductDetailPageProps {
   params: Promise<{
@@ -63,18 +63,25 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
   }
 
   const labels: Record<string, string> = {
+    capacityKwp: ui('Công suất dàn pin (kWp)', 'PV array capacity (kWp)'),
     capacityAh: ui("Dung lượng (Ah)", "Capacity (Ah)"), capacityKWh: ui("Năng lượng (kWh)", "Energy (kWh)"),
+    usableEnergy: ui("Dung lượng khả dụng", "Usable energy"),
     cycleLife: ui("Chu kỳ sạc/xả", "Cycle life"), dod: ui("Độ sâu xả (DoD)", "Depth of discharge (DoD)"),
     nominalVoltage: ui("Điện áp danh định", "Nominal voltage"),
     powerKW: ui("Công suất (kW)", "Rated power (kW)"), batteryVoltage: ui("Điện áp pin", "Battery voltage"), ipRating: ui("Cấp bảo vệ", "IP rating"),
     maxEfficiency: ui("Hiệu suất tối đa", "Maximum efficiency"), phase: ui("Số pha", "Phases"), warrantyYears: ui("Bảo hành (năm)", "Warranty (years)"),
     cellType: ui('Công nghệ tế bào', 'Cell technology'), dimensions: ui('Kích thước', 'Dimensions'),
     efficiency: ui('Hiệu suất mô-đun', 'Module efficiency'), wattage: ui('Công suất danh định', 'Rated output'),
+    inverterModel: ui('Biến tần tích hợp', 'Integrated inverter'),
+    switchTime: ui('Thời gian chuyển mạch', 'Backup transfer time'),
+    fireProtection: ui('Hệ thống PCCC tích hợp', 'Fire suppression system'),
+    certifications: ui('Tiêu chuẩn chứng nhận', 'Certifications'),
     warrantyPerformanceYears: ui('Bảo hành hiệu suất', 'Performance warranty'),
     warrantyProductYears: ui('Bảo hành sản phẩm', 'Product warranty'),
   };
   function specValue(key: string, value: string) {
     if (key === 'wattage' && /^\d+(\.\d+)?$/.test(value)) return value + ' Wp';
+    if (key === 'capacityKwp' && /^\d+(\.\d+)?$/.test(value)) return value + ' kWp';
     if (['warrantyPerformanceYears', 'warrantyProductYears'].includes(key) && /^\d+$/.test(value)) return value + ui(' năm', ' years');
     if (key === 'dimensions') return value.replace(/(\d)\s*[x×]\s*(?=\d)/gi, '$1 × ').replace(/(\d)\s*mm$/i, '$1 mm');
     if (key === 'cellType' && value.toLowerCase() === 'monocrystalline') return ui('Silic đơn tinh thể (Mono)', value);
@@ -88,6 +95,15 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
   ];
 
   const visibleSpecs = specs.filter(spec => spec.value);
+  const specificationGroups = [
+    { label: ui('Nhận dạng thiết bị', 'Identification'), keys: ['sku', 'cellType', 'inverterModel'] },
+    { label: ui('Điện và hiệu suất', 'Electrical performance'), keys: ['wattage', 'powerKW', 'capacityKwp', 'capacityAh', 'capacityKWh', 'usableEnergy', 'cycleLife', 'dod', 'nominalVoltage', 'batteryVoltage', 'phase', 'efficiency', 'maxEfficiency', 'switchTime'] },
+    { label: ui('Kích thước, an toàn & môi trường', 'Dimensions, safety & environment'), keys: ['dimensions', 'weight', 'ipRating', 'fireProtection', 'operatingTemperature', 'certifications'] },
+    { label: ui('Bảo hành', 'Warranty'), keys: ['warrantyYears', 'warrantyPerformanceYears', 'warrantyProductYears'] },
+  ];
+  const technicalGroups = [...specificationGroups.map(group => ({ label: group.label, rows: visibleSpecs.filter(spec => group.keys.includes(spec.key)) })),
+    { label: ui('Thông tin bổ sung', 'Additional information'), rows: visibleSpecs.filter(spec => !specificationGroups.some(group => group.keys.includes(spec.key))) },
+  ].filter(group => group.rows.length > 0);
   const productSchema = getProductSchema(product);
   const breadcrumbSchema = getBreadcrumbSchema([
     { name: ui("Trang chủ", "Home"), url: '/' },
@@ -97,7 +113,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
 
   const images = [...new Set([product.coverMediaUrl, ...product.media.map(item => item.mediaUrl)]
     .filter((url): url is string => Boolean(url)))];
-  let illustrative = false;
+  let illustrative = product.sku.startsWith('DEMO-');
   if (!images.length && product.category?.slug) {
     const categoryUrl = '/san-pham?category=' + encodeURIComponent(product.category.slug);
     const shell = await getSiteShell(locale).catch(() => undefined);
@@ -108,13 +124,18 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
     }
   }
   const datasheet = mediaSource(product.specsParsed?.datasheetUrl);
-  const documents = [
-    { label: ui('Bảng thông số (Datasheet)', 'Datasheet'), href: datasheet },
-    { label: ui('Hướng dẫn sử dụng', 'User manual'), href: mediaSource(product.specsParsed?.manualUrl) },
-    { label: ui('Hướng dẫn lắp đặt', 'Installation guide'), href: mediaSource(product.specsParsed?.installationGuideUrl) },
-    { label: ui('Điều khoản bảo hành', 'Warranty terms'), href: mediaSource(product.specsParsed?.warrantyUrl) },
-  ].filter(document => document.href);
-  const priority = ['wattage', 'powerKW', 'capacityKWh', 'efficiency', 'maxEfficiency', 'warrantyProductYears', 'ipRating'];
+  const documentGroups = [
+    { label: ui('Thông số và lắp đặt', 'Specifications and installation'), entries: [
+      { label: ui('Bảng thông số (Datasheet)', 'Datasheet'), href: datasheet },
+      { label: ui('Hướng dẫn lắp đặt', 'Installation guide'), href: mediaSource(product.specsParsed?.installationGuideUrl) },
+    ] },
+    { label: ui('Sử dụng và bảo hành', 'Operation and warranty'), entries: [
+      { label: ui('Hướng dẫn sử dụng', 'User manual'), href: mediaSource(product.specsParsed?.manualUrl) },
+      { label: ui('Điều khoản bảo hành', 'Warranty terms'), href: mediaSource(product.specsParsed?.warrantyUrl) },
+    ] },
+  ].map(group => ({ ...group, entries: group.entries.filter(document => document.href) }))
+    .filter(group => group.entries.length > 0);
+  const priority = ['wattage', 'powerKW', 'capacityKwp', 'capacityKWh', 'efficiency', 'maxEfficiency', 'warrantyProductYears', 'ipRating'];
   const highlights = [...visibleSpecs.filter(spec => spec.key !== 'sku')].sort((a, b) =>
     (priority.includes(a.key) ? priority.indexOf(a.key) : priority.length) -
     (priority.includes(b.key) ? priority.indexOf(b.key) : priority.length)).slice(0, 3);
@@ -149,6 +170,26 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                 <Button variant="orange" size="lg" href="#tu-van">{ui("Yêu cầu báo giá", "Request a quote")}</Button>
                 {datasheet && <a href={datasheet} className="solar-product-datasheet"><Download size={18} aria-hidden="true" />{ui("Tải tài liệu kỹ thuật", "Download datasheet")}</a>}
               </div>
+              <aside className="solar-product-brand-card" aria-label={ui("Cam kết chính hãng", "Manufacturer assurance")}>
+                <div className="solar-product-brand-card-head">
+                  <ShieldCheck size={18} aria-hidden="true" />
+                  <strong>
+                    {product.brandName
+                      ? ui(`Phân phối chính hãng ${product.brandName}`, `Authorized ${product.brandName} distributor`)
+                      : ui("Cam kết thiết bị chính hãng BM SOLAR", "BM SOLAR Genuine Equipment Guarantee")}
+                  </strong>
+                </div>
+                <ul>
+                  <li>
+                    <CheckCircle2 size={14} aria-hidden="true" />
+                    <span>{ui("Đầy đủ chứng nhận xuất xứ CO, chất lượng CQ & hóa đơn VAT", "Full CO/CQ origin certificates & official VAT invoice")}</span>
+                  </li>
+                  <li>
+                    <Award size={14} aria-hidden="true" />
+                    <span>{ui("Bảo hành tiêu chuẩn nhà sản xuất & hỗ trợ kỹ thuật 24/7 tại TP.HCM, Quy Nhơn", "Manufacturer warranty & 24/7 engineering support nationwide")}</span>
+                  </li>
+                </ul>
+              </aside>
             </div>
           </section>
         </div>
@@ -157,7 +198,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
         <nav className="solar-product-section-links" aria-label={ui("Nội dung sản phẩm", "Product information")}>
           {description && <a href="#mo-ta">{ui("Tổng quan", "Overview")}</a>}
           {!!visibleSpecs.length && <a href="#thong-so">{ui("Thông số kỹ thuật", "Specifications")}</a>}
-          {!!documents.length && <a href="#tai-lieu">{ui('Tài liệu kỹ thuật', 'Technical documents')}</a>}
+          {!!documentGroups.length && <a href="#tai-lieu">{ui('Tài liệu kỹ thuật', 'Technical documents')}</a>}
           <a href="#tu-van">{ui("Tư vấn", "Consultation")}</a>
         </nav>
         <div className="solar-product-detail-content">
@@ -171,16 +212,23 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
             </div>
             <table aria-labelledby="thong-so-heading"><thead><tr>
               <th scope="col">{ui('Thông số', 'Specification')}</th><th scope="col">{ui('Giá trị', 'Value')}</th>
-            </tr></thead><tbody>{visibleSpecs.map(spec => <tr key={spec.key}>
-              <th scope="row">{spec.label}</th><td>{spec.value}</td>
-            </tr>)}</tbody></table>
+            </tr></thead>{technicalGroups.map(group => <tbody key={group.label}>
+              <tr className="solar-spec-subheading"><th colSpan={2} scope="rowgroup">{group.label}</th></tr>
+              {group.rows.map(spec => <tr key={spec.key}><th scope="row">{spec.label}</th><td>{spec.value}</td></tr>)}
+            </tbody>)}</table>
           </section>}
         </div>
-        {!!documents.length && <section id="tai-lieu" className="solar-product-documents">
-          <h2>{ui('Tài liệu kỹ thuật', 'Technical documents')}</h2>
-          <ul>{documents.map(document => <li key={document.label}>
-            <a href={document.href}><Download size={19} aria-hidden="true" />{document.label}</a>
-          </li>)}</ul>
+        {!!documentGroups.length && <section id="tai-lieu" className="solar-product-documents" aria-labelledby="tai-lieu-heading">
+          <header>
+            <h2 id="tai-lieu-heading">{ui('Tài liệu kỹ thuật', 'Technical documents')}</h2>
+            {product.sku && <span>{product.sku}</span>}
+          </header>
+          <div>{documentGroups.map(group => <section key={group.label}>
+            <h3>{group.label}</h3>
+            <ul>{group.entries.map(document => <li key={document.label}>
+              <a href={document.href}><Download size={18} aria-hidden="true" />{document.label}</a>
+            </li>)}</ul>
+          </section>)}</div>
         </section>}
       </div>
       <ConsultationFormBlock
