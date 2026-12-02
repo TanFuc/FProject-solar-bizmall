@@ -18,6 +18,10 @@ async function main() {
     'https://example.com/p.jpg'
   );
   assert.equal(
+    productFromApi({ id: 'p', sku: 'demo', slug: 'preview-bess', name: 'BESS', coverUrl: 'http://localhost:3000/images/header/bess.jpg' })?.coverMediaUrl,
+    '/images/header/bess.jpg'
+  );
+  assert.equal(
     projectFromApi({ id: 'p', slug: 'solar', title: 'Project', projectTypeSlug: 'household', projectTypeName: 'Household' })?.projectType?.name,
     'Household'
   );

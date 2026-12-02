@@ -9,6 +9,8 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -290,6 +292,7 @@ func TestProductListingAndFiltering(t *testing.T) {
 		Data []struct {
 			ID   string `json:"id"`
 			Slug string `json:"slug"`
+			SKU  string `json:"sku"`
 		} `json:"data"`
 		Meta struct {
 			Total int `json:"total"`
@@ -298,7 +301,23 @@ func TestProductListingAndFiltering(t *testing.T) {
 	_ = json.NewDecoder(rec.Body).Decode(&resp)
 
 	if resp.Meta.Total == 0 || len(resp.Data) == 0 {
-		t.Errorf("expected products in catalog")
+		t.Fatal("expected products in catalog")
+	}
+
+	model := strings.ToLower(resp.Data[0].SKU)
+	reqSearch := httptest.NewRequest("GET", "/api/v1/public/products?search="+url.QueryEscape(model), nil)
+	recSearch := httptest.NewRecorder()
+	app.ServeHTTP(recSearch, reqSearch)
+	var searchResult struct {
+		Data []struct{ SKU string }
+	}
+	if recSearch.Code != http.StatusOK || json.Unmarshal(recSearch.Body.Bytes(), &searchResult) != nil {
+		t.Fatalf("model search failed: %d %s", recSearch.Code, recSearch.Body.String())
+	}
+	if !slices.ContainsFunc(searchResult.Data, func(item struct{ SKU string }) bool {
+		return strings.EqualFold(item.SKU, model)
+	}) {
+		t.Errorf("search did not match model %q", model)
 	}
 
 	// Product Detail
@@ -310,6 +329,47 @@ func TestProductListingAndFiltering(t *testing.T) {
 	if recDetail.Code != http.StatusOK {
 		t.Errorf("expected 200 on detail, got %d", recDetail.Code)
 	}
+}
+
+func TestProductGalleryUpdate(t *testing.T) {
+	app, db, _ := setupTestApp(t)
+	token := getAdminToken(t, app)
+	var product models.Product
+	if err := db.First(&product, "sku = ?", "LONGI-HI-MO5-550W").Error; err != nil {
+		t.Fatal(err)
+	}
+	asset := models.MediaAsset{ID: id.New(), StorageKey: "/fixture-gallery.jpg", OriginalName: "fixture-gallery.jpg", MimeType: "image/jpeg", Status: "ready"}
+	if err := db.Create(&asset).Error; err != nil {
+		t.Fatal(err)
+	}
+	update := func(body string, status int) {
+		t.Helper()
+		req := httptest.NewRequest("PUT", "/api/v1/admin/products/"+product.ID, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+token)
+		res := httptest.NewRecorder()
+		app.ServeHTTP(res, req)
+		if res.Code != status {
+			t.Fatalf("expected %d, got %d: %s", status, res.Code, res.Body.String())
+		}
+	}
+	assertCount := func(expected int64) {
+		t.Helper()
+		var count int64
+		if err := db.Model(&models.ProductMedia{}).Where("product_id = ? AND media_id = ?", product.ID, asset.ID).Count(&count).Error; err != nil {
+			t.Fatal(err)
+		}
+		if count != expected {
+			t.Fatalf("expected %d image relations, got %d", expected, count)
+		}
+	}
+	update(`{"mediaIds":["`+asset.ID+`"]}`, http.StatusOK)
+	assertCount(1)
+	update(`{}`, http.StatusOK)
+	assertCount(1)
+	update(`{"mediaIds":["missing"]}`, http.StatusBadRequest)
+	assertCount(1)
+	update(`{"mediaIds":[]}`, http.StatusOK)
+	assertCount(0)
 }
 
 func TestLeadSubmissionAndIdempotency(t *testing.T) {
