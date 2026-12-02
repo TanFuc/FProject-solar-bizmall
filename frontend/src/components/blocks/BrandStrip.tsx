@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ContentTrack } from '@/components/ui/ContentTrack';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { VisualImage } from '@/components/ui/VisualImage';
+import { resolveBrandLogo } from '@/lib/utils/brand-logos';
 
 export interface PublicBrand {
   id: string;
@@ -13,7 +14,10 @@ export interface PublicBrand {
 
 export function BrandStrip({ brands, headline, english = false }: { brands: PublicBrand[]; headline?: string; english?: boolean }) {
   const ui = (vi: string, en: string) => english ? en : vi;
-  if (!brands.length) return null;
+  const visibleBrands = brands
+    .map((brand) => ({ ...brand, logoUrl: resolveBrandLogo(brand.name, brand.logoUrl) || resolveBrandLogo(brand.slug, brand.logoUrl) }))
+    .filter((brand): brand is PublicBrand & { logoUrl: string } => Boolean(brand.logoUrl));
+  if (!visibleBrands.length) return null;
 
   return (
     <section className="solar-brand-strip w-full my-6 sm:my-8" aria-label={ui("Thương hiệu đối tác", "Equipment brands")}>
@@ -43,7 +47,7 @@ export function BrandStrip({ brands, headline, english = false }: { brands: Publ
 
       {/* Fully Responsive Grid across Mobile (2 cols), Tablet (3 cols), Desktop (6 cols) */}
       <ContentTrack className="solar-brand-track" label={headline || ui('Thương hiệu thiết bị', 'Equipment brands')}>
-        {brands.map((brand) => (
+        {visibleBrands.map((brand) => (
           <Link
             key={brand.id}
             href={`/san-pham?brand=${brand.slug}`}

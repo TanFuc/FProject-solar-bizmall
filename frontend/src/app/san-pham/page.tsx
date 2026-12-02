@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { ArrowRight, RotateCcw } from 'lucide-react';
 import { getProducts, getAudiences, getProductCategories, getBrands, getSiteShell } from '@/lib/api/client';
 import { equipmentBrandSuggestions } from '@/lib/utils/equipment-directory';
+import { resolveBrandLogo } from '@/lib/utils/brand-logos';
 import { getPageVisuals } from '@/lib/api/visuals';
 import { visualMetadata } from '@/lib/api/visual-metadata';
 import { PageHero, SectionHeading } from '@/components/layout/PageHero';
@@ -66,6 +67,10 @@ export default async function ProductsPage({ searchParams }: Props) {
 
   const allCategories = categoryRows.map(item => ({ ...item, name: translate(item.name) }));
   const audiences = audienceRows.map(item => ({ ...item, label: translate(item.label), description: item.description && translate(item.description) }));
+  const visibleBrands = (brands || []).flatMap(brand => {
+    const logo = resolveBrandLogo(brand.name, brand.logoUrl);
+    return logo ? [{ ...brand, logoUrl: logo }] : [];
+  });
   const copy = visuals.copy;
   const ui = (vi: string, en: string) => visuals.page.locale === "en-US" ? en : vi;
 
@@ -124,7 +129,7 @@ export default async function ProductsPage({ searchParams }: Props) {
                 >
                   <span>{ui("Tất cả thương hiệu", "All brands")}</span>
                 </Link>
-                {(brands || []).map((brand) => (
+                {visibleBrands.map((brand) => (
                   <Link
                     key={brand.id}
                     href={href('brand', brand.slug)}
@@ -132,9 +137,7 @@ export default async function ProductsPage({ searchParams }: Props) {
                     aria-current={resolvedSearchParams.brand === brand.slug ? 'page' : undefined}
                     className="solar-sidebar-brand-item transition-colors"
                   >
-                    {brand.logoUrl && (
-                      <img src={brand.logoUrl} alt="" width={42} height={22} loading="lazy" />
-                    )}
+                    <img src={brand.logoUrl} alt="" width={42} height={22} loading="lazy" />
                     <span>{brand.name}</span>
                   </Link>
                 ))}
@@ -209,13 +212,13 @@ export default async function ProductsPage({ searchParams }: Props) {
           <div>
             <section id="thuong-hieu" className="solar-category-brands" aria-labelledby="thuong-hieu-heading">
               <h2 id="thuong-hieu-heading">{ui('Thương hiệu', 'Brands')}</h2>
-              {brands.length ? <ul>{brands.map(brand => {
+              {visibleBrands.length ? <ul>{visibleBrands.map(brand => {
                 const params = new URLSearchParams({ brand: brand.slug });
                 if (resolvedSearchParams.category) params.set('category', resolvedSearchParams.category);
                 if (visuals.page.locale === 'en-US') params.set('lang', 'en');
                 return <li key={brand.id}><Link href={'/san-pham?' + params + '#danh-sach-san-pham'}
                   aria-current={resolvedSearchParams.brand === brand.slug ? 'true' : undefined}>
-                  {brand.logoUrl && <img src={brand.logoUrl} alt="" width={110} height={40} loading="lazy" />}
+                  <img src={brand.logoUrl} alt="" width={110} height={40} loading="lazy" />
                   <span>{brand.name}</span>
                 </Link></li>;
               })}</ul> : <p>{ui('Nhóm này chưa có sản phẩm theo thương hiệu. Hãy liên hệ BM SOLAR để được tư vấn.', 'Contact BM SOLAR for advice on this product group.')}</p>}
