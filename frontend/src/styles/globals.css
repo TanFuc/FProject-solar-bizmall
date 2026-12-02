@@ -9150,6 +9150,493 @@ select {
 }
 
 /* ==========================================================================
+   Product Sidebar Brand Alignment, Compact Inline Search, Brand Product Rows,
+   About Page KPIs & Equal 50/50 Turnkey Estimate + Dual-Slider ROI
+   ========================================================================== */
+
+/* Fix sidebar brand items: left-align all brand logos and names cleanly */
+.solar-sidebar-links a.solar-sidebar-brand-item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+}
+
+.solar-sidebar-links a.solar-sidebar-brand-item img {
+  width: 46px;
+  height: 22px;
+  object-fit: contain;
+  object-position: left center;
+  flex-shrink: 0;
+}
+
+.solar-sidebar-links a.solar-sidebar-brand-item span {
+  text-align: left;
+  line-height: 1.3;
+}
+
+/* Compact inline search inside /san-pham toolbar */
+.solar-catalog-toolbar-compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  margin-bottom: 20px;
+}
+
+.solar-catalog-search-inline {
+  flex: 1 1 280px;
+  max-width: 440px;
+}
+
+.solar-catalog-search-inline .product-search-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid #d5e2f0;
+  background: #ffffff;
+}
+
+.solar-catalog-search-inline .product-search-field {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+}
+
+.solar-catalog-search-inline .product-search-field input {
+  font-size: 0.84rem;
+}
+
+.solar-catalog-search-inline .product-search-form button[type='submit'] {
+  padding: 7px 13px;
+  font-size: 0.78rem;
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+/* Homepage Brand Product Showcase Rows (below FeaturedProducts) */
+.solar-brand-rows {
+  padding: 28px 0 42px;
+  background: #f8fbff;
+  border-top: 1px solid #e4edf7;
+  border-bottom: 1px solid #e4edf7;
+}
+
+.solar-brand-row + .solar-brand-row {
+  margin-top: 34px;
+  padding-top: 34px;
+  border-top: 1px solid #e1ebf6;
+}
+
+.solar-brand-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.solar-brand-row-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.solar-brand-row-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 122px;
+  height: 50px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  border: 1px solid #d7e4f2;
+  background: #ffffff;
+  transition: border-color 180ms ease, transform 180ms ease;
+}
+
+.solar-brand-row-identity:hover .solar-brand-row-logo {
+  border-color: #0d4ea6;
+  transform: translateY(-2px);
+}
+
+.solar-brand-row-logo img {
+  max-height: 30px;
+  max-width: 108px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.solar-brand-row-title h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0d2e63;
+}
+
+.solar-brand-row-title p {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  color: #5b728e;
+}
+
+.solar-brand-row-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid #cfe0f5;
+  background: #ffffff;
+  color: #0d4ea6;
+  font-size: 0.82rem;
+  font-weight: 700;
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+
+.solar-brand-row-more:hover {
+  background: #0d4ea6;
+  border-color: #0d4ea6;
+  color: #ffffff;
+}
+
+.solar-brand-row-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+@media (min-width: 1024px) {
+  .solar-brand-row-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+  }
+}
+
+.solar-brand-row-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  border: 1px solid #dbe6f3;
+  background: #ffffff;
+  overflow: hidden;
+  transition: transform 240ms var(--solar-motion-ease), box-shadow 240ms var(--solar-motion-ease), border-color 180ms ease;
+}
+
+.solar-brand-row-card:hover {
+  transform: translateY(-4px);
+  border-color: #0d4ea6;
+  box-shadow: 0 16px 30px rgba(13, 46, 99, 0.1);
+}
+
+.solar-brand-row-photo {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: #f5f9ff;
+  padding: 16px;
+}
+
+.solar-brand-row-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 14px 16px 16px;
+  gap: 6px;
+}
+
+.solar-brand-row-body h4 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #0d2e63;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.solar-brand-row-body p {
+  margin: 0;
+  font-size: 0.78rem;
+  color: #5b728e;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.solar-brand-row-cta {
+  margin-top: auto;
+  padding-top: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #ff6b19;
+}
+
+/* About Page Executive KPI Strip & Value Cards */
+.solar-about-metrics-band {
+  padding: 20px 0 10px;
+  background: #f8fbff;
+  border-bottom: 1px solid #e4edf7;
+}
+
+.solar-about-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+  padding-bottom: 14px;
+}
+
+@media (min-width: 1024px) {
+  .solar-about-kpis {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+.solar-about-kpi-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid #dbe6f3;
+  background: #ffffff;
+}
+
+.solar-about-kpi-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  background: #edf4ff;
+  color: #0d4ea6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.solar-about-kpi-card strong {
+  display: block;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0d2e63;
+}
+
+.solar-about-kpi-card span {
+  display: block;
+  font-size: 0.74rem;
+  color: #5b728e;
+  line-height: 1.35;
+}
+
+.solar-about-value-card {
+  background: #ffffff;
+  padding: 24px;
+  border-radius: 16px;
+  border: 1px solid #dce6f3;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 240ms var(--solar-motion-ease), box-shadow 240ms var(--solar-motion-ease), border-color 180ms ease;
+}
+
+.solar-about-value-card:hover {
+  transform: translateY(-4px);
+  border-color: #0d4ea6;
+  box-shadow: 0 16px 30px rgba(13, 46, 99, 0.09);
+}
+
+/* Equal 50/50 Bigger & Clearer Installation Estimate + Interactive ROI Sliders */
+.solar-installation-estimate {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  gap: 24px !important;
+  align-items: stretch !important;
+}
+
+@media (min-width: 1024px) {
+  .solar-installation-estimate {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 28px !important;
+  }
+}
+
+.solar-estimate-summary,
+.solar-estimate-calculator {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 28px !important;
+  border-radius: 20px !important;
+}
+
+.solar-estimate-header h2 {
+  font-size: 1.55rem !important;
+  font-weight: 800 !important;
+  color: #0d2e63;
+  line-height: 1.25;
+}
+
+.solar-estimate-subtitle {
+  font-size: 0.94rem !important;
+  line-height: 1.6;
+}
+
+.solar-estimate-metrics {
+  gap: 12px !important;
+  margin: 20px 0 !important;
+}
+
+.solar-estimate-metrics > div {
+  padding: 14px 16px !important;
+  border-radius: 12px !important;
+}
+
+.solar-estimate-metrics dt {
+  font-size: 0.76rem !important;
+}
+
+.solar-estimate-metrics dd {
+  font-size: 1.02rem !important;
+  font-weight: 800 !important;
+}
+
+.solar-estimate-price-cell dd {
+  font-size: 1.25rem !important;
+  color: #ff6b19 !important;
+}
+
+.solar-estimate-scope h3 {
+  font-size: 0.98rem !important;
+}
+
+.solar-estimate-scope li {
+  font-size: 0.88rem !important;
+  line-height: 1.55 !important;
+}
+
+.solar-calc-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.solar-calc-head-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #edf4ff;
+  color: #0d4ea6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.solar-calc-head h3 {
+  margin: 0;
+  font-size: 1.3rem !important;
+  font-weight: 800;
+  color: #0d2e63;
+}
+
+.solar-calc-head p {
+  margin: 4px 0 0;
+  font-size: 0.84rem;
+  color: #5b728e;
+}
+
+.solar-calc-slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid #dce6f3;
+  background: #ffffff;
+}
+
+.solar-calc-slider-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #173a6b;
+}
+
+.solar-calc-slider-label strong {
+  font-size: 0.96rem;
+  font-weight: 800;
+  color: #0d4ea6;
+}
+
+.solar-calc-range {
+  width: 100%;
+  height: 6px;
+  accent-color: #0d4ea6;
+  cursor: pointer;
+}
+
+.solar-calc-range.is-accent {
+  accent-color: #ff6b19;
+}
+
+.solar-calc-range-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: #6b829e;
+}
+
+.solar-calc-results {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+  margin-top: 18px !important;
+}
+
+@media (max-width: 640px) {
+  .solar-calc-results {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+.solar-calc-results > div {
+  padding: 14px !important;
+  border-radius: 12px !important;
+}
+
+.solar-calc-result-highlight {
+  background: #0d2e63 !important;
+  border-color: #0d2e63 !important;
+}
+
+.solar-calc-result-highlight span {
+  color: #c8ddf5 !important;
+}
+
+.solar-calc-result-highlight strong {
+  color: #ff8c47 !important;
+  font-size: 1.35rem !important;
+}
+
+/* ==========================================================================
    Products Sidebar Brand Alignment & Compact Inline Search
    ========================================================================== */
 .solar-sidebar-brand-links .solar-sidebar-brand-item {
