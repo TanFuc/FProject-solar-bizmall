@@ -1,7 +1,6 @@
 import { MetadataRoute } from 'next';
 import {
   getProducts,
-  getProjects,
   getArticles,
   getSolutions,
   getPageBySlug,
@@ -61,7 +60,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.9,
     },
     {
-      url: `${SITE_URL}/du-an`,
+      url: `${SITE_URL}/dia-diem`,
 
       changeFrequency: 'weekly',
       priority: 0.8,
@@ -80,8 +79,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  const [productsList, projectsList, articlesList, solutions] = await Promise.all([
-    listForSitemap(getProducts), listForSitemap(getProjects), listForSitemap(getArticles), getSolutions("vi-VN", true),
+  const [productsList, articlesList, solutions] = await Promise.all([
+    listForSitemap(getProducts), listForSitemap(getArticles), getSolutions("vi-VN", true),
   ]);
 
   // Dynamic Product URLs
@@ -89,14 +88,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     url: `${SITE_URL}/san-pham/${p.slug}`,
 
     changeFrequency: 'weekly',
-    priority: 0.7,
-  }));
-
-  // Dynamic Project URLs
-  const projectRoutes: MetadataRoute.Sitemap = projectsList.map((p) => ({
-    url: `${SITE_URL}/du-an/${p.slug}`,
-
-    changeFrequency: 'monthly',
     priority: 0.7,
   }));
 
@@ -112,7 +103,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const solutionRoutes: MetadataRoute.Sitemap = solutions.map(solution => ({
     url: `${SITE_URL}/giai-phap/${solution.slug}`, changeFrequency: "monthly", priority: 0.7,
   }));
-  const pricingRoutes = await Promise.all(['gia-lap-tron-goi', 'gia-thiet-bi'].map(async key => {
+  const pricingRoutes = await Promise.all(['gia-lap-tron-goi'].map(async key => {
     try {
       const page = await getPageBySlug(key);
       return [{ url: `${SITE_URL}/${key}`, lastModified: page.publishedAt || undefined }];
@@ -120,5 +111,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       return [];
     }
   }));
-  return [...staticRoutes, ...productRoutes, ...projectRoutes, ...articleRoutes, ...solutionRoutes, ...pricingRoutes.flat()];
+  return [...staticRoutes, ...productRoutes, ...articleRoutes, ...solutionRoutes, ...pricingRoutes.flat()];
 }
