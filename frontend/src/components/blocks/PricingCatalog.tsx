@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import { resolveInternalRoute } from '@/lib/utils/routes';
 import { equipmentLink, isEquipmentDirectoryEntry } from '@/lib/utils/equipment-directory';
+import { findVerifiedBrand, resolveBrandLogo } from '@/lib/utils/brand-logos';
+import { serviceSlugForTab } from '@/lib/data/turnkey-services';
 import { useBranch } from '@/lib/contacts/branchContext';
 import { channelUrl } from '@/lib/contacts/channelUrl';
 import type { NavigationItemTree } from '@/types/bmsolar-api';
@@ -225,9 +227,14 @@ export function InstallationBrands({
     .flatMap(category => {
       const brands = (category.children ?? []).flatMap(brand => {
         const href = equipmentLink(brand);
-        return href && href !== equipmentLink(category) && (isEquipmentDirectoryEntry(brand) || brand.children?.length)
-          ? [{ brand, href }]
-          : [];
+        const logo = resolveBrandLogo(
+          brand.label,
+          brand.imageUrl !== category.imageUrl ? brand.imageUrl : undefined
+        );
+        if (!logo || !href || href === equipmentLink(category)) return [];
+        if (!(isEquipmentDirectoryEntry(brand) || brand.children?.length)) return [];
+        const meta = findVerifiedBrand(brand.label);
+        return [{ brand, href, logo, origin: meta?.origin || brandOrigin(brand.label), european: meta?.european || EUROPEAN_BRANDS.has(brand.label.trim().toLowerCase()) }];
       });
       return brands.length ? [{ category, brands }] : [];
     });
@@ -238,55 +245,44 @@ export function InstallationBrands({
     <section className="solar-installation-brands" aria-label={english ? 'Equipment manufacturers' : 'Khung thương hiệu thiết bị chính hãng'}>
       <div className="solar-brand-matrix-columns">
         {categories.map(({ category, brands }) => {
-          const standard = brands.filter(({ brand }) => !EUROPEAN_BRANDS.has(brand.label.trim().toLowerCase()));
-          const european = brands.filter(({ brand }) => EUROPEAN_BRANDS.has(brand.label.trim().toLowerCase()));
+          const standard = brands.filter(item => !item.european);
+          const european = brands.filter(item => item.european);
 
           return (
             <section key={category.id} className="solar-brand-matrix-col">
               <h4>{category.label}</h4>
               <ul className="solar-brand-matrix-grid">
-                {standard.slice(0, 6).map(({ brand, href }) => {
-                  const origin = brandOrigin(brand.label);
-                  return (
-                    <li key={brand.id}>
-                      <Link href={href} onClick={onNavigate} className={origin ? 'has-origin' : undefined}>
-                        <span className="solar-brand-matrix-logo">
-                          <EquipmentMark
-                            label={brand.label}
-                            image={brand.imageUrl !== category.imageUrl ? brand.imageUrl : undefined}
-                          />
-                        </span>
-                        {origin ? (
-                          <span className="solar-brand-origin-ribbon">{origin}</span>
-                        ) : (
-                          <span className="solar-brand-matrix-name">{brand.label}</span>
-                        )}
-                      </Link>
-                    </li>
-                  );
-                })}
+                {standard.slice(0, 6).map(({ brand, href, logo, origin }) => (
+                  <li key={brand.id}>
+                    <Link
+                      href={href}
+                      onClick={onNavigate}
+                      className={origin ? 'has-origin' : undefined}
+                      title={brand.label}
+                    >
+                      <span className="solar-brand-matrix-logo">
+                        <img src={logo} alt={brand.label} width={116} height={38} loading="lazy" />
+                      </span>
+                      {origin && <span className="solar-brand-origin-ribbon">{origin.toLocaleUpperCase()}</span>}
+                    </Link>
+                  </li>
+                ))}
               </ul>
 
               {european.length > 0 && (
                 <div className="solar-brand-europe-group">
                   <h5>{english ? 'EUROPEAN BRANDS' : 'THƯƠNG HIỆU CHÂU ÂU'}</h5>
                   <ul className="solar-brand-matrix-grid">
-                    {european.map(({ brand, href }) => {
-                      const origin = brandOrigin(brand.label);
-                      return (
-                        <li key={brand.id}>
-                          <Link href={href} onClick={onNavigate} className="has-origin">
-                            <span className="solar-brand-matrix-logo">
-                              <EquipmentMark
-                                label={brand.label}
-                                image={brand.imageUrl !== category.imageUrl ? brand.imageUrl : undefined}
-                              />
-                            </span>
-                            <span className="solar-brand-origin-ribbon">{origin || brand.label}</span>
-                          </Link>
-                        </li>
-                      );
-                    })}
+                    {european.map(({ brand, href, logo, origin }) => (
+                      <li key={brand.id}>
+                        <Link href={href} onClick={onNavigate} className="has-origin" title={brand.label}>
+                          <span className="solar-brand-matrix-logo">
+                            <img src={logo} alt={brand.label} width={116} height={38} loading="lazy" />
+                          </span>
+                          <span className="solar-brand-origin-ribbon">{(origin || brand.label).toLocaleUpperCase()}</span>
+                        </Link>
+                      </li>
+                    ))}
                   </ul>
                 </div>
               )}
@@ -307,17 +303,21 @@ function EquipmentDirectory({
   english: boolean;
   onNavigate?: () => void;
 }) {
-  if (!items.length) return null;
+  const verifiedItems = items.flatMap(brand => {
+    const logo = resolveBrandLogo(brand.label, brand.imageUrl);
+    return logo ? [{ brand, logo }] : [];
+  });
+  if (!verifiedItems.length) return null;
   return (
     <section className="solar-reference-directory">
       <div className="solar-reference-heading">
         <h4>{english ? 'Brands and equipment series' : 'Thương hiệu và dòng thiết bị'}</h4>
       </div>
       <ul className="solar-reference-grid">
-        {items.map(brand => (
+        {verifiedItems.map(({ brand, logo }) => (
           <li key={brand.id}>
             <Link className="solar-reference-brand" href={navigationHref(brand)} onClick={onNavigate}>
-              <EquipmentMark label={brand.label} image={brand.imageUrl} />
+              <EquipmentMark label={brand.label} image={logo} />
               <span>
                 <strong>{brand.label}</strong>
                 {brand.description && <small>{brand.description}</small>}
@@ -512,14 +512,10 @@ export function PricingGroupContent({
                   {layout === 'installation' && (
                     <li className="solar-turnkey-pill-cta">
                       <Link
-                        href={
-                          isPumpOrService
-                            ? '/lien-he?' + new URLSearchParams({ nhuCau: `${item.label} · ${group.label}` }).toString() + '#tu-van'
-                            : navigationHref(item)
-                        }
+                        href={`/gia-lap-tron-goi/${serviceSlugForTab(item.label, item.targetRef)}`}
                         onClick={onNavigate}
                       >
-                        <strong>{isPumpOrService ? (english ? 'Consult' : 'Tư vấn') : english ? 'View all' : 'Xem tất cả'}</strong>
+                        <strong>{isPumpOrService ? (english ? 'View & consult' : 'Xem & Tư vấn') : english ? 'View all' : 'Xem tất cả'}</strong>
                       </Link>
                     </li>
                   )}

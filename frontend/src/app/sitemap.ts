@@ -5,6 +5,7 @@ import {
   getSolutions,
   getPageBySlug,
 } from '@/lib/api/client';
+import { TURNKEY_SERVICE_PAGES } from '@/lib/data/turnkey-services';
 import { PaginatedResponse } from '@/types/bmsolar-api';
 
 function getSiteUrl(): string {
@@ -111,5 +112,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       return [];
     }
   }));
-  return [...staticRoutes, ...productRoutes, ...articleRoutes, ...solutionRoutes, ...pricingRoutes.flat()];
+  const turnkeyServiceRoutes: MetadataRoute.Sitemap = TURNKEY_SERVICE_PAGES.map((service) => ({
+    url: `${SITE_URL}/gia-lap-tron-goi/${service.slug}`,
+    changeFrequency: 'monthly',
+    priority: 0.8,
+  }));
+
+  return [...staticRoutes, ...productRoutes, ...articleRoutes, ...solutionRoutes, ...pricingRoutes.flat(), ...turnkeyServiceRoutes];
 }
