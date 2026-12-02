@@ -244,24 +244,30 @@ func seedAll(db *gorm.DB, adminEmail, adminPassword string, demoAccounts bool) e
 		db.Create(&headerMenu)
 	} else {
 		headerMenu = existingHeaderMenu
-		db.Where("menu_id = ?", headerMenu.ID).Delete(&models.NavigationItem{})
+
 	}
 
 	solMenuID := id.New()
 	menuItems := []models.NavigationItem{
-		{ID: id.New(), MenuID: headerMenu.ID, Label: "Trang chủ", TargetKind: "internalRoute", TargetRef: strPtr("/"), SortOrder: 1, Visibility: "all"},
-		{ID: id.New(), MenuID: headerMenu.ID, Label: "Giới thiệu", TargetKind: "internalRoute", TargetRef: strPtr("/gioi-thieu"), SortOrder: 2, Visibility: "all"},
-		{ID: solMenuID, MenuID: headerMenu.ID, Label: "Giải pháp", TargetKind: "internalRoute", TargetRef: strPtr("/giai-phap"), SortOrder: 3, Visibility: "all"},
+		{ID: id.New(), MenuID: headerMenu.ID, Label: "Trang chủ", TargetKind: "internalRoute", TargetRef: strPtr("/"), SortOrder: 10, Visibility: "all"},
+		{ID: id.New(), MenuID: headerMenu.ID, Label: "Giới thiệu", TargetKind: "internalRoute", TargetRef: strPtr("/gioi-thieu"), SortOrder: 20, Visibility: "all"},
+		{ID: solMenuID, MenuID: headerMenu.ID, Label: "Giải pháp", TargetKind: "internalRoute", TargetRef: strPtr("/giai-phap"), SortOrder: 30, Visibility: "all"},
 		{ID: id.New(), MenuID: headerMenu.ID, ParentID: &solMenuID, Label: "Hộ gia đình", Description: strPtr("Hệ thống điện mặt trời áp mái 3kW - 10kW tiết kiệm hóa đơn tiền điện"), TargetKind: "internalRoute", TargetRef: strPtr("/giai-phap/ho-gia-dinh"), SortOrder: 1, Visibility: "all"},
 		{ID: id.New(), MenuID: headerMenu.ID, ParentID: &solMenuID, Label: "Doanh nghiệp & Thương mại", Description: strPtr("Giải pháp tối ưu chi phí vận hành cho văn phòng, khách sạn, cửa hàng"), TargetKind: "internalRoute", TargetRef: strPtr("/giai-phap/doanh-nghiep"), SortOrder: 2, Visibility: "all"},
 		{ID: id.New(), MenuID: headerMenu.ID, ParentID: &solMenuID, Label: "Nhà xưởng & Công nghiệp", Description: strPtr("Quy mô công suất lớn 100kWp - 1MWp+, đạt chứng chỉ xanh ESG"), TargetKind: "internalRoute", TargetRef: strPtr("/giai-phap/nha-xuong-cong-nghiep"), SortOrder: 3, Visibility: "all"},
-		{ID: id.New(), MenuID: headerMenu.ID, Label: "Sản phẩm", TargetKind: "internalRoute", TargetRef: strPtr("/san-pham"), SortOrder: 4, Visibility: "all"},
-		{ID: id.New(), MenuID: headerMenu.ID, Label: "Dự án", TargetKind: "internalRoute", TargetRef: strPtr("/du-an"), SortOrder: 5, Visibility: "all"},
-		{ID: id.New(), MenuID: headerMenu.ID, Label: "Tin tức", TargetKind: "internalRoute", TargetRef: strPtr("/tin-tuc"), SortOrder: 6, Visibility: "all"},
-		{ID: id.New(), MenuID: headerMenu.ID, Label: "Liên hệ", TargetKind: "internalRoute", TargetRef: strPtr("/lien-he"), SortOrder: 7, Visibility: "all"},
+		{ID: id.New(), MenuID: headerMenu.ID, Label: "Sản phẩm", TargetKind: "internalRoute", TargetRef: strPtr("/san-pham"), SortOrder: 40, Visibility: "all"},
+		{ID: id.New(), MenuID: headerMenu.ID, Label: "Dự án", TargetKind: "internalRoute", TargetRef: strPtr("/du-an"), SortOrder: 70, Visibility: "all"},
+		{ID: id.New(), MenuID: headerMenu.ID, Label: "Tin tức", TargetKind: "internalRoute", TargetRef: strPtr("/tin-tuc"), SortOrder: 80, Visibility: "all"},
+		{ID: id.New(), MenuID: headerMenu.ID, Label: "Liên hệ", TargetKind: "internalRoute", TargetRef: strPtr("/lien-he"), SortOrder: 90, Visibility: "all"},
 	}
-	for _, mi := range menuItems {
-		db.Create(&mi)
+	var menuCount int64
+	if err := db.Model(&models.NavigationItem{}).Where("menu_id = ?", headerMenu.ID).Count(&menuCount).Error; err != nil {
+		return err
+	}
+	if menuCount == 0 {
+		if err := db.Create(&menuItems).Error; err != nil {
+			return err
+		}
 	}
 
 	// 6. Audiences

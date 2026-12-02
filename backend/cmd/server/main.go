@@ -32,8 +32,13 @@ import (
 
 func main() {
 	seedHome := len(os.Args) == 2 && os.Args[1] == "seed-home"
+	seedPricing := len(os.Args) == 2 && os.Args[1] == "seed-pricing"
+	seedHeaderPreview := len(os.Args) == 2 && os.Args[1] == "seed-header-preview"
 	bootstrap := len(os.Args) == 2 && os.Args[1] == "bootstrap"
 	cfg := config.Load()
+	if seedHeaderPreview && cfg.Env != "development" {
+		panic("seed-header-preview requires APP_ENV=development")
+	}
 	if cfg.Env == "production" {
 		access := os.Getenv("JWT_ACCESS_SECRET")
 		refresh := os.Getenv("JWT_REFRESH_SECRET")
@@ -112,10 +117,27 @@ func main() {
 		releaseInstanceLock()
 		os.Exit(1)
 	}
-	if seedHome || bootstrap {
+	if seedHome || bootstrap || seedPricing || seedHeaderPreview {
 		var err error
 		if bootstrap {
 			err = seed.Bootstrap(db, os.Getenv("BMSOLAR_ADMIN_EMAIL"), os.Getenv("BMSOLAR_ADMIN_PASSWORD"))
+		} else if seedPricing || seedHeaderPreview {
+			err = seed.Pricing(db)
+			if err == nil && seedHeaderPreview {
+				err = seed.CatalogPreview(db)
+			}
+			if err == nil {
+				err = seed.PricingMenuDetails(db)
+			}
+			if err == nil {
+				err = seed.ProductPhotos(db)
+			}
+			if err == nil {
+				err = seed.PricingCatalog(db, cfg)
+			}
+			if err == nil {
+				err = seed.AboutDetails(db)
+			}
 		} else {
 			err = seed.SeedHomepage(db, nil, []string{})
 		}
