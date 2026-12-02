@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Phone,
   ShieldCheck,
+  Sun,
   Wrench,
   Zap,
 } from 'lucide-react';
@@ -41,6 +42,14 @@ function formatVnd(amount: number, english: boolean) {
   }).format(amount);
 }
 
+function formatShortMillions(amount: number, english: boolean) {
+  const m = amount / 1_000_000;
+  const formatted = new Intl.NumberFormat(english ? 'en-US' : 'vi-VN', {
+    maximumFractionDigits: m >= 10 ? 0 : 1,
+  }).format(m);
+  return english ? `${formatted}M VND` : `${formatted} triệu`;
+}
+
 export function InstallationEstimate({
   service,
   option,
@@ -65,28 +74,39 @@ export function InstallationEstimate({
   english: boolean;
 }) {
   const { activeHotline, openConsultationModal } = useBranch();
-  const [investment, setInvestment] = useState(quoteVnd && quoteVnd > 0 ? String(quoteVnd) : '');
-  const [monthly, setMonthly] = useState(
+  const initialCost = quoteVnd && quoteVnd > 0 ? quoteVnd : 138000000;
+  const initialMonthly =
     monthlySavingsVnd && monthlySavingsVnd > 0
-      ? String(monthlySavingsVnd)
-      : quoteVnd && quoteVnd > 0
-        ? String(Math.round(quoteVnd / 48))
-        : ''
-  );
+      ? monthlySavingsVnd
+      : Math.round(initialCost / 45);
+
+  const [investment, setInvestment] = useState(String(initialCost));
+  const [monthly, setMonthly] = useState(String(initialMonthly));
+  const [dayRatio, setDayRatio] = useState(75);
 
   const cost = Number(investment);
-  const savings = Number(monthly);
+  const rawSavings = Number(monthly);
+  // Effective utilization factor based on daytime usage ratio (20%–95%)
+  const utilizationFactor = 0.7 + (dayRatio / 100) * 0.3;
+  const effectiveMonthly = rawSavings > 0 ? Math.round(rawSavings * utilizationFactor) : 0;
+
   const ui = (vi: string, en: string) => (english ? en : vi);
   const years =
-    cost > 0 && savings > 0 && Number.isFinite(cost) && Number.isFinite(savings)
-      ? cost / savings / 12
+    cost > 0 && effectiveMonthly > 0 && Number.isFinite(cost) && Number.isFinite(effectiveMonthly)
+      ? cost / effectiveMonthly / 12
       : null;
-  const savings20Years = savings > 0 && Number.isFinite(savings) ? savings * 12 * 20 : null;
+  const annualRoi = years && years > 0 ? (100 / years) : null;
+  const savings20Years =
+    effectiveMonthly > 0 && Number.isFinite(effectiveMonthly)
+      ? effectiveMonthly * 12 * 20
+      : null;
+
   const details = [service, configuration, option, capacity].filter(Boolean).join(' · ');
   const href = '/lien-he?' + new URLSearchParams({ nhuCau: details }).toString() + '#tu-van';
 
   return (
-    <section id="cau-hinh" className="solar-installation-estimate" aria-labelledby="cau-hinh-heading">
+    <section id="cau-hinh" className="solar-installation-estimate solar-estimate-balanced" aria-labelledby="cau-hinh-heading">
+      {/* Left 50%: Configuration & Indicative Estimate */}
       <div className="solar-estimate-summary">
         <div className="solar-estimate-header">
           <div>
@@ -96,7 +116,7 @@ export function InstallationEstimate({
             </p>
           </div>
           <span className="solar-estimate-pill">
-            <Zap size={15} aria-hidden="true" />
+            <Zap size={16} aria-hidden="true" />
             {capacity || option}
           </span>
         </div>
@@ -136,13 +156,13 @@ export function InstallationEstimate({
 
         <div className="solar-estimate-scope">
           <h3>
-            <Wrench size={16} aria-hidden="true" />
+            <Wrench size={17} aria-hidden="true" />
             {ui('Hạng mục vật tư & khung hãng tiêu chuẩn đi kèm', 'Included hardware & racking standards')}
           </h3>
           <ul>
             {STANDARD_SCOPE.map(item => (
               <li key={item.vi}>
-                <CheckCircle2 size={15} aria-hidden="true" />
+                <CheckCircle2 size={16} aria-hidden="true" />
                 <span>{english ? item.en : item.vi}</span>
               </li>
             ))}
@@ -152,7 +172,7 @@ export function InstallationEstimate({
         {!!equipment.length && (
           <div className="solar-estimate-equipment">
             <h3>
-              <ShieldCheck size={16} aria-hidden="true" />
+              <ShieldCheck size={17} aria-hidden="true" />
               {ui('Đối chiếu danh mục thiết bị chính hãng', 'Compare certified equipment categories')}
             </h3>
             <ul>
@@ -171,7 +191,7 @@ export function InstallationEstimate({
         <div className="solar-estimate-cta-row">
           <Link href={href} className="solar-estimate-quote">
             {ui('Yêu cầu khảo sát 3D & Báo giá chi tiết', 'Request 3D survey & detailed quote')}
-            <ArrowRight size={16} aria-hidden="true" />
+            <ArrowRight size={17} aria-hidden="true" />
           </Link>
           <button
             type="button"
@@ -189,40 +209,104 @@ export function InstallationEstimate({
         </div>
       </div>
 
+      {/* Right 50%: Interactive ROI Calculator with Dual Range Sliders */}
       <aside className="solar-estimate-calculator" aria-label={ui('Công cụ ước tính hoàn vốn', 'Payback calculator')}>
         <div className="solar-calc-head">
-          <Calculator size={18} aria-hidden="true" />
-          <h3>{ui('Ước tính thời gian hoàn vốn (ROI)', 'Simple payback estimate (ROI)')}</h3>
+          <span className="solar-calc-icon" aria-hidden="true">
+            <Calculator size={20} />
+          </span>
+          <div>
+            <h3>{ui('Ước tính thời gian hoàn vốn (ROI)', 'Simple payback estimate (ROI)')}</h3>
+            <p>{ui('Kéo thanh trượt để điều chỉnh chi phí đầu tư, mức tiết kiệm và tỷ lệ dùng điện ban ngày.', 'Drag the sliders to adjust investment, monthly savings, and daytime usage ratio.')}</p>
+          </div>
         </div>
+
         <div className="solar-calc-fields">
-          <label>
-            <span>{ui('Chi phí đầu tư dự kiến (VNĐ)', 'Estimated investment (VND)')}</span>
+          {/* Slider 1: Estimated Investment */}
+          <div className="solar-calc-slider-group">
+            <div className="solar-calc-slider-top">
+              <label htmlFor="roi-investment">{ui('Chi phí đầu tư dự kiến (VNĐ)', 'Estimated investment (VND)')}</label>
+              <strong className="tabular-nums">{cost > 0 ? formatShortMillions(cost, english) : '—'}</strong>
+            </div>
             <input
+              type="range"
+              min={40000000}
+              max={600000000}
+              step={5000000}
+              value={Math.min(600000000, Math.max(40000000, cost || 138000000))}
+              onChange={(event) => setInvestment(event.target.value)}
+              className="solar-range-slider"
+              aria-label={ui('Thanh kéo chi phí đầu tư', 'Investment slider')}
+            />
+            <input
+              id="roi-investment"
               type="number"
               min="1"
               step="1000000"
               inputMode="numeric"
               placeholder="138000000"
               value={investment}
-              onChange={event => setInvestment(event.target.value)}
+              onChange={(event) => setInvestment(event.target.value)}
             />
-          </label>
-          <label>
-            <span>{ui('Tiết kiệm tiền điện mỗi tháng (VNĐ)', 'Monthly electricity savings (VND)')}</span>
+          </div>
+
+          {/* Slider 2: Monthly Electricity Savings */}
+          <div className="solar-calc-slider-group">
+            <div className="solar-calc-slider-top">
+              <label htmlFor="roi-monthly">{ui('Tiết kiệm tiền điện mỗi tháng (VNĐ)', 'Monthly electricity savings (VND)')}</label>
+              <strong className="tabular-nums">{rawSavings > 0 ? formatShortMillions(rawSavings, english) : '—'}</strong>
+            </div>
             <input
+              type="range"
+              min={1000000}
+              max={30000000}
+              step={500000}
+              value={Math.min(30000000, Math.max(1000000, rawSavings || 3200000))}
+              onChange={(event) => setMonthly(event.target.value)}
+              className="solar-range-slider"
+              aria-label={ui('Thanh kéo tiết kiệm điện hàng tháng', 'Monthly savings slider')}
+            />
+            <input
+              id="roi-monthly"
               type="number"
               min="1"
               step="100000"
               inputMode="numeric"
               placeholder="3200000"
               value={monthly}
-              onChange={event => setMonthly(event.target.value)}
+              onChange={(event) => setMonthly(event.target.value)}
             />
-          </label>
+          </div>
+
+          {/* Slider 3: Daytime Self-Consumption Ratio (%) */}
+          <div className="solar-calc-slider-group">
+            <div className="solar-calc-slider-top">
+              <label htmlFor="roi-day-ratio" className="inline-flex items-center gap-1.5">
+                <Sun size={14} className="text-[#ff6b19]" aria-hidden="true" />
+                <span>{ui('Tỷ lệ dùng điện ban ngày (%)', 'Daytime self-consumption (%)')}</span>
+              </label>
+              <strong className="tabular-nums">{dayRatio}%</strong>
+            </div>
+            <input
+              id="roi-day-ratio"
+              type="range"
+              min={20}
+              max={95}
+              step={5}
+              value={dayRatio}
+              onChange={(event) => setDayRatio(Number(event.target.value))}
+              className="solar-range-slider"
+            />
+            <div className="solar-range-marks" aria-hidden="true">
+              <span>20% ({ui('Dùng tối nhiều', 'Night heavy')})</span>
+              <span>60%</span>
+              <span>95% ({ui('Dùng ban ngày', 'Day heavy')})</span>
+            </div>
+          </div>
         </div>
 
         <div className="solar-calc-results" role="status">
-          <div>
+          <div className="solar-calc-result-main">
             <span>{ui('Thời gian hoàn vốn dự kiến', 'Estimated payback')}</span>
             <strong className="tabular-nums">
               {years === null
@@ -231,9 +315,17 @@ export function InstallationEstimate({
                   ui(' năm', ' years')}
             </strong>
           </div>
+          <div>
+            <span>{ui('Tỷ suất sinh lời / năm', 'Annual ROI')}</span>
+            <strong className="tabular-nums">
+              {annualRoi === null
+                ? '—'
+                : `${new Intl.NumberFormat(english ? 'en-US' : 'vi-VN', { maximumFractionDigits: 1 }).format(annualRoi)}%/năm`}
+            </strong>
+          </div>
           {savings20Years !== null && (
-            <div>
-              <span>{ui('Lợi ích tích lũy 20 năm', '20-year cumulative savings')}</span>
+            <div className="solar-calc-result-wide">
+              <span>{ui('Lợi ích tích lũy 20 năm (sau hiệu suất tự dùng)', '20-year cumulative benefit')}</span>
               <strong className="tabular-nums">{formatVnd(savings20Years, english)}</strong>
             </div>
           )}
@@ -241,8 +333,8 @@ export function InstallationEstimate({
 
         <small>
           {ui(
-            'Hoàn vốn giản đơn = chi phí đầu tư ÷ (tiết kiệm ròng/tháng × 12). Số liệu thực tế phụ thuộc bức xạ mặt trời tại khu vực lắp đặt.',
-            'Simple payback = investment ÷ (monthly net savings × 12). Actual yield depends on site irradiance and roof orientation.'
+            'Hoàn vốn ước tính dựa trên mức đầu tư, tiền điện tiết kiệm và hệ số tự dùng ban ngày. Số liệu chính xác được mô phỏng 3D theo bức xạ mái thực tế.',
+            'Estimated payback accounts for investment, monthly savings, and daytime self-consumption. Exact yield is modeled via 3D roof irradiance simulation.'
           )}
         </small>
       </aside>
