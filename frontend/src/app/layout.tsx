@@ -14,6 +14,7 @@ import { ProductSuggestions } from '@/components/blocks/ProductSuggestions';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { ConsultationModal } from '@/components/layout/ConsultationModal';
 import { FloatingSocialDock } from '@/components/layout/FloatingSocialDock';
+import { SolarAssistantWidget } from '@/components/layout/SolarAssistantWidget';
 import { SiteMotionOrchestrator } from '@/components/layout/SiteMotionOrchestrator';
 import { constructMetadata } from '@/lib/seo/metadata';
 import {
@@ -144,6 +145,9 @@ export default async function RootLayout({
 
             {/* Floating Social Actions Dock on the Right Side (Admin CRUD manageable) */}
             <FloatingSocialDock initialChannels={siteShell.socialDock || siteShell.footer.socialLinks} />
+
+            {/* BM SOLAR Guided Assistant Widget (Bottom-Left, non-intrusive on mobile) */}
+            <SolarAssistantWidget />
 
             {/* Mobile Persistent 5-Action Bottom Bar */}
             <MobileBottomNav navigation={siteShell.navigation} />
