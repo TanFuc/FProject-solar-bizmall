@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { useBranch } from '@/lib/contacts/branchContext';
 import { useTranslation } from '@/lib/i18n';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
-import { Phone, Mail, Star } from 'lucide-react';
+import { Phone, Mail, MapPin, ChevronDown } from 'lucide-react';
 
 export function TopBar({ children }: { children: ReactNode }) {
   const { branches, activeBranch, setActiveBranchSlug, activeHotline } = useBranch();
@@ -32,24 +32,24 @@ export function TopBar({ children }: { children: ReactNode }) {
       <div className="solar-utility-inner">
         <div className="solar-utility-branches">
           <span className="solar-utility-network">{branchLabel}</span>
-          <div className="solar-utility-branch-buttons" role="group" aria-label={branchLabel}>
-            {branches.map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                onClick={() => setActiveBranchSlug(b.slug)}
-                title={b.name}
-                aria-pressed={activeBranch?.slug === b.slug}
+          {!!branches.length && (
+            <div className="solar-utility-branch-picker">
+              <MapPin size={14} className="solar-utility-branch-pin" aria-hidden="true" />
+              <select
+                className="solar-utility-branch-select"
+                aria-label={branchLabel}
+                value={activeBranch?.slug ?? branches[0]?.slug ?? ''}
+                onChange={event => setActiveBranchSlug(event.currentTarget.value)}
               >
-                {b.isHeadquarters && <Star size={12} aria-hidden="true" />}
-                {b.provinceName || b.name}
-              </button>
-            ))}
-          </div>
-          {!!branches.length && <select className="solar-utility-branch-select" aria-label={branchLabel}
-            value={activeBranch?.slug ?? branches[0]?.slug ?? ''} onChange={event => setActiveBranchSlug(event.currentTarget.value)}>
-            {branches.map(branch => <option key={branch.id} value={branch.slug}>{branch.provinceName || branch.name}</option>)}
-          </select>}
+                {branches.map(branch => (
+                  <option key={branch.id} value={branch.slug}>
+                    {branch.provinceName || branch.name}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={14} className="solar-utility-branch-caret" aria-hidden="true" />
+            </div>
+          )}
         </div>
 
         {children}

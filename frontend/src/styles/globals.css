@@ -886,7 +886,47 @@
 }
 .solar-site .solar-utility-bar .solar-utility-branch-buttons button:is(:hover,[aria-pressed=true]) { background: #2b507a; color: white; }
 .solar-utility-branch-buttons svg { fill: #ffd069; color: #ffd069; }
-.solar-utility-branch-select { display: none; }
+.solar-utility-branch-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+.solar-utility-branch-pin {
+  position: absolute;
+  left: 9px;
+  color: #ffd069;
+  pointer-events: none;
+}
+.solar-utility-branch-caret {
+  position: absolute;
+  right: 8px;
+  color: #c8ddf5;
+  pointer-events: none;
+}
+.solar-site .solar-utility-bar .solar-utility-branch-select {
+  display: block;
+  min-height: 34px;
+  max-width: 210px;
+  padding: 5px 28px 5px 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 650;
+  cursor: pointer;
+  appearance: none;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+.solar-site .solar-utility-bar .solar-utility-branch-select:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.36);
+}
+.solar-site .solar-utility-bar .solar-utility-branch-select option {
+  background: #0d2e63;
+  color: #ffffff;
+}
 .solar-utility-contacts { gap: 10px; }
 .solar-utility-contacts > a { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 36px; color: #edf5ff; }
 .solar-utility-contacts > a:hover { text-decoration: underline; }
@@ -918,9 +958,9 @@
 @media (max-width: 767px) {
   .solar-utility-inner { gap: 4px 8px; }
   .solar-utility-branch-buttons { display: none; }
-  .solar-site .solar-utility-branch-select {
-    display: block; width: 100%; max-width: 220px; min-height: 36px; padding: 4px 6px; border-radius: 6px;
-    appearance: auto; padding-inline-end: 4px !important; border: 1px solid #6884a4; color: #fff; background: #102f56;
+  .solar-site .solar-utility-bar .solar-utility-branch-select {
+    max-width: 190px;
+    min-height: 36px;
   }
   .solar-utility-contacts { gap: 4px; }
   .solar-utility-contacts > a { width: 36px; }
@@ -1579,16 +1619,24 @@ select {
 }
 
 .solar-combo-strip-icon {
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
   width: 34px;
   height: 34px;
   border-radius: 10px;
   background: #fff1e6;
   color: #ff6b19;
+  line-height: 0;
 }
 
-.solar-combo-strip-label strong {
+.solar-combo-strip-icon svg {
+  display: block;
+  color: #ff6b19;
+}
+
+.solar-combo-strip-label > div strong {
   display: block;
   font-size: 0.78rem;
   font-weight: 800;
@@ -1596,7 +1644,7 @@ select {
   line-height: 1.15;
 }
 
-.solar-combo-strip-label span {
+.solar-combo-strip-label > div span {
   display: block;
   font-size: 0.74rem;
   font-weight: 600;
