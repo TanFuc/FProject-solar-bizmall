@@ -14,6 +14,8 @@ Backend tự chạy migration schema khi khởi động. Với MariaDB, tạo da
 
 ### Khởi tạo trang chủ CMS
 
+Để bổ sung **Giá Lắp Trọn Gói** và **Giá Thiết Bị** vào database đã có nội dung, dừng Go rồi chạy `bash start-backend.sh seed-pricing`. Khởi động lại Go sau khi seed hoàn tất. Seed bổ sung danh mục còn thiếu và nâng cấp các liên kết còn theo bản seed cũ. Các bản sửa nội dung và thứ tự menu tùy chỉnh được giữ lại. Sửa các nhóm và giá hiển thị trong **Admin → Menu đầu trang**. Sửa phần nội dung trang trong **Admin → Ảnh & nội dung**.
+
 Với database Solar mới, dừng backend rồi chạy `bash start-backend.sh bootstrap`. Nhập email và mật khẩu quản trị khi Terminal hỏi. Lệnh tạo tài khoản quản trị đầu tiên cùng dữ liệu CMS nền. Kiểm tra nội dung mẫu trước khi công bố website. Sau đó chạy `bash start-backend.sh start`.
 
 Nếu API trả `Page not found` cho `/api/v1/public/pages/home`, kiểm tra `.env` đang trỏ đến database Solar rồi chạy `bash start-backend.sh stop`, `bash start-backend.sh seed-home` và `bash start-backend.sh start`. Lệnh seed tạo trang chủ tiếng Việt đã xuất bản nếu chưa có. Trang đã tồn tại được giữ nguyên.

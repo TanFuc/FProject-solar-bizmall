@@ -16,8 +16,8 @@ case "${1:-start}" in
     if running; then echo "Backend running (PID $pid)."; else echo 'Backend is not running.'; exit 1; fi
     exit 0
     ;;
-  start|stop|seed-home|bootstrap) ;;
-  *) echo 'Usage: bash start-backend.sh [start|stop|status|logs|seed-home|bootstrap]' >&2; exit 2 ;;
+  start|stop|seed-home|seed-pricing|bootstrap) ;;
+  *) echo 'Usage: bash start-backend.sh [start|stop|status|logs|seed-home|seed-pricing|bootstrap]' >&2; exit 2 ;;
 esac
 
 exec 9>./backend.lock
@@ -57,8 +57,8 @@ if [[ "${1:-start}" == bootstrap ]]; then
   ./bmsolar-api bootstrap 9>&-
   exit
 fi
-if [[ "${1:-start}" == seed-home ]]; then
-  ./bmsolar-api seed-home 9>&-
+if [[ "${1:-start}" == seed-home || "${1:-start}" == seed-pricing ]]; then
+  ./bmsolar-api "$1" 9>&-
   exit
 fi
 touch "$log"
