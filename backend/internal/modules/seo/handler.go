@@ -11,6 +11,7 @@ import (
 	"bmsolar-backend/internal/common/id"
 	"bmsolar-backend/internal/common/pagination"
 	"bmsolar-backend/internal/common/richcontent"
+	"bmsolar-backend/internal/common/seoauto"
 	"bmsolar-backend/internal/common/slug"
 	"bmsolar-backend/internal/config"
 	"bmsolar-backend/internal/database/models"
@@ -164,6 +165,20 @@ func (h *Handler) UpdateSeoMetadata(w http.ResponseWriter, r *http.Request) {
 		meta.KeywordsJSON = input.KeywordsJSON
 		meta.HashtagsJSON = input.HashtagsJSON
 		h.db.Save(&meta)
+	}
+
+	if meta.CanonicalURL != nil && strings.TrimSpace(*meta.CanonicalURL) != "" {
+		path := strings.TrimPrefix(*meta.CanonicalURL, strings.TrimRight(h.cfg.WebPublicURL, "/"))
+		if path == "" || strings.HasPrefix(path, "http") {
+			path = "/"
+		}
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        "ContentUpdated",
+			ResourceType:     entityKind,
+			ResourceID:       entityID,
+			CanonicalPath:    path,
+			PublicationState: "published",
+		})
 	}
 
 	w.Header().Set("Content-Type", "application/json")

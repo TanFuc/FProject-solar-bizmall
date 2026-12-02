@@ -2,6 +2,7 @@ package projects
 
 import (
 	"bmsolar-backend/internal/common/keywords"
+	"bmsolar-backend/internal/common/seoauto"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -417,12 +418,34 @@ func (h *Handler) AdminCreateProject(w http.ResponseWriter, r *http.Request) {
 		if err := keywords.Save(tx, "project", proj.ID, proj.Title, proj.Summary, keywords.Document(keywords.Optional(proj.BodyJSON))); err != nil {
 			return err
 		}
+		if err := seoauto.SyncMetadata(tx, h.cfg, seoauto.SyncInput{
+			EntityKind:    "project",
+			EntityID:      proj.ID,
+			Title:         proj.Title,
+			Description:   proj.Summary,
+			BodyText:      keywords.Optional(proj.BodyJSON),
+			CanonicalPath: "/du-an/" + proj.Slug,
+			Published:     proj.Status == "published",
+			OgMediaID:     proj.CoverMediaID,
+		}); err != nil {
+			return err
+		}
 		return identity.AuditContentWrite(tx, r.Context(), "create", "project", proj.ID)
 	})
 
 	if err != nil {
 		errors.WriteJSON(w, r, errors.Conflict("PROJECT_EXISTS", "Project with this slug already exists"))
 		return
+	}
+
+	if proj.Status == "published" {
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        "ContentPublished",
+			ResourceType:     "project",
+			ResourceID:       proj.ID,
+			CanonicalPath:    "/du-an/" + proj.Slug,
+			PublicationState: "published",
+		})
 	}
 
 	w.WriteHeader(http.StatusCreated)
@@ -471,11 +494,31 @@ func (h *Handler) AdminUpdateProject(w http.ResponseWriter, r *http.Request) {
 		if err := keywords.Save(tx, "project", proj.ID, proj.Title, proj.Summary, keywords.Document(keywords.Optional(proj.BodyJSON))); err != nil {
 			return err
 		}
+		if err := seoauto.SyncMetadata(tx, h.cfg, seoauto.SyncInput{
+			EntityKind:    "project",
+			EntityID:      proj.ID,
+			Title:         proj.Title,
+			Description:   proj.Summary,
+			BodyText:      keywords.Optional(proj.BodyJSON),
+			CanonicalPath: "/du-an/" + proj.Slug,
+			Published:     proj.Status == "published",
+			OgMediaID:     proj.CoverMediaID,
+		}); err != nil {
+			return err
+		}
 		return identity.AuditContentWrite(tx, r.Context(), "update", "project", proj.ID)
 	}); err != nil {
 		errors.WriteJSON(w, r, errors.Internal("Failed to save content"))
 		return
 	}
+
+	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+		EventType:        "ContentUpdated",
+		ResourceType:     "project",
+		ResourceID:       proj.ID,
+		CanonicalPath:    "/du-an/" + proj.Slug,
+		PublicationState: proj.Status,
+	})
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": proj})
@@ -483,8 +526,20 @@ func (h *Handler) AdminUpdateProject(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) AdminDeleteProject(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
+	var proj models.Project
+	_ = h.db.Select("id", "slug").Where("id = ?", id).First(&proj).Error
 	h.db.Where("project_id = ?", id).Delete(&models.ProjectProduct{})
 	h.db.Delete(&models.Project{}, "id = ?", id)
+
+	if proj.Slug != "" {
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        "ContentUnpublished",
+			ResourceType:     "project",
+			ResourceID:       id,
+			CanonicalPath:    "/du-an/" + proj.Slug,
+			PublicationState: "unpublished",
+		})
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]bool{"success": true}})
@@ -502,6 +557,27 @@ func (h *Handler) AdminPublishProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var proj models.Project
+	if err := h.db.Where("id = ?", id).First(&proj).Error; err == nil {
+		_ = seoauto.SyncMetadata(h.db, h.cfg, seoauto.SyncInput{
+			EntityKind:    "project",
+			EntityID:      proj.ID,
+			Title:         proj.Title,
+			Description:   proj.Summary,
+			BodyText:      keywords.Optional(proj.BodyJSON),
+			CanonicalPath: "/du-an/" + proj.Slug,
+			Published:     true,
+			OgMediaID:     proj.CoverMediaID,
+		})
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        "ContentPublished",
+			ResourceType:     "project",
+			ResourceID:       proj.ID,
+			CanonicalPath:    "/du-an/" + proj.Slug,
+			PublicationState: "published",
+		})
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"data": map[string]string{
@@ -517,6 +593,27 @@ func (h *Handler) AdminUnpublishProject(w http.ResponseWriter, r *http.Request) 
 	if err := h.db.Model(&models.Project{}).Where("id = ?", id).Update("status", "draft").Error; err != nil {
 		errors.WriteJSON(w, r, errors.Internal("Failed to unpublish project"))
 		return
+	}
+
+	var proj models.Project
+	if err := h.db.Where("id = ?", id).First(&proj).Error; err == nil {
+		_ = seoauto.SyncMetadata(h.db, h.cfg, seoauto.SyncInput{
+			EntityKind:    "project",
+			EntityID:      proj.ID,
+			Title:         proj.Title,
+			Description:   proj.Summary,
+			BodyText:      keywords.Optional(proj.BodyJSON),
+			CanonicalPath: "/du-an/" + proj.Slug,
+			Published:     false,
+			OgMediaID:     proj.CoverMediaID,
+		})
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        "ContentUnpublished",
+			ResourceType:     "project",
+			ResourceID:       proj.ID,
+			CanonicalPath:    "/du-an/" + proj.Slug,
+			PublicationState: "unpublished",
+		})
 	}
 
 	w.Header().Set("Content-Type", "application/json")

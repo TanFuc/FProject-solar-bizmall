@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"bmsolar-backend/internal/common/keywords"
+	"bmsolar-backend/internal/common/seoauto"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -633,12 +634,34 @@ func (h *Handler) AdminCreateProduct(w http.ResponseWriter, r *http.Request) {
 		if err := keywords.Save(tx, "product", prod.ID, prod.Name, prod.SKU, prod.Summary, keywords.Document(prod.Description)); err != nil {
 			return err
 		}
+		if err := seoauto.SyncMetadata(tx, h.cfg, seoauto.SyncInput{
+			EntityKind:    "product",
+			EntityID:      prod.ID,
+			Title:         prod.Name,
+			Description:   prod.Summary,
+			BodyText:      prod.Description,
+			CanonicalPath: "/san-pham/" + prod.Slug,
+			Published:     prod.Status == "published",
+			OgMediaID:     prod.CoverMediaID,
+		}); err != nil {
+			return err
+		}
 		return identity.AuditContentWrite(tx, r.Context(), "create", "product", prod.ID)
 	})
 
 	if err != nil {
 		errors.WriteJSON(w, r, errors.Conflict("PRODUCT_EXISTS", "SKU or Slug already exists"))
 		return
+	}
+
+	if prod.Status == "published" {
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        "ContentPublished",
+			ResourceType:     "product",
+			ResourceID:       prod.ID,
+			CanonicalPath:    "/san-pham/" + prod.Slug,
+			PublicationState: "published",
+		})
 	}
 
 	w.WriteHeader(http.StatusCreated)
@@ -740,11 +763,31 @@ func (h *Handler) AdminUpdateProduct(w http.ResponseWriter, r *http.Request) {
 		if err := keywords.Save(tx, "product", prod.ID, prod.Name, prod.SKU, prod.Summary, keywords.Document(prod.Description)); err != nil {
 			return err
 		}
+		if err := seoauto.SyncMetadata(tx, h.cfg, seoauto.SyncInput{
+			EntityKind:    "product",
+			EntityID:      prod.ID,
+			Title:         prod.Name,
+			Description:   prod.Summary,
+			BodyText:      prod.Description,
+			CanonicalPath: "/san-pham/" + prod.Slug,
+			Published:     prod.Status == "published",
+			OgMediaID:     prod.CoverMediaID,
+		}); err != nil {
+			return err
+		}
 		return identity.AuditContentWrite(tx, r.Context(), "update", "product", prod.ID)
 	}); err != nil {
 		errors.WriteJSON(w, r, errors.Internal("Failed to save content"))
 		return
 	}
+
+	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+		EventType:        "ContentUpdated",
+		ResourceType:     "product",
+		ResourceID:       prod.ID,
+		CanonicalPath:    "/san-pham/" + prod.Slug,
+		PublicationState: prod.Status,
+	})
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": prod})
@@ -752,9 +795,21 @@ func (h *Handler) AdminUpdateProduct(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) AdminDeleteProduct(w http.ResponseWriter, r *http.Request) {
 	prodID := chi.URLParam(r, "id")
+	var prod models.Product
+	_ = h.db.Select("id", "slug").Where("id = ?", prodID).First(&prod).Error
 	h.db.Where("product_id = ?", prodID).Delete(&models.ProductMedia{})
 	h.db.Where("product_id = ?", prodID).Delete(&models.ProductAudience{})
 	h.db.Delete(&models.Product{}, "id = ?", prodID)
+
+	if prod.Slug != "" {
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        "ContentUnpublished",
+			ResourceType:     "product",
+			ResourceID:       prodID,
+			CanonicalPath:    "/san-pham/" + prod.Slug,
+			PublicationState: "unpublished",
+		})
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]bool{"success": true}})
@@ -772,6 +827,27 @@ func (h *Handler) AdminPublishProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var prod models.Product
+	if err := h.db.Where("id = ?", prodID).First(&prod).Error; err == nil {
+		_ = seoauto.SyncMetadata(h.db, h.cfg, seoauto.SyncInput{
+			EntityKind:    "product",
+			EntityID:      prod.ID,
+			Title:         prod.Name,
+			Description:   prod.Summary,
+			BodyText:      prod.Description,
+			CanonicalPath: "/san-pham/" + prod.Slug,
+			Published:     true,
+			OgMediaID:     prod.CoverMediaID,
+		})
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        "ContentPublished",
+			ResourceType:     "product",
+			ResourceID:       prod.ID,
+			CanonicalPath:    "/san-pham/" + prod.Slug,
+			PublicationState: "published",
+		})
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"data": map[string]string{
@@ -787,6 +863,27 @@ func (h *Handler) AdminUnpublishProduct(w http.ResponseWriter, r *http.Request) 
 	if err := h.db.Model(&models.Product{}).Where("id = ?", prodID).Update("status", "draft").Error; err != nil {
 		errors.WriteJSON(w, r, errors.Internal("Failed to unpublish product"))
 		return
+	}
+
+	var prod models.Product
+	if err := h.db.Where("id = ?", prodID).First(&prod).Error; err == nil {
+		_ = seoauto.SyncMetadata(h.db, h.cfg, seoauto.SyncInput{
+			EntityKind:    "product",
+			EntityID:      prod.ID,
+			Title:         prod.Name,
+			Description:   prod.Summary,
+			BodyText:      prod.Description,
+			CanonicalPath: "/san-pham/" + prod.Slug,
+			Published:     false,
+			OgMediaID:     prod.CoverMediaID,
+		})
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        "ContentUnpublished",
+			ResourceType:     "product",
+			ResourceID:       prod.ID,
+			CanonicalPath:    "/san-pham/" + prod.Slug,
+			PublicationState: "unpublished",
+		})
 	}
 
 	w.Header().Set("Content-Type", "application/json")

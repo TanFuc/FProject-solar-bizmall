@@ -4,6 +4,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	"bmsolar-backend/internal/config"
@@ -26,47 +27,78 @@ type URLSet struct {
 	URLs    []URL    `xml:"url"`
 }
 
-// GenerateSitemap builds dynamic XML sitemap containing only canonical published indexable pages
+// GenerateSitemap builds dynamic XML sitemap containing only canonical published indexable pages (deduplicated).
 func GenerateSitemap(db *gorm.DB, cfg *config.Config) ([]byte, error) {
-	baseURL := cfg.WebPublicURL
+	baseURL := strings.TrimRight(cfg.WebPublicURL, "/")
 	now := time.Now().UTC().Format("2006-01-02")
 
 	urls := make([]URL, 0)
+	seen := make(map[string]bool)
+	addURL := func(loc, lastmod, changefreq, priority string) {
+		loc = strings.TrimRight(loc, "/")
+		if loc == "" {
+			loc = baseURL
+		}
+		if seen[loc] {
+			return
+		}
+		seen[loc] = true
+		urls = append(urls, URL{
+			Loc:        loc,
+			LastMod:    lastmod,
+			ChangeFreq: changefreq,
+			Priority:   priority,
+		})
+	}
 
-	// Core pages
+	// Core static & turnkey service pages
 	staticRoutes := []struct {
-		Path     string
-		Priority string
+		Path       string
+		ChangeFreq string
+		Priority   string
 	}{
-		{"/", "1.0"},
-		{"/gioi-thieu", "0.8"},
-		{"/giai-phap", "0.9"},
-		{"/san-pham", "0.9"},
-		{"/du-an", "0.8"},
-		{"/tin-tuc", "0.7"},
-		{"/lien-he", "0.8"},
+		{"/", "daily", "1.0"},
+		{"/gioi-thieu", "monthly", "0.8"},
+		{"/giai-phap", "weekly", "0.9"},
+		{"/gia-lap-tron-goi", "weekly", "0.9"},
+		{"/gia-lap-tron-goi/ho-gia-dinh", "monthly", "0.8"},
+		{"/gia-lap-tron-goi/doanh-nghiep", "monthly", "0.8"},
+		{"/gia-lap-tron-goi/nha-xuong", "monthly", "0.8"},
+		{"/gia-lap-tron-goi/bom-nuoc-nang-luong-mat-troi", "monthly", "0.8"},
+		{"/gia-lap-tron-goi/van-hanh-va-bao-tri", "monthly", "0.8"},
+		{"/gia-lap-tron-goi/ve-sinh-va-kiem-tra", "monthly", "0.8"},
+		{"/gia-thiet-bi", "weekly", "0.8"},
+		{"/san-pham", "daily", "0.9"},
+		{"/dia-diem", "weekly", "0.8"},
+		{"/du-an", "weekly", "0.8"},
+		{"/tin-tuc", "daily", "0.8"},
+		{"/lien-he", "monthly", "0.7"},
 	}
 
 	for _, sr := range staticRoutes {
-		urls = append(urls, URL{
-			Loc:        baseURL + sr.Path,
-			LastMod:    now,
-			ChangeFreq: "weekly",
-			Priority:   sr.Priority,
-		})
+		loc := baseURL
+		if sr.Path != "/" {
+			loc += sr.Path
+		}
+		addURL(loc, now, sr.ChangeFreq, sr.Priority)
 	}
 
 	// Published dynamic CMS pages
 	var pages []models.Page
 	db.Where("publication_state = ? AND locale = ?", "published", "vi-VN").Find(&pages)
 	for _, p := range pages {
-		if p.RouteSlug != "/" {
-			urls = append(urls, URL{
-				Loc:        fmt.Sprintf("%s/%s", baseURL, p.RouteSlug),
-				LastMod:    p.UpdatedAt.Format("2006-01-02"),
-				ChangeFreq: "weekly",
-				Priority:   "0.8",
-			})
+		slugPath := strings.TrimLeft(strings.TrimSpace(p.RouteSlug), "/")
+		if slugPath != "" {
+			addURL(fmt.Sprintf("%s/%s", baseURL, slugPath), p.UpdatedAt.Format("2006-01-02"), "weekly", "0.8")
+		}
+	}
+
+	// Published solutions
+	var solutions []models.Solution
+	db.Where("status = 'published'").Find(&solutions)
+	for _, sol := range solutions {
+		if sol.Slug != "" {
+			addURL(fmt.Sprintf("%s/giai-phap/%s", baseURL, sol.Slug), sol.UpdatedAt.Format("2006-01-02"), "monthly", "0.8")
 		}
 	}
 
@@ -78,12 +110,7 @@ func GenerateSitemap(db *gorm.DB, cfg *config.Config) ([]byte, error) {
 		if prod.PublishedAt != nil {
 			lastmod = prod.PublishedAt.Format("2006-01-02")
 		}
-		urls = append(urls, URL{
-			Loc:        fmt.Sprintf("%s/san-pham/%s", baseURL, prod.Slug),
-			LastMod:    lastmod,
-			ChangeFreq: "weekly",
-			Priority:   "0.8",
-		})
+		addURL(fmt.Sprintf("%s/san-pham/%s", baseURL, prod.Slug), lastmod, "weekly", "0.8")
 	}
 
 	// Published projects
@@ -94,12 +121,7 @@ func GenerateSitemap(db *gorm.DB, cfg *config.Config) ([]byte, error) {
 		if proj.PublishedAt != nil {
 			lastmod = proj.PublishedAt.Format("2006-01-02")
 		}
-		urls = append(urls, URL{
-			Loc:        fmt.Sprintf("%s/du-an/%s", baseURL, proj.Slug),
-			LastMod:    lastmod,
-			ChangeFreq: "monthly",
-			Priority:   "0.7",
-		})
+		addURL(fmt.Sprintf("%s/du-an/%s", baseURL, proj.Slug), lastmod, "monthly", "0.7")
 	}
 
 	// Published articles
@@ -110,12 +132,7 @@ func GenerateSitemap(db *gorm.DB, cfg *config.Config) ([]byte, error) {
 		if art.PublishedAt != nil {
 			lastmod = art.PublishedAt.Format("2006-01-02")
 		}
-		urls = append(urls, URL{
-			Loc:        fmt.Sprintf("%s/tin-tuc/%s", baseURL, art.Slug),
-			LastMod:    lastmod,
-			ChangeFreq: "weekly",
-			Priority:   "0.6",
-		})
+		addURL(fmt.Sprintf("%s/tin-tuc/%s", baseURL, art.Slug), lastmod, "weekly", "0.7")
 	}
 
 	urlSet := URLSet{
@@ -142,7 +159,7 @@ func ServeSitemap(db *gorm.DB, cfg *config.Config) http.HandlerFunc {
 		}
 
 		w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-		w.Header().Set("Cache-Control", "public, max-age=3600")
+		w.Header().Set("Cache-Control", "public, max-age=1800")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(sitemapBytes)
 	}

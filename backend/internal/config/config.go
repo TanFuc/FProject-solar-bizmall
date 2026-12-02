@@ -66,9 +66,11 @@ type Config struct {
 	RedisDB       int
 
 	// SEO & Logging
-	LogLevel      string
-	SeoAIProvider string
-	SeoAIKey      string
+	LogLevel            string
+	SeoAIProvider       string
+	SeoAIKey            string
+	CMSRevalidateSecret string
+	IndexNowKey         string
 }
 
 func Load() *Config {
@@ -174,9 +176,11 @@ func Load() *Config {
 		RedisDB:       getIntEnv("REDIS_DB", 0),
 
 		// Misc
-		LogLevel:      getEnv("LOG_LEVEL", "info"),
-		SeoAIProvider: getEnv("SEO_AI_PROVIDER", "deterministic"),
-		SeoAIKey:      getEnv("SEO_AI_API_KEY", ""),
+		LogLevel:            getEnv("LOG_LEVEL", "info"),
+		SeoAIProvider:       getEnv("SEO_AI_PROVIDER", "deterministic"),
+		SeoAIKey:            getEnv("SEO_AI_API_KEY", ""),
+		CMSRevalidateSecret: getEnv("CMS_REVALIDATE_SECRET", ""),
+		IndexNowKey:         getEnv("INDEXNOW_KEY", ""),
 	}
 }
 

@@ -2,6 +2,7 @@ package cms
 
 import (
 	"bmsolar-backend/internal/common/keywords"
+	"bmsolar-backend/internal/common/seoauto"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -345,10 +346,31 @@ func (h *Handler) CreateSolution(w http.ResponseWriter, r *http.Request) {
 		if err := keywords.Save(tx, "solution", sol.ID, sol.Title, sol.Subtitle, keywords.Document(sol.Overview)); err != nil {
 			return err
 		}
+		if err := seoauto.SyncMetadata(tx, h.cfg, seoauto.SyncInput{
+			EntityKind:    "solution",
+			EntityID:      sol.ID,
+			Title:         sol.Title,
+			Description:   sol.Subtitle,
+			BodyText:      sol.Overview,
+			CanonicalPath: "/giai-phap/" + sol.Slug,
+			Published:     sol.Status == "published",
+		}); err != nil {
+			return err
+		}
 		return identity.AuditContentWrite(tx, r.Context(), "create", "solution", sol.ID)
 	}); err != nil {
 		errors.WriteJSON(w, r, errors.BadRequest("DUPLICATE_SLUG", "Slug may already exist"))
 		return
+	}
+
+	if sol.Status == "published" {
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        "ContentPublished",
+			ResourceType:     "solution",
+			ResourceID:       sol.ID,
+			CanonicalPath:    "/giai-phap/" + sol.Slug,
+			PublicationState: "published",
+		})
 	}
 
 	w.WriteHeader(http.StatusCreated)
@@ -459,11 +481,30 @@ func (h *Handler) UpdateSolution(w http.ResponseWriter, r *http.Request) {
 		if err := keywords.Save(tx, "solution", existing.ID, existing.Title, existing.Subtitle, keywords.Document(existing.Overview)); err != nil {
 			return err
 		}
+		if err := seoauto.SyncMetadata(tx, h.cfg, seoauto.SyncInput{
+			EntityKind:    "solution",
+			EntityID:      existing.ID,
+			Title:         existing.Title,
+			Description:   existing.Subtitle,
+			BodyText:      existing.Overview,
+			CanonicalPath: "/giai-phap/" + existing.Slug,
+			Published:     existing.Status == "published",
+		}); err != nil {
+			return err
+		}
 		return identity.AuditContentWrite(tx, r.Context(), "update", "solution", existing.ID)
 	}); err != nil {
 		errors.WriteJSON(w, r, errors.Internal("Failed to update solution"))
 		return
 	}
+
+	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+		EventType:        "ContentUpdated",
+		ResourceType:     "solution",
+		ResourceID:       existing.ID,
+		CanonicalPath:    "/giai-phap/" + existing.Slug,
+		PublicationState: existing.Status,
+	})
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
@@ -474,9 +515,20 @@ func (h *Handler) UpdateSolution(w http.ResponseWriter, r *http.Request) {
 // DeleteSolution deletes a solution by ID
 func (h *Handler) DeleteSolution(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
+	var sol models.Solution
+	_ = h.db.Select("id", "slug").Where("id = ?", id).First(&sol).Error
 	if err := h.db.Delete(&models.Solution{}, "id = ?", id).Error; err != nil {
 		errors.WriteJSON(w, r, errors.Internal("Failed to delete solution"))
 		return
+	}
+	if sol.Slug != "" {
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        "ContentUnpublished",
+			ResourceType:     "solution",
+			ResourceID:       id,
+			CanonicalPath:    "/giai-phap/" + sol.Slug,
+			PublicationState: "unpublished",
+		})
 	}
 
 	w.Header().Set("Content-Type", "application/json")

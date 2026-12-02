@@ -2,6 +2,7 @@ package editorial
 
 import (
 	"bmsolar-backend/internal/common/keywords"
+	"bmsolar-backend/internal/common/seoauto"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -363,12 +364,34 @@ func (h *Handler) AdminCreateArticle(w http.ResponseWriter, r *http.Request) {
 		if err := keywords.Save(tx, "article", article.ID, article.Title, article.Excerpt, keywords.Document(article.BodyJSON)); err != nil {
 			return err
 		}
+		if err := seoauto.SyncMetadata(tx, h.cfg, seoauto.SyncInput{
+			EntityKind:    "article",
+			EntityID:      article.ID,
+			Title:         article.Title,
+			Description:   article.Excerpt,
+			BodyText:      article.BodyJSON,
+			CanonicalPath: "/tin-tuc/" + article.Slug,
+			Published:     article.Status == "published",
+			OgMediaID:     article.CoverMediaID,
+		}); err != nil {
+			return err
+		}
 		return identity.AuditContentWrite(tx, r.Context(), "create", "article", article.ID)
 	})
 
 	if err != nil {
 		errors.WriteJSON(w, r, errors.Conflict("ARTICLE_EXISTS", "Article with this slug already exists"))
 		return
+	}
+
+	if article.Status == "published" {
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        "ContentPublished",
+			ResourceType:     "post",
+			ResourceID:       article.ID,
+			CanonicalPath:    "/tin-tuc/" + article.Slug,
+			PublicationState: "published",
+		})
 	}
 
 	w.WriteHeader(http.StatusCreated)
@@ -420,11 +443,31 @@ func (h *Handler) AdminUpdateArticle(w http.ResponseWriter, r *http.Request) {
 		if err := keywords.Save(tx, "article", article.ID, article.Title, article.Excerpt, keywords.Document(article.BodyJSON)); err != nil {
 			return err
 		}
+		if err := seoauto.SyncMetadata(tx, h.cfg, seoauto.SyncInput{
+			EntityKind:    "article",
+			EntityID:      article.ID,
+			Title:         article.Title,
+			Description:   article.Excerpt,
+			BodyText:      article.BodyJSON,
+			CanonicalPath: "/tin-tuc/" + article.Slug,
+			Published:     article.Status == "published",
+			OgMediaID:     article.CoverMediaID,
+		}); err != nil {
+			return err
+		}
 		return identity.AuditContentWrite(tx, r.Context(), "update", "article", article.ID)
 	}); err != nil {
 		errors.WriteJSON(w, r, errors.Internal("Failed to save content"))
 		return
 	}
+
+	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+		EventType:        "ContentUpdated",
+		ResourceType:     "post",
+		ResourceID:       article.ID,
+		CanonicalPath:    "/tin-tuc/" + article.Slug,
+		PublicationState: article.Status,
+	})
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": article})
@@ -432,8 +475,20 @@ func (h *Handler) AdminUpdateArticle(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) AdminDeleteArticle(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
+	var article models.Article
+	_ = h.db.Select("id", "slug").Where("id = ?", id).First(&article).Error
 	h.db.Where("entity_type = 'article' AND entity_id = ?", id).Delete(&models.ContentTag{})
 	h.db.Delete(&models.Article{}, "id = ?", id)
+
+	if article.Slug != "" {
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        "ContentUnpublished",
+			ResourceType:     "post",
+			ResourceID:       id,
+			CanonicalPath:    "/tin-tuc/" + article.Slug,
+			PublicationState: "unpublished",
+		})
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]bool{"success": true}})
@@ -451,6 +506,27 @@ func (h *Handler) AdminPublishArticle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	var article models.Article
+	if err := h.db.Where("id = ?", id).First(&article).Error; err == nil {
+		_ = seoauto.SyncMetadata(h.db, h.cfg, seoauto.SyncInput{
+			EntityKind:    "article",
+			EntityID:      article.ID,
+			Title:         article.Title,
+			Description:   article.Excerpt,
+			BodyText:      article.BodyJSON,
+			CanonicalPath: "/tin-tuc/" + article.Slug,
+			Published:     true,
+			OgMediaID:     article.CoverMediaID,
+		})
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        "ContentPublished",
+			ResourceType:     "post",
+			ResourceID:       article.ID,
+			CanonicalPath:    "/tin-tuc/" + article.Slug,
+			PublicationState: "published",
+		})
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"data": map[string]string{
@@ -466,6 +542,27 @@ func (h *Handler) AdminUnpublishArticle(w http.ResponseWriter, r *http.Request) 
 	if err := h.db.Model(&models.Article{}).Where("id = ?", id).Update("status", "draft").Error; err != nil {
 		errors.WriteJSON(w, r, errors.Internal("Failed to unpublish article"))
 		return
+	}
+
+	var article models.Article
+	if err := h.db.Where("id = ?", id).First(&article).Error; err == nil {
+		_ = seoauto.SyncMetadata(h.db, h.cfg, seoauto.SyncInput{
+			EntityKind:    "article",
+			EntityID:      article.ID,
+			Title:         article.Title,
+			Description:   article.Excerpt,
+			BodyText:      article.BodyJSON,
+			CanonicalPath: "/tin-tuc/" + article.Slug,
+			Published:     false,
+			OgMediaID:     article.CoverMediaID,
+		})
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        "ContentUnpublished",
+			ResourceType:     "post",
+			ResourceID:       article.ID,
+			CanonicalPath:    "/tin-tuc/" + article.Slug,
+			PublicationState: "unpublished",
+		})
 	}
 
 	w.Header().Set("Content-Type", "application/json")

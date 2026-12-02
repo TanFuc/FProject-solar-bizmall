@@ -2,6 +2,7 @@ package cms
 
 import (
 	"bmsolar-backend/internal/common/keywords"
+	"bmsolar-backend/internal/common/seoauto"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -1191,6 +1192,16 @@ func (h *Handler) CreatePageRevision(w http.ResponseWriter, r *http.Request) {
 		if err := keywords.Save(tx, "page", pageID, page.Title, keywords.Document(newRev.BlocksJSON)); err != nil {
 			return err
 		}
+		if err := seoauto.SyncMetadata(tx, h.cfg, seoauto.SyncInput{
+			EntityKind:    "page",
+			EntityID:      page.ID,
+			Title:         page.Title,
+			BodyText:      newRev.BlocksJSON,
+			CanonicalPath: page.RouteSlug,
+			Published:     page.PublicationState == "published",
+		}); err != nil {
+			return err
+		}
 		return identity.AuditContentWrite(tx, r.Context(), "save_revision", "page", pageID)
 	})
 
@@ -1229,6 +1240,16 @@ func (h *Handler) PublishPage(w http.ResponseWriter, r *http.Request) {
 		}).Error; err != nil {
 			return err
 		}
+		var rev models.PageRevision
+		_ = tx.First(&rev, "id = ?", *page.CurrentDraftRevisionID).Error
+		_ = seoauto.SyncMetadata(tx, h.cfg, seoauto.SyncInput{
+			EntityKind:    "page",
+			EntityID:      page.ID,
+			Title:         page.Title,
+			BodyText:      rev.BlocksJSON,
+			CanonicalPath: page.RouteSlug,
+			Published:     true,
+		})
 		return identity.AuditContentWrite(tx, r.Context(), "publish", "page", pageID)
 	})
 
@@ -1236,6 +1257,14 @@ func (h *Handler) PublishPage(w http.ResponseWriter, r *http.Request) {
 		errors.WriteJSON(w, r, errors.Internal("Failed to publish page"))
 		return
 	}
+
+	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+		EventType:        "ContentPublished",
+		ResourceType:     "page",
+		ResourceID:       page.ID,
+		CanonicalPath:    page.RouteSlug,
+		PublicationState: "published",
+	})
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
@@ -1250,6 +1279,9 @@ func (h *Handler) PublishPage(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) UnpublishPage(w http.ResponseWriter, r *http.Request) {
 	pageID := chi.URLParam(r, "id")
 
+	var page models.Page
+	_ = h.db.Where("id = ?", pageID).First(&page).Error
+
 	err := h.db.Model(&models.Page{}).Where("id = ?", pageID).Updates(map[string]any{
 		"published_revision_id": nil,
 		"publication_state":     "draft",
@@ -1258,6 +1290,23 @@ func (h *Handler) UnpublishPage(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		errors.WriteJSON(w, r, errors.Internal("Failed to unpublish page"))
 		return
+	}
+
+	if page.ID != "" {
+		_ = seoauto.SyncMetadata(h.db, h.cfg, seoauto.SyncInput{
+			EntityKind:    "page",
+			EntityID:      page.ID,
+			Title:         page.Title,
+			CanonicalPath: page.RouteSlug,
+			Published:     false,
+		})
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        "ContentUnpublished",
+			ResourceType:     "page",
+			ResourceID:       page.ID,
+			CanonicalPath:    page.RouteSlug,
+			PublicationState: "unpublished",
+		})
 	}
 
 	w.Header().Set("Content-Type", "application/json")
