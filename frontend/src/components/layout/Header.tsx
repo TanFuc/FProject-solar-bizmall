@@ -29,7 +29,22 @@ export function Header({ navigation, brand, searchPreview }: HeaderProps) {
   const { openConsultationModal } = useBranch();
   const { isEnglish } = useTranslation();
   const pathname = usePathname();
-  const menu = navigation.filter(item => item.visibility !== 'hidden');
+  const menu = navigation
+    .filter(item => item.visibility !== 'hidden')
+    .map(item => {
+      if (isEnglish) return item;
+      const ref = item.targetRef ?? '';
+      if (ref === '/san-pham' && (item.label === 'Nhóm sản phẩm' || item.label === 'Sản phẩm')) {
+        return { ...item, label: 'Thiết bị' };
+      }
+      if (ref === '/dia-diem' && item.label === 'Địa điểm') {
+        return { ...item, label: 'Hệ thống' };
+      }
+      if (ref === '/tin-tuc' && item.label === 'Tin tức') {
+        return { ...item, label: 'Tin tức sự kiện' };
+      }
+      return item;
+    });
   const searchCategories = [...new Map(navigation.flatMap(group => group.children ?? []).flatMap(item => {
     if (!item.targetRef?.startsWith('/san-pham?')) return [];
     const slug = new URLSearchParams(item.targetRef.split('?')[1]).get('category');

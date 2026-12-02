@@ -24,12 +24,22 @@ func StorefrontNavigation(db *gorm.DB) error {
 			Update("label", "Thiết bị").Error; err != nil {
 			return err
 		}
+		if err := tx.Model(&models.NavigationItem{}).
+			Where("menu_id = ? AND parent_id IS NULL AND target_ref = ? AND label = ?", viMenu.ID, "/tin-tuc", "Tin tức").
+			Update("label", "Tin tức sự kiện").Error; err != nil {
+			return err
+		}
 		var location models.NavigationItem
 		const route = "/dia-diem"
 		if err := tx.Where("menu_id = ? AND parent_id IS NULL AND target_ref = ?", viMenu.ID, route).Attrs(models.NavigationItem{
-			ID: id.New(), MenuID: viMenu.ID, Label: "Địa điểm", TargetKind: "internalRoute", TargetRef: strPtr(route),
+			ID: id.New(), MenuID: viMenu.ID, Label: "Hệ thống", TargetKind: "internalRoute", TargetRef: strPtr(route),
 			Description: strPtr("Tra cứu trung tâm và cửa hàng BM SOLAR theo tỉnh thành."), Visibility: "all", SortOrder: 70,
 		}).FirstOrCreate(&location).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&models.NavigationItem{}).
+			Where("menu_id = ? AND parent_id IS NULL AND target_ref = ? AND label = ?", viMenu.ID, route, "Địa điểm").
+			Update("label", "Hệ thống").Error; err != nil {
 			return err
 		}
 		brandLogos := [][2]string{

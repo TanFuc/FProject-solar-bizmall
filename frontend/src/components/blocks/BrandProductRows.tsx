@@ -53,8 +53,7 @@ export function BrandProductRows({ brands, products, english = false, maxRows = 
 
   return (
     <section className="solar-brand-rows" aria-label={ui('Thiết bị theo thương hiệu hàng đầu', 'Equipment by leading brands')}>
-      <div className="solar-container">
-        {brandRows.map(({ brand, logo, meta, products: items, total }) => {
+      {brandRows.map(({ brand, logo, meta, products: items, total }) => {
           const brandHref = `/san-pham?brand=${encodeURIComponent(brand.slug)}#danh-sach-san-pham`;
           return (
             <div key={brand.id} className="solar-brand-row">
@@ -109,7 +108,6 @@ export function BrandProductRows({ brands, products, english = false, maxRows = 
             </div>
           );
         })}
-      </div>
     </section>
   );
 }

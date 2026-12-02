@@ -9222,18 +9222,21 @@ select {
   white-space: nowrap;
 }
 
-/* Homepage Brand Product Showcase Rows (below FeaturedProducts) */
+/* Homepage Brand Product Showcase Rows (flush with FeaturedProducts & sections) */
 .solar-brand-rows {
-  padding: 28px 0 42px;
+  padding: 24px 20px 36px;
+  background: transparent;
+}
+
+.solar-brand-row {
+  padding: 24px;
+  border-radius: 20px;
   background: #f8fbff;
-  border-top: 1px solid #e4edf7;
-  border-bottom: 1px solid #e4edf7;
+  border: 1px solid #e1ebf6;
 }
 
 .solar-brand-row + .solar-brand-row {
-  margin-top: 34px;
-  padding-top: 34px;
-  border-top: 1px solid #e1ebf6;
+  margin-top: 22px;
 }
 
 .solar-brand-row-head {
@@ -9532,6 +9535,13 @@ select {
   line-height: 1.55 !important;
 }
 
+.solar-estimate-calculator {
+  background: #0d2e63 !important;
+  border: 1px solid #163d7a !important;
+  color: #ffffff !important;
+  box-shadow: 0 18px 38px rgba(8, 30, 66, 0.22);
+}
+
 .solar-calc-head {
   display: flex;
   align-items: flex-start;
@@ -9540,11 +9550,12 @@ select {
 }
 
 .solar-calc-head-icon {
-  width: 42px;
-  height: 42px;
+  width: 44px;
+  height: 44px;
   border-radius: 12px;
-  background: #edf4ff;
-  color: #0d4ea6;
+  background: rgba(255, 107, 25, 0.18);
+  border: 1px solid rgba(255, 140, 71, 0.35);
+  color: #ff8c47;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -9553,25 +9564,26 @@ select {
 
 .solar-calc-head h3 {
   margin: 0;
-  font-size: 1.3rem !important;
+  font-size: 1.35rem !important;
   font-weight: 800;
-  color: #0d2e63;
+  color: #ffffff !important;
 }
 
 .solar-calc-head p {
   margin: 4px 0 0;
-  font-size: 0.84rem;
-  color: #5b728e;
+  font-size: 0.85rem;
+  color: #c8ddf5 !important;
+  line-height: 1.5;
 }
 
 .solar-calc-slider-group {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 14px 16px;
+  gap: 9px;
+  padding: 15px 16px;
   border-radius: 14px;
-  border: 1px solid #dce6f3;
-  background: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 .solar-calc-slider-label {
@@ -9580,20 +9592,44 @@ select {
   justify-content: space-between;
   gap: 10px;
   font-size: 0.84rem;
-  font-weight: 700;
-  color: #173a6b;
+  font-weight: 600;
+  color: #dbe9f9;
+}
+
+.solar-calc-slider-label label {
+  color: #dbe9f9 !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .solar-calc-slider-label strong {
-  font-size: 0.96rem;
+  font-size: 0.98rem;
   font-weight: 800;
-  color: #0d4ea6;
+  color: #ff9f5a !important;
+}
+
+.solar-calc-slider-group input[type='number'] {
+  min-height: 40px;
+  padding: 7px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(6, 22, 50, 0.55);
+  color: #ffffff;
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+
+.solar-calc-slider-group input[type='number']:focus {
+  outline: 2px solid #ff8c47;
+  outline-offset: 1px;
+  border-color: #ff8c47;
 }
 
 .solar-calc-range {
   width: 100%;
   height: 6px;
-  accent-color: #0d4ea6;
+  accent-color: #38bdf8;
   cursor: pointer;
 }
 
@@ -9605,7 +9641,7 @@ select {
   display: flex;
   justify-content: space-between;
   font-size: 0.72rem;
-  color: #6b829e;
+  color: #9bb8dc;
 }
 
 .solar-calc-results {
@@ -9613,6 +9649,8 @@ select {
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   gap: 10px !important;
   margin-top: 18px !important;
+  padding: 0 !important;
+  background: transparent !important;
 }
 
 @media (max-width: 640px) {
@@ -9624,20 +9662,45 @@ select {
 .solar-calc-results > div {
   padding: 14px !important;
   border-radius: 12px !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+}
+
+.solar-calc-results > div span {
+  display: block;
+  font-size: 0.74rem;
+  color: #c8ddf5 !important;
+  line-height: 1.35;
+}
+
+.solar-calc-results > div strong {
+  display: block;
+  margin-top: 6px;
+  font-size: 1.12rem !important;
+  font-weight: 800;
+  color: #ffffff !important;
 }
 
 .solar-calc-result-highlight {
-  background: #0d2e63 !important;
-  border-color: #0d2e63 !important;
+  background: #ff6b19 !important;
+  border-color: #ff6b19 !important;
 }
 
 .solar-calc-result-highlight span {
-  color: #c8ddf5 !important;
+  color: #fff4ec !important;
 }
 
 .solar-calc-result-highlight strong {
-  color: #ff8c47 !important;
-  font-size: 1.35rem !important;
+  color: #ffffff !important;
+  font-size: 1.38rem !important;
+}
+
+.solar-estimate-calculator small {
+  display: block;
+  margin-top: 14px;
+  font-size: 0.75rem;
+  line-height: 1.55;
+  color: #a9c4e4 !important;
 }
 
 /* ==========================================================================
