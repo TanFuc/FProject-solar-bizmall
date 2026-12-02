@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { getProducts } from '@/lib/api/client';
 import type { ProductCard } from '@/types/bmsolar-api';
+import { SearchBrandSuggestions, type SearchBrand } from './SearchBrandSuggestions';
 
 type Category = { slug: string; label: string; image?: string | null };
 export type SearchPreview = { products: ProductCard[]; total: number; english: boolean };
@@ -19,13 +20,15 @@ function SearchThumbnail({ cover, fallback }: { cover?: string; fallback?: strin
   </span>;
 }
 
-export function ProductSearchForm({ english, query = '', id, suggestions = false, categories = [], initialPreview, preserveScroll = false, onNavigate }: {
+export function ProductSearchForm({ english, query = '', id, suggestions = false, categories = [], brands = [], initialPreview, preserveScroll = false, onNavigate, compact = false }: {
   english: boolean;
   query?: string;
   id: string;
   suggestions?: boolean;
   categories?: Category[];
+  brands?: SearchBrand[];
   initialPreview?: SearchPreview;
+  compact?: boolean;
   preserveScroll?: boolean;
   onNavigate?: () => void;
 }) {
@@ -59,16 +62,18 @@ export function ProductSearchForm({ english, query = '', id, suggestions = false
   <Form action="/san-pham" prefetch={false} scroll={!preserveScroll} role="search" className="product-search-form" onSubmit={onNavigate}>
     {english && <input type="hidden" name="lang" value="en" />}
     {category && <input type="hidden" name="category" value={category} />}
-    <label htmlFor={id} className="sr-only">{t('Tên sản phẩm hoặc mã thiết bị', 'Product name or SKU')}</label>
+    <label htmlFor={id} className="sr-only">{t('Tên sản phẩm, mã thiết bị hoặc thương hiệu', 'Product name, SKU or brand')}</label>
     <div className="product-search-field">
       <Search size={20} aria-hidden="true" />
       <input id={id} type="search" name="q" value={text} maxLength={120} autoComplete="off"
+        aria-keyshortcuts={compact ? 'Control+K Meta+K' : undefined}
         onChange={event => setText(event.currentTarget.value)}
-        placeholder={t('Tên sản phẩm hoặc mã model', 'Product name or SKU')} />
+        placeholder={compact ? t('Sản phẩm, model, hãng', 'Product, model, brand') : t('Tên sản phẩm, mã model hoặc thương hiệu', 'Product name, SKU or brand')} />
+      {compact && <kbd aria-hidden="true">Ctrl K</kbd>}
     </div>
-    <button type="submit">{t('Tìm kiếm', 'Search')}<ArrowRight size={16} aria-hidden="true" /></button>
+    <button type="submit"><span>{t('Tìm kiếm', 'Search')}</span><ArrowRight size={16} aria-hidden="true" /></button>
   </Form>
-  {suggestions && categories.length > 0 && <div className="product-search-filters" role="group" aria-label={t('Lọc theo danh mục', 'Filter by category')}>
+  {suggestions && !compact && categories.length > 0 && <div className="product-search-filters" role="group" aria-label={t('Lọc theo danh mục', 'Filter by category')}>
     <button type="button" aria-pressed={!category} onClick={() => setCategory('')}>{t('Tất cả', 'All')}</button>
     {categories.map(option => <button type="button" key={option.slug} aria-pressed={category === option.slug}
       onClick={() => setCategory(option.slug)}>{option.label}</button>)}
@@ -102,6 +107,8 @@ export function ProductSearchForm({ english, query = '', id, suggestions = false
       </li>;
       })}
     </ul>}
+    <SearchBrandSuggestions brands={brands} products={products} term={term} english={english}
+      id={id + '-brands'} onNavigate={onNavigate} />
     <Link href={resultsHref} className="product-search-all" onClick={onNavigate}>
       {t('Xem kết quả trong danh mục', 'View results in catalog')}<ArrowRight size={17} aria-hidden="true" />
     </Link>

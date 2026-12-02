@@ -17,9 +17,10 @@ interface MobileDrawerProps {
   isOpen: boolean;
   onClose: () => void;
   navigation: NavigationItemTree[];
+  equipment?: NavigationItemTree;
 }
 
-export function MobileDrawer({ isOpen, onClose, navigation }: MobileDrawerProps) {
+export function MobileDrawer({ isOpen, onClose, navigation, equipment }: MobileDrawerProps) {
   const {
     brand,
     activeBranch,
@@ -214,7 +215,8 @@ export function MobileDrawer({ isOpen, onClose, navigation }: MobileDrawerProps)
                     className="flex min-h-11 items-center rounded-lg px-3 font-bold text-brand-primary">
                     {isEnglish ? 'View all' : 'Xem tất cả'} · {item.label}
                   </Link>
-                  {pricingLayout(item) ? <PricingCatalog group={item} english={isEnglish} onNavigate={onClose} /> : item.children.map((sub) => (
+                  {pricingLayout(item) ? <PricingCatalog group={item} english={isEnglish}
+                    equipment={equipment} onNavigate={onClose} /> : item.children.map((sub) => (
                     <div key={sub.id}>
                     <Link
                       href={resolveInternalRoute(sub.targetRef ?? sub.externalUrl)}

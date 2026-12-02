@@ -36,7 +36,7 @@ export function LanguageSwitcher({
             aria-pressed={locale === 'vi'}
             title="Tiếng Việt" aria-label="Tiếng Việt"
           >
-            🇻🇳 VN
+            <span className="solar-language-flag" aria-hidden="true">🇻🇳 </span>VN
           </button>
           <span className="text-white/40">|</span>
           <button
@@ -49,7 +49,7 @@ export function LanguageSwitcher({
             aria-pressed={locale === 'en'}
             title="English" aria-label="English"
           >
-            🇬🇧 EN
+            <span className="solar-language-flag" aria-hidden="true">🇬🇧 </span>EN
           </button>
         </div>
       </div>

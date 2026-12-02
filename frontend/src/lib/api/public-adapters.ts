@@ -2,7 +2,7 @@ import { ArticleItem, PaginatedResponse, ProductCard, ProjectItem } from '@/type
 import { object } from './blocks';
 const text = (v: unknown): string | undefined => typeof v === 'string' && v.trim() ? v : undefined;
 export function productMediaSource(value: string | undefined) {
- return value?.replace(/^http:\/\/localhost:3000(?=\/images\/header\/[a-z-]+\.jpg$)/, '');
+ return value?.replace(/^http:\/\/localhost:3000(?=\/images\/(?:header|designs)\/[a-z0-9-]+\.(?:jpg|png)$)/, '');
 }
 export function productFromApi(v: unknown): ProductCard | undefined {
  if (!object(v) || !text(v.id) || !text(v.sku) || !text(v.slug) || !text(v.name)) return undefined;

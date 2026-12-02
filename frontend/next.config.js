@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  allowedDevOrigins: process.env.NEXT_PUBLIC_SITE_URL
+    ? [new URL(process.env.NEXT_PUBLIC_SITE_URL).hostname]
+    : [],
   output: process.env.BMSOLAR_STANDALONE === "1" ? "standalone" : undefined,
   poweredByHeader: false,
   experimental: { cpus: 2 },
@@ -39,6 +42,12 @@ const nextConfig = {
       },
     ],
   },
+  async redirects() {
+    return [
+      { source: '/du-an/:slug*', destination: 'https://bizmallgroup.com/', permanent: false },
+      { source: '/projects/:slug*', destination: 'https://bizmallgroup.com/', permanent: false },
+    ];
+  },
   async rewrites() {
     return [
       { source: '/home', destination: '/' },
@@ -48,8 +57,6 @@ const nextConfig = {
       { source: '/solutions/:slug*', destination: '/giai-phap/:slug*' },
       { source: '/products', destination: '/san-pham' },
       { source: '/products/:slug*', destination: '/san-pham/:slug*' },
-      { source: '/projects', destination: '/du-an' },
-      { source: '/projects/:slug*', destination: '/du-an/:slug*' },
       { source: '/news', destination: '/tin-tuc' },
       { source: '/news/:slug*', destination: '/tin-tuc/:slug*' },
       { source: '/contact', destination: '/lien-he' },

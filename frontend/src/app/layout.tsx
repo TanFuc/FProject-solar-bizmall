@@ -8,7 +8,6 @@ import { localizeSiteShell } from '@/lib/i18n/site-shell';
 import { getProducts, getSiteShell } from '@/lib/api/client';
 import { BranchProvider } from '@/lib/contacts/branchContext';
 import { I18nProvider } from '@/lib/i18n';
-import { TopBar } from '@/components/layout/TopBar';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
@@ -121,9 +120,6 @@ export default async function RootLayout({
         {/* Branded Startup Loader on Hard Refresh/F5 until Document Load/Hydration */}
         <I18nProvider initialLocale={language}>
           <BranchProvider initialBranches={siteShell.utilityBar.branches} globalChannels={siteShell.footer.socialLinks} brand={siteShell.brand}>
-            {/* Desktop Topbar */}
-            <TopBar />
-
             {/* Main Navigation Header */}
             <Header navigation={siteShell.navigation} brand={siteShell.brand}
               searchPreview={preview && { products: preview.data, total: preview.meta.total, english: language === "en" }} />

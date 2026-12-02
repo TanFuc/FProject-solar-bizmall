@@ -1,15 +1,16 @@
 'use client';
 import {channelUrl} from '@/lib/contacts/channelUrl';
 
-import React from 'react';
+import type { ReactNode } from 'react';
 import { useBranch } from '@/lib/contacts/branchContext';
 import { useTranslation } from '@/lib/i18n';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
-import { Phone, Mail } from 'lucide-react';
+import { Phone, Mail, Star } from 'lucide-react';
 
-export function TopBar() {
+export function TopBar({ children }: { children: ReactNode }) {
   const { branches, activeBranch, setActiveBranchSlug, activeHotline } = useBranch();
-  const { t } = useTranslation();
+  const { isEnglish } = useTranslation();
+  const branchLabel = isEnglish ? 'BM SOLAR branches' : 'Hệ thống BM SOLAR';
   const email =
     (activeBranch?.channels || []).find((channel) => channel.type === 'email') ||
     (activeBranch?.email
@@ -25,56 +26,54 @@ export function TopBar() {
 
   return (
     <aside
-      aria-label="Thông tin liên hệ & chi nhánh"
-      className="bg-[#0B2240] text-white/90 text-xs hidden lg:block border-b border-white/10"
+      aria-label={isEnglish ? 'Branches, search and contact' : 'Chi nhánh, tìm kiếm và liên hệ'}
+      className="solar-utility-bar"
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-between">
-        {/* Left: Hệ thống BM SOLAR Toàn Quốc */}
-        <div className="flex items-center gap-2">
-          <span className="text-white/70 text-xs font-medium">Hệ thống BM SOLAR:</span>
-          <div className="inline-flex items-center gap-1.5">
+      <div className="solar-utility-inner">
+        <div className="solar-utility-branches">
+          <span className="solar-utility-network">{branchLabel}</span>
+          <div className="solar-utility-branch-buttons" role="group" aria-label={branchLabel}>
             {branches.map((b) => (
               <button
                 key={b.id}
+                type="button"
                 onClick={() => setActiveBranchSlug(b.slug)}
                 title={b.name}
-                className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold transition-all ${
-                  activeBranch?.slug === b.slug
-                    ? 'bg-white/20 text-white border border-white/30 shadow-xs'
-                    : 'text-white/60 hover:text-white hover:bg-white/10'
-                }`}
+                aria-pressed={activeBranch?.slug === b.slug}
               >
-                {b.isHeadquarters ? '⭐ ' : ''}
+                {b.isHeadquarters && <Star size={12} aria-hidden="true" />}
                 {b.provinceName || b.name}
               </button>
             ))}
           </div>
+          {!!branches.length && <select className="solar-utility-branch-select" aria-label={branchLabel}
+            value={activeBranch?.slug ?? branches[0]?.slug ?? ''} onChange={event => setActiveBranchSlug(event.currentTarget.value)}>
+            {branches.map(branch => <option key={branch.id} value={branch.slug}>{branch.provinceName || branch.name}</option>)}
+          </select>}
         </div>
 
-        {/* Right: Direct Hotline, Email & Language Switcher */}
-        <div className="flex items-center gap-4 text-xs">
+        {children}
+
+        <div className="solar-utility-contacts">
           {activeHotline && (
             <a
               href={channelUrl(activeHotline)}
-              className="flex items-center gap-1.5 text-white/90 hover:text-white transition-colors"
+              aria-label={activeHotline.formatted || activeHotline.target}
             >
-              <Phone className="w-3.5 h-3.5 text-accent-orange" />
+              <Phone size={15} aria-hidden="true" />
               <span>{activeHotline.formatted || activeHotline.target}</span>
             </a>
           )}
 
-          {email&&<a
+          {email && <a
             href={channelUrl(email)}
-            className="flex items-center gap-1.5 text-white/80 hover:text-white transition-colors"
+            aria-label={email.target}
           >
-            <Mail className="w-3.5 h-3.5 text-accent-orange/80" />
+            <Mail size={15} aria-hidden="true" />
             <span>{email.target}</span>
           </a>}
 
-          {/* Language Switcher */}
-          <div className="flex items-center gap-2.5 border-l border-white/15 pl-3">
-            <LanguageSwitcher variant="topbar" />
-          </div>
+          <LanguageSwitcher variant="topbar" className="solar-utility-language" />
         </div>
       </div>
     </aside>

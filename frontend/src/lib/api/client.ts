@@ -835,13 +835,14 @@ export async function getAudiences(): Promise<AudienceItem[]> {
   return result;
 }
 
-export async function getBrands(): Promise<BrandSummary[]> {
-  const cacheKey = 'meta:brands';
+export async function getBrands(category?: string): Promise<BrandSummary[]> {
+  const query = category ? '?' + new URLSearchParams({ category }) : '';
+  const cacheKey = 'meta:brands' + query;
   const generation=cacheGeneration;
   const cached = getCached<BrandSummary[]>(cacheKey);
   if (cached) return cached;
 
-  const res = await publicFetch(`${API_BASE_URL}/public/brands`, {
+  const res = await publicFetch(`${API_BASE_URL}/public/brands${query}`, {
     next: { revalidate: process.env.NODE_ENV === 'development' ? 0 : 60 },
   });
   if (!res.ok) return [];

@@ -5,7 +5,7 @@ import { resolveInternalRoute } from '@/lib/utils/routes';
 import type { NavigationItemTree } from '@/types/bmsolar-api';
 import { pricingLayout, PricingCatalog } from '@/components/blocks/PricingCatalog';
 
-export function HeaderMenu({ items, pathname, english }: { items: NavigationItemTree[]; pathname: string; english: boolean }) {
+export function HeaderMenu({ items, equipment, pathname, english }: { items: NavigationItemTree[]; equipment?: NavigationItemTree; pathname: string; english: boolean }) {
   const [open, setOpen] = useState<string>();
   const [selected, setSelected] = useState<string>();
   const nav = useRef<HTMLElement>(null);
@@ -45,7 +45,8 @@ export function HeaderMenu({ items, pathname, english }: { items: NavigationItem
             <Link href={href(item)} onClick={() => setOpen(undefined)}>{item.label}<ArrowUpRight size={19} aria-hidden="true" /></Link>
             {item.description && <p>{item.description}</p>}
           </div>
-          {pricingLayout(item) ? <PricingCatalog group={item} english={english} onNavigate={() => setOpen(undefined)} /> : <>
+          {pricingLayout(item) ? <PricingCatalog group={item} english={english}
+            equipment={equipment} onNavigate={() => setOpen(undefined)} /> : <>
             <div className="solar-header-panel-options" role="group" aria-label={item.label}>
               {children.map(child => <button key={child.id} type="button" aria-pressed={featured.id === child.id} onClick={() => setSelected(child.id)}>
                 {child.imageUrl && <img src={child.imageUrl} alt="" loading="lazy" width={30} height={30} />}{child.label}

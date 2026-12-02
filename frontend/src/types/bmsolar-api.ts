@@ -79,6 +79,7 @@ export interface BranchItem {
   mapEmbedUrl?: string;
   imageUrl?: string;
   sortOrder?: number;
+  videoUrl?: string;
   geoLat?: number;
   geoLng?: number;
   isActive: boolean;
@@ -88,13 +89,14 @@ export interface BranchItem {
 export interface NavigationItemTree {
   imageUrl?: string;
   priceText?: string;
+  quoteVnd?: number;
   id: string;
   label: string;
   description?: string;
   targetKind: 'internalRoute' | 'externalUrl' | 'contactChannel' | 'leadForm';
   targetRef?: string;
   externalUrl?: string;
-  visibility: 'all' | 'desktopOnly' | 'mobileOnly';
+  visibility: 'all' | 'desktopOnly' | 'mobileOnly' | 'hidden';
   children?: NavigationItemTree[];
 }
 
