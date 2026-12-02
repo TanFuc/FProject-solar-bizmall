@@ -13,6 +13,7 @@ import { CategoryStrip } from '@/components/blocks/CategoryStrip';
 import { SolutionShowcase } from '@/components/blocks/SolutionShowcase';
 import { FeatureHighlights } from '@/components/blocks/FeatureHighlights';
 import { FeaturedProducts } from '@/components/blocks/FeaturedProducts';
+import { BrandProductRows } from '@/components/blocks/BrandProductRows';
 import { NewsSection } from '@/components/blocks/NewsSection';
 import { ConsultationFormBlock } from '@/components/blocks/ConsultationFormBlock';
 import { items, category, audience, product, article, heroSlides, featureItems } from '@/lib/api/blocks';
@@ -81,6 +82,7 @@ export default async function HomePage() {
       <CategoryStrip english={page.locale === "en-US"} categories={productGroups.map(item => ({ ...item, name: translate(item.name) }))} />
       <SolutionShowcase audiences={audiences.map(item => ({ ...item, label: translate(item.label), description: item.description && translate(item.description) }))} title={copy.solutions} />
       <FeaturedProducts title={copy.products} products={curatedFirst(items(prodBlock?.data.products, product), products)} />
+      <BrandProductRows brands={brands} products={products} english={page.locale === 'en-US'} maxRows={3} />
       <FeatureHighlights items={highlights} headline={copy.features} />
       <NewsSection title={copy.news} eyebrow={copy.newsEyebrow} description={copy.newsDescription} linkLabel={copy.newsLink} articles={curatedFirst(items(newsBlock?.data.articles, article), articles)} />
       <BrandStrip english={page.locale === "en-US"} brands={brands} headline={typeof page.blocks.find(b=>b.type==='socialGrid')?.data.headline==='string' ? String(page.blocks.find(b=>b.type==='socialGrid')?.data.headline) : undefined} />
