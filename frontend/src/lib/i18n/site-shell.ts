@@ -27,7 +27,7 @@ const defaults: Record<string, string> = {
   'Giải pháp tối ưu chi phí vận hành cho văn phòng, khách sạn, cửa hàng': 'Solar power for offices, hotels and shops',
   'Quy mô công suất lớn 100kWp - 1MWp+, đạt chứng chỉ xanh ESG': 'Industrial-scale solar from 100 kWp to over 1 MWp',
   'Trang chủ': 'Home', 'Giới thiệu': 'About us', 'Giải pháp': 'Solutions', 'Sản phẩm': 'Products',
-  'Nhóm sản phẩm': 'Product groups', 'Giải pháp trọn gói': 'Turnkey solutions', 'Địa điểm': 'Locations', 'Đèn năng lượng': 'Solar lighting',
+  'Thiết bị': 'Equipment', 'Nhóm sản phẩm': 'Equipment', 'Giải pháp trọn gói': 'Turnkey solutions', 'Địa điểm': 'Locations', 'Đèn năng lượng': 'Solar lighting',
   'Dự án': 'Projects', 'Tin tức': 'News', 'Liên hệ': 'Contact', 'Hộ gia đình': 'Households',
   'Doanh nghiệp & Thương mại': 'Business and commercial', 'Nhà xưởng & Công nghiệp': 'Industrial facilities',
   'Chính sách bảo mật': 'Privacy policy', 'Điều khoản dịch vụ': 'Terms of service',

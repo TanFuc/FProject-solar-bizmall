@@ -50,7 +50,7 @@ export function BrandStrip({ brands, headline, english = false }: { brands: Publ
         {visibleBrands.map((brand) => (
           <Link
             key={brand.id}
-            href={`/san-pham?brand=${brand.slug}`}
+            href={`/san-pham?brand=${brand.slug}#danh-sach-san-pham`}
             className="solar-brand-card group relative flex flex-col items-center justify-center p-3 sm:p-3.5 rounded-xl sm:rounded-2xl bg-white border border-slate-200/90 hover:border-[#0D4EA6]/60 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 text-center min-h-[54px] sm:min-h-[64px]"
             title={ui(`Xem các sản phẩm của ${brand.name}`, `View ${brand.name} products`)}
           >

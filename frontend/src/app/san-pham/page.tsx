@@ -1,8 +1,6 @@
 import { ProductSearchForm } from '@/components/ui/ProductSearchForm';
 import { SearchBrandSuggestions } from '@/components/ui/SearchBrandSuggestions';
-import { ContentSuggestions } from '@/components/blocks/ContentSuggestions';
 import { labelsForLocale } from '@/lib/api/localized-page';
-import { CmsJourney } from '@/components/blocks/CmsSections';
 import Link from 'next/link';
 import { ArrowRight, RotateCcw } from 'lucide-react';
 import { getProducts, getAudiences, getProductCategories, getBrands, getSiteShell } from '@/lib/api/client';
@@ -10,9 +8,7 @@ import { equipmentBrandSuggestions } from '@/lib/utils/equipment-directory';
 import { resolveBrandLogo } from '@/lib/utils/brand-logos';
 import { getPageVisuals } from '@/lib/api/visuals';
 import { visualMetadata } from '@/lib/api/visual-metadata';
-import { PageHero, SectionHeading } from '@/components/layout/PageHero';
-import { CategoryStrip } from '@/components/blocks/CategoryStrip';
-import { SolutionShowcase } from '@/components/blocks/SolutionShowcase';
+import { PageHero } from '@/components/layout/PageHero';
 import { VisualImage } from '@/components/ui/VisualImage';
 import { AutoSubmitSelect } from '@/components/ui/AutoSubmitSelect';
 import { Pagination } from '@/components/ui/Pagination';
@@ -104,17 +100,6 @@ export default async function ProductsPage({ searchParams }: Props) {
       <PageHero visuals={visuals} />
 
       <section className="solar-container solar-page-section">
-        <SectionHeading
-          eyebrow={copy.sectionEyebrow}
-          title={copy.sectionTitle}
-          link="/lien-he"
-          label={copy.sectionLink}
-        />
-
-        <div className="solar-catalog-categories">
-          <CategoryStrip categories={categories} english={visuals.page.locale === "en-US"} selected={resolvedSearchParams.category} />
-        </div>
-
         <div className="solar-catalog-layout">
           {/* Sidebar filters with client transitions and scroll preservation */}
           <aside className="solar-catalog-sidebar" aria-label={ui("Bộ lọc sản phẩm", "Product filters")}>
@@ -223,19 +208,20 @@ export default async function ProductsPage({ searchParams }: Props) {
                 </Link></li>;
               })}</ul> : <p>{ui('Nhóm này chưa có sản phẩm theo thương hiệu. Hãy liên hệ BM SOLAR để được tư vấn.', 'Contact BM SOLAR for advice on this product group.')}</p>}
             </section>
-            <div className="mb-4">
-              <ProductSearchForm id="catalog-search-query" english={visuals.page.locale === "en-US"} query={resolvedSearchParams.q} preserveScroll />
-            </div>
-            <div id="danh-sach-san-pham" className="solar-catalog-toolbar">
-              <div className="flex items-center gap-3">
+            <div id="danh-sach-san-pham" className="solar-catalog-toolbar solar-catalog-toolbar-compact">
+              <div className="flex items-center gap-3 shrink-0">
                 <p>
-                  <strong>{copy.listTitle}</strong>
+                  <strong>{ui("Thiết bị chính hãng", "Certified equipment")}</strong>
                   <span>{listing.meta.total} {ui("sản phẩm", "products")}</span>
                 </p>
                 <CatalogPendingIndicator />
               </div>
 
-              <form action="/san-pham" className="flex items-center gap-2">
+              <div className="solar-catalog-search-inline">
+                <ProductSearchForm id="catalog-search-query" english={visuals.page.locale === "en-US"} query={resolvedSearchParams.q} preserveScroll compact />
+              </div>
+
+              <form action="/san-pham" className="flex items-center gap-2 shrink-0">
                 {Object.entries(resolvedSearchParams)
                   .filter(([name]) => name !== 'sort' && name !== 'page')
                   .map(([name, value]) => (
@@ -311,25 +297,11 @@ export default async function ProductsPage({ searchParams }: Props) {
               page={page}
               totalPages={listing.meta.totalPages}
               params={resolvedSearchParams}
+              hash="danh-sach-san-pham"
             />
           </div>
         </div>
       </section>
-
-      <section className="solar-related-section">
-        <div className="solar-container">
-          <SectionHeading
-            eyebrow={copy.relatedEyebrow}
-            title={copy.relatedTitle}
-            link="/giai-phap"
-            label={copy.relatedLink}
-          />
-          <SolutionShowcase audiences={audiences} />
-        </div>
-      </section>
-
-      <CmsJourney copy={copy} mediaUrl={visuals.media.factory} />
-      <ContentSuggestions kind="products" />
     </div>
   );
 }

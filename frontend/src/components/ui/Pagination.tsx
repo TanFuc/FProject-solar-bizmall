@@ -9,6 +9,7 @@ interface PaginationProps {
   page: number;
   totalPages: number;
   params?: Record<string, string | undefined>;
+  hash?: string;
 }
 
 export function Pagination({
@@ -16,9 +17,18 @@ export function Pagination({
   page,
   totalPages,
   params = {},
+  hash,
 }: PaginationProps) {
   const { isEnglish } = useTranslation();
   if (totalPages < 2) return null;
+
+  const handleJump = () => {
+    if (!hash || typeof document === 'undefined') return;
+    const target = document.getElementById(hash);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   return (
     <nav className="solar-pagination" aria-label={isEnglish ? "Pagination" : "Phân trang"}>
@@ -32,12 +42,14 @@ export function Pagination({
         query.set('page', String(number));
 
         const isCurrent = number === page;
+        const href = `${path}?${query.toString()}${hash ? `#${hash}` : ''}`;
 
         return (
           <Link
             key={number}
-            href={`${path}?${query.toString()}`}
-            scroll={false}
+            href={href}
+            scroll={!hash}
+            onClick={handleJump}
             aria-current={isCurrent ? 'page' : undefined}
             aria-label={`${isEnglish ? "Page" : "Trang"} ${number}`}
             className={`transition-colors duration-150 ${

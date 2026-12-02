@@ -20,8 +20,8 @@ func StorefrontNavigation(db *gorm.DB) error {
 			return err
 		}
 		if err := tx.Model(&models.NavigationItem{}).
-			Where("menu_id = ? AND parent_id IS NULL AND target_ref = ? AND label = ?", viMenu.ID, "/san-pham", "Sản phẩm").
-			Update("label", "Nhóm sản phẩm").Error; err != nil {
+			Where("menu_id = ? AND parent_id IS NULL AND target_ref = ? AND label IN ?", viMenu.ID, "/san-pham", []string{"Sản phẩm", "Nhóm sản phẩm"}).
+			Update("label", "Thiết bị").Error; err != nil {
 			return err
 		}
 		var location models.NavigationItem
