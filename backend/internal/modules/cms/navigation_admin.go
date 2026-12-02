@@ -41,6 +41,7 @@ func (h *Handler) saveNavigationItem(w http.ResponseWriter, r *http.Request, ite
 		Description string
 		ImageURL    string
 		PriceText   string
+		QuoteVND    *int64 `json:"quoteVnd"`
 		Href        string
 		TargetRef   string
 		ExternalURL string
@@ -70,6 +71,10 @@ func (h *Handler) saveNavigationItem(w http.ResponseWriter, r *http.Request, ite
 		href = strings.TrimSpace(input.ExternalURL)
 	}
 	target, err := url.Parse(href)
+	if input.QuoteVND != nil && (*input.QuoteVND < 0 || *input.QuoteVND > 100000000000000) {
+		errors.WriteJSON(w, r, errors.BadRequest("INVALID_QUOTE", "Invalid indicative quote"))
+		return
+	}
 	if err != nil || input.Label == "" || len([]rune(input.Label)) > 100 || len([]rune(input.Description)) > 255 || len([]rune(input.PriceText)) > 100 ||
 		strings.Contains(target.Path, "\\") {
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_NAVIGATION", "Provide a label and a valid link"))
@@ -121,6 +126,9 @@ func (h *Handler) saveNavigationItem(w http.ResponseWriter, r *http.Request, ite
 		item.Label, item.Description, item.SortOrder, item.ParentID = input.Label, &input.Description, input.SortOrder, input.ParentID
 		item.ImageURL = &input.ImageURL
 		item.PriceText = &input.PriceText
+		if input.QuoteVND != nil {
+			item.QuoteVND = input.QuoteVND
+		}
 		item.TargetKind, item.TargetRef, item.ExternalURL = "internalRoute", &href, nil
 		if external {
 			item.TargetKind, item.TargetRef, item.ExternalURL = "externalUrl", nil, &href

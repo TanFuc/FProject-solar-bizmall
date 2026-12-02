@@ -594,6 +594,11 @@ paths:
       operationId: listPublicBrands
       tags: [Public]
       summary: Catalog brands with resolved optional logo URLs
+      parameters:
+        - in: query
+          name: category
+          schema: {type: string}
+          description: Restrict to brands with published products in this category slug
       responses:
         '200': {description: Brand id, slug, name and optional logoUrl}
   /public/tags:
@@ -621,6 +626,7 @@ components:
         description: { type: string, maxLength: 255 }
         imageUrl: { type: string, maxLength: 500 }
         priceText: { type: string, maxLength: 100 }
+        quoteVnd: { type: integer, minimum: 0, maximum: 100000000000000 }
         sortOrder: { type: integer }
         parentId: { type: [string, 'null'] }
     RichDocument:

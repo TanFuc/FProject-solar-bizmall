@@ -79,6 +79,7 @@ type BranchDTO struct {
 	HoursJSON      string       `json:"hoursJson,omitempty"`
 	MapEmbedURL    string       `json:"mapEmbedUrl,omitempty"`
 	ImageURL       string       `json:"imageUrl,omitempty"`
+	VideoURL       string       `json:"videoUrl,omitempty"`
 	GeoLat         *float64     `json:"geoLat,omitempty"`
 	GeoLng         *float64     `json:"geoLng,omitempty"`
 	IsActive       bool         `json:"isActive"`
@@ -106,6 +107,7 @@ type NavigationNodeDTO struct {
 	Description *string             `json:"description,omitempty"`
 	ImageURL    *string             `json:"imageUrl,omitempty"`
 	PriceText   *string             `json:"priceText,omitempty"`
+	QuoteVND    *int64              `json:"quoteVnd,omitempty"`
 	TargetKind  string              `json:"targetKind"`
 	TargetRef   *string             `json:"targetRef,omitempty"`
 	ExternalURL *string             `json:"externalUrl,omitempty"`

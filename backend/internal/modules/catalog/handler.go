@@ -174,7 +174,7 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 	if search = strings.TrimSpace(search); search != "" {
 		literal := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(strings.ToLower(search))
 		searchTerm := "%" + literal + "%"
-		dbQuery = dbQuery.Where("(LOWER(name) LIKE ? ESCAPE '!' OR LOWER(summary) LIKE ? ESCAPE '!' OR LOWER(sku) LIKE ? ESCAPE '!')", searchTerm, searchTerm, searchTerm)
+		dbQuery = dbQuery.Where("(LOWER(name) LIKE ? ESCAPE '!' OR LOWER(summary) LIKE ? ESCAPE '!' OR LOWER(sku) LIKE ? ESCAPE '!' OR brand_id IN (SELECT id FROM brands WHERE LOWER(name) LIKE ? ESCAPE '!'))", searchTerm, searchTerm, searchTerm, searchTerm)
 	}
 
 	switch sortOption {
@@ -806,8 +806,15 @@ type BrandPublicDTO struct {
 }
 
 func (h *Handler) GetPublicBrands(w http.ResponseWriter, r *http.Request) {
+	query := h.db.Model(&models.Brand{})
+	if category := strings.TrimSpace(r.URL.Query().Get("category")); category != "" {
+		published := h.db.Model(&models.Product{}).Select("brand_id").
+			Joins("JOIN product_categories ON product_categories.id = products.category_id").
+			Where("products.status = ? AND product_categories.status = ? AND product_categories.slug = ?", "published", "published", category)
+		query = query.Where("brands.id IN (?)", published)
+	}
 	var rows []models.Brand
-	if err := h.db.Order("name asc").Find(&rows).Error; err != nil {
+	if err := query.Order("name asc").Find(&rows).Error; err != nil {
 		errors.WriteJSON(w, r, errors.Internal("Failed to list brands"))
 		return
 	}

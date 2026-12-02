@@ -372,6 +372,7 @@ func mapBranchToDTO(b models.Branch) BranchDTO {
 		HoursJSON:      hoursJSONStr,
 		MapEmbedURL:    mapURL,
 		ImageURL:       b.ImageURL,
+		VideoURL:       b.VideoURL,
 		GeoLat:         b.GeoLat,
 		GeoLng:         b.GeoLng,
 		IsActive:       b.IsActive,
@@ -962,7 +963,6 @@ func (h *Handler) BulkBranches(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-
 func (h *Handler) ListPages(w http.ResponseWriter, r *http.Request) {
 	p := pagination.FromRequest(r)
 
@@ -1388,6 +1388,7 @@ func buildNavigationTree(items []models.NavigationItem, parentID *string) []Navi
 				Description: it.Description,
 				ImageURL:    it.ImageURL,
 				PriceText:   it.PriceText,
+				QuoteVND:    it.QuoteVND,
 				TargetKind:  it.TargetKind,
 				TargetRef:   it.TargetRef,
 				ExternalURL: it.ExternalURL,

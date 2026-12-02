@@ -199,6 +199,9 @@ func (c *Config) ResolveMediaURL(storageKey string) string {
 	if strings.HasPrefix(storageKey, "http://") || strings.HasPrefix(storageKey, "https://") {
 		return storageKey
 	}
+	if strings.HasPrefix(storageKey, "/images/brands/") {
+		return storageKey
+	}
 	return fmt.Sprintf("%s/%s", c.GetImageBaseURL(), strings.TrimLeft(storageKey, "/"))
 }
 

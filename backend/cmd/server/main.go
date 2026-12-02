@@ -127,6 +127,9 @@ func main() {
 				err = seed.CatalogPreview(db)
 			}
 			if err == nil {
+				err = seed.StorefrontNavigation(db)
+			}
+			if err == nil {
 				err = seed.PricingMenuDetails(db)
 			}
 			if err == nil {

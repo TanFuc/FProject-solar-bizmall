@@ -53,6 +53,7 @@ type Branch struct {
 	HoursJSON      *string          `gorm:"type:text" json:"hoursJson"`
 	MapEmbedURL    string           `gorm:"size:500" json:"mapEmbedUrl"`
 	ImageURL       string           `gorm:"size:255" json:"imageUrl"`
+	VideoURL       string           `gorm:"size:500" json:"videoUrl"`
 	GeoLat         *float64         `json:"geoLat"`
 	GeoLng         *float64         `json:"geoLng"`
 	IsActive       bool             `gorm:"not null;default:true" json:"isActive"`
@@ -103,6 +104,7 @@ type NavigationItem struct {
 	Description *string          `gorm:"size:255" json:"description"`
 	ImageURL    *string          `gorm:"size:500" json:"imageUrl,omitempty"`
 	PriceText   *string          `gorm:"size:100" json:"priceText,omitempty"`
+	QuoteVND    *int64           `json:"quoteVnd,omitempty"`
 	TargetKind  string           `gorm:"size:30;not null" json:"targetKind"` // internalRoute, externalUrl, contactChannel, leadForm
 	TargetRef   *string          `gorm:"size:300" json:"targetRef"`
 	ExternalURL *string          `gorm:"size:500" json:"externalUrl"`
