@@ -50,7 +50,7 @@ export default async function ProductsPage({ searchParams }: Props) {
   const [listing, categoryRows, audienceRows, brands, translate, searchShell] = await Promise.all([
     getProducts({ locale: visuals.page.locale,
       page,
-      pageSize: 9,
+      pageSize: 12,
       category: resolvedSearchParams.category,
       audience: resolvedSearchParams.audience,
       brand: resolvedSearchParams.brand,
@@ -113,79 +113,90 @@ export default async function ProductsPage({ searchParams }: Props) {
         <div className="solar-catalog-layout">
           {/* Sidebar filters with client transitions and scroll preservation */}
           <aside className="solar-catalog-sidebar" aria-label={ui("Bộ lọc sản phẩm", "Product filters")}>
-            <h3>{ui("Nhóm sản phẩm", "Product groups")}</h3>
-            <Link
-              href={href('category')}
-              scroll={false}
-              aria-current={!resolvedSearchParams.category ? 'page' : undefined}
-              className="transition-colors"
-            >
-              {ui("Tất cả", "All")}
-            </Link>
-            {allCategories.map((category) => (
-              <Link
-                key={category.id}
-                href={href('category', category.slug)}
-                scroll={false}
-                aria-current={resolvedSearchParams.category === category.slug ? 'page' : undefined}
-                className="transition-colors"
-              >
-                {category.name}
-              </Link>
-            ))}
-
-            <h3 className="mt-7">{ui("Ứng dụng", "Applications")}</h3>
-            <Link
-              href={href('audience')}
-              scroll={false}
-              aria-current={!resolvedSearchParams.audience ? 'page' : undefined}
-              className="transition-colors"
-            >
-              {ui("Tất cả", "All")}
-            </Link>
-            {audiences.map((audience) => (
-              <Link
-                key={audience.id}
-                href={href('audience', audience.code)}
-                scroll={false}
-                aria-current={resolvedSearchParams.audience === audience.code ? 'page' : undefined}
-                className="transition-colors"
-              >
-                {audience.label}
-              </Link>
-            ))}
-
-            {brands && brands.length > 0 && (
-              <>
-                <h3 className="mt-7">{ui("Thương hiệu", "Brands")}</h3>
+            <div className="solar-sidebar-group">
+              <h3>{ui("Thương hiệu", "Brands")}</h3>
+              <div className="solar-sidebar-links solar-sidebar-brand-links">
                 <Link
                   href={href('brand')}
                   scroll={false}
                   aria-current={!resolvedSearchParams.brand ? 'page' : undefined}
                   className="transition-colors"
                 >
-                  {ui("Tất cả", "All")}
+                  <span>{ui("Tất cả thương hiệu", "All brands")}</span>
                 </Link>
-                {brands.map((brand) => (
+                {(brands || []).map((brand) => (
                   <Link
                     key={brand.id}
                     href={href('brand', brand.slug)}
                     scroll={false}
                     aria-current={resolvedSearchParams.brand === brand.slug ? 'page' : undefined}
-                    className="transition-colors"
+                    className="solar-sidebar-brand-item transition-colors"
                   >
-                    {brand.name}
+                    {brand.logoUrl && (
+                      <img src={brand.logoUrl} alt="" width={42} height={22} loading="lazy" />
+                    )}
+                    <span>{brand.name}</span>
                   </Link>
                 ))}
-              </>
-            )}
+              </div>
+            </div>
+
+            <div className="solar-sidebar-group">
+              <h3>{ui("Danh mục", "Categories")}</h3>
+              <div className="solar-sidebar-links">
+                <Link
+                  href={href('category')}
+                  scroll={false}
+                  aria-current={!resolvedSearchParams.category ? 'page' : undefined}
+                  className="transition-colors"
+                >
+                  {ui("Tất cả", "All")}
+                </Link>
+                {allCategories.map((category) => (
+                  <Link
+                    key={category.id}
+                    href={href('category', category.slug)}
+                    scroll={false}
+                    aria-current={resolvedSearchParams.category === category.slug ? 'page' : undefined}
+                    className="transition-colors"
+                  >
+                    {category.name}
+                  </Link>
+                ))}
+              </div>
+            </div>
+
+            <div className="solar-sidebar-group">
+              <h3>{ui("Ứng dụng", "Applications")}</h3>
+              <div className="solar-sidebar-links">
+                <Link
+                  href={href('audience')}
+                  scroll={false}
+                  aria-current={!resolvedSearchParams.audience ? 'page' : undefined}
+                  className="transition-colors"
+                >
+                  {ui("Tất cả", "All")}
+                </Link>
+                {audiences.map((audience) => (
+                  <Link
+                    key={audience.id}
+                    href={href('audience', audience.code)}
+                    scroll={false}
+                    aria-current={resolvedSearchParams.audience === audience.code ? 'page' : undefined}
+                    className="transition-colors"
+                  >
+                    {audience.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
 
             {hasActiveFilters && (
-              <div className="mt-8 pt-4 border-t border-slate-200">
+              <div className="mt-6 pt-4 border-t border-slate-200">
                 <Link
                   href="/san-pham"
                   scroll={false}
-                  className="inline-flex items-center gap-1.5 text-xs text-ink-muted hover:text-accent-orange font-medium transition-colors"
+                  className="inline-flex items-center gap-1.5 text-xs text-ink-muted hover:text-accent-orange font-semibold transition-colors"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   {ui("Xóa tất cả bộ lọc", "Clear all filters")}
