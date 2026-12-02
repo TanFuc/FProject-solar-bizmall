@@ -103,6 +103,10 @@ export default async function ProductsPage({ searchParams }: Props) {
         <div className="solar-catalog-layout">
           {/* Sidebar filters with client transitions and scroll preservation */}
           <aside className="solar-catalog-sidebar" aria-label={ui("Bộ lọc sản phẩm", "Product filters")}>
+            <div className="solar-sidebar-search">
+              <ProductSearchForm id="catalog-search-query" english={visuals.page.locale === "en-US"} query={resolvedSearchParams.q} preserveScroll compact />
+            </div>
+
             <div className="solar-sidebar-group">
               <h3>{ui("Thương hiệu", "Brands")}</h3>
               <div className="solar-sidebar-links solar-sidebar-brand-links">
@@ -208,20 +212,10 @@ export default async function ProductsPage({ searchParams }: Props) {
                 </Link></li>;
               })}</ul> : <p>{ui('Nhóm này chưa có sản phẩm theo thương hiệu. Hãy liên hệ BM SOLAR để được tư vấn.', 'Contact BM SOLAR for advice on this product group.')}</p>}
             </section>
-            <div id="danh-sach-san-pham" className="solar-catalog-toolbar solar-catalog-toolbar-compact">
-              <div className="flex items-center gap-3 shrink-0">
-                <p>
-                  <strong>{ui("Thiết bị chính hãng", "Certified equipment")}</strong>
-                  <span>{listing.meta.total} {ui("sản phẩm", "products")}</span>
-                </p>
-                <CatalogPendingIndicator />
-              </div>
+            <div id="danh-sach-san-pham" className="solar-catalog-toolbar solar-catalog-toolbar-minimal">
+              <CatalogPendingIndicator />
 
-              <div className="solar-catalog-search-inline">
-                <ProductSearchForm id="catalog-search-query" english={visuals.page.locale === "en-US"} query={resolvedSearchParams.q} preserveScroll compact />
-              </div>
-
-              <form action="/san-pham" className="flex items-center gap-2 shrink-0">
+              <form action="/san-pham" className="flex items-center gap-2 shrink-0 ml-auto">
                 {Object.entries(resolvedSearchParams)
                   .filter(([name]) => name !== 'sort' && name !== 'page')
                   .map(([name, value]) => (

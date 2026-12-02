@@ -9180,46 +9180,61 @@ select {
   line-height: 1.3;
 }
 
-/* Compact inline search inside /san-pham toolbar */
-.solar-catalog-toolbar-compact {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 16px;
-  margin-bottom: 20px;
+/* Compact search placed above Brands in left sidebar of /san-pham */
+.solar-sidebar-search {
+  margin-bottom: 18px;
 }
 
-.solar-catalog-search-inline {
-  flex: 1 1 280px;
-  max-width: 440px;
-}
-
-.solar-catalog-search-inline .product-search-form {
+.solar-sidebar-search .product-search-form {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   padding: 4px;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px solid #d5e2f0;
   background: #ffffff;
 }
 
-.solar-catalog-search-inline .product-search-field {
+.solar-sidebar-search .product-search-field {
   flex: 1;
   min-width: 0;
-  padding: 4px 8px;
+  padding: 4px 6px;
+  gap: 6px;
 }
 
-.solar-catalog-search-inline .product-search-field input {
-  font-size: 0.84rem;
+.solar-sidebar-search .product-search-field svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
 }
 
-.solar-catalog-search-inline .product-search-form button[type='submit'] {
-  padding: 7px 13px;
-  font-size: 0.78rem;
-  border-radius: 8px;
+.solar-sidebar-search .product-search-field input {
+  font-size: 0.8rem;
+  min-width: 0;
+}
+
+.solar-sidebar-search .product-search-field kbd {
+  display: none;
+}
+
+.solar-sidebar-search .product-search-form button[type='submit'] {
+  padding: 6px 10px;
+  font-size: 0.75rem;
+  border-radius: 7px;
+  min-height: 32px;
   white-space: nowrap;
+}
+
+.solar-sidebar-search .product-search-form button[type='submit'] span {
+  display: none;
+}
+
+.solar-catalog-toolbar-minimal {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 
 /* Homepage Brand Product Showcase Rows (flush with FeaturedProducts & sections) */
@@ -9235,7 +9250,7 @@ select {
   border: 1px solid #e1ebf6;
 }
 
-.solar-brand-row + .solar-brand-row {
+.solar-brand-row+.solar-brand-row {
   margin-top: 22px;
 }
 
@@ -9507,7 +9522,7 @@ select {
   margin: 20px 0 !important;
 }
 
-.solar-estimate-metrics > div {
+.solar-estimate-metrics>div {
   padding: 14px 16px !important;
   border-radius: 12px !important;
 }
@@ -9659,7 +9674,7 @@ select {
   }
 }
 
-.solar-calc-results > div {
+.solar-calc-results>div {
   padding: 14px !important;
   border-radius: 12px !important;
   border: 1px solid rgba(255, 255, 255, 0.14) !important;
@@ -9756,7 +9771,7 @@ select {
   font-size: 0.84rem;
 }
 
-.solar-catalog-search-inline .product-search-form > button {
+.solar-catalog-search-inline .product-search-form>button {
   min-height: 40px;
   padding: 0 14px;
   border-radius: 10px;
@@ -10058,7 +10073,7 @@ select {
   gap: 12px;
 }
 
-.solar-estimate-balanced .solar-estimate-metrics > div {
+.solar-estimate-balanced .solar-estimate-metrics>div {
   padding: 13px 15px;
 }
 
@@ -10532,7 +10547,7 @@ select {
   margin: 20px 0 !important;
 }
 
-.solar-estimate-equal .solar-estimate-metrics > div {
+.solar-estimate-equal .solar-estimate-metrics>div {
   padding: 14px 16px !important;
 }
 
@@ -10681,7 +10696,7 @@ select {
   overflow: hidden;
 }
 
-.solar-calc-bar-track > span {
+.solar-calc-bar-track>span {
   display: block;
   height: 100%;
   border-radius: 999px;
