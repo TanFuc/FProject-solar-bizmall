@@ -3,24 +3,17 @@ import { RichDocument } from '@/components/ui/RichDocument';
 import { getCurrentContentLocale } from '@/lib/api/localized-page';
 import React from 'react';
 import { Metadata } from 'next';
-import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getProductBySlug, getProducts } from '@/lib/api/client';
+import { getProductBySlug, getProducts, getSiteShell } from '@/lib/api/client';
 import { constructMetadata } from '@/lib/seo/metadata';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { getProductSchema, getBreadcrumbSchema } from '@/lib/seo/structuredData';
 import { Button } from '@/components/ui/Button';
 import { ConsultationFormBlock } from '@/components/blocks/ConsultationFormBlock';
-import {
-  ShieldCheck,
-  Zap,
-  Download,
-  CheckCircle2,
-  PhoneCall,
-  Sparkles,
-  ArrowLeft,
-} from 'lucide-react';
+import { ProductGallery } from '@/components/blocks/ProductGallery';
+import { mediaSource } from '@/lib/api/content-body';
+import { Download, ListChecks } from 'lucide-react';
 
 interface ProductDetailPageProps {
   params: Promise<{
@@ -53,7 +46,7 @@ export async function generateMetadata({ params }: ProductDetailPageProps): Prom
     keywords: [
       product.name,
       product.sku,
-      product.brand?.name || 'BM SOLAR',
+      product.brandName || 'BM SOLAR',
       product.category?.name || 'Điện mặt trời',
     ],
   });
@@ -75,14 +68,26 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
     nominalVoltage: ui("Điện áp danh định", "Nominal voltage"),
     powerKW: ui("Công suất (kW)", "Rated power (kW)"), batteryVoltage: ui("Điện áp pin", "Battery voltage"), ipRating: ui("Cấp bảo vệ", "IP rating"),
     maxEfficiency: ui("Hiệu suất tối đa", "Maximum efficiency"), phase: ui("Số pha", "Phases"), warrantyYears: ui("Bảo hành (năm)", "Warranty (years)"),
+    cellType: ui('Công nghệ tế bào', 'Cell technology'), dimensions: ui('Kích thước', 'Dimensions'),
+    efficiency: ui('Hiệu suất mô-đun', 'Module efficiency'), wattage: ui('Công suất danh định', 'Rated output'),
+    warrantyPerformanceYears: ui('Bảo hành hiệu suất', 'Performance warranty'),
+    warrantyProductYears: ui('Bảo hành sản phẩm', 'Product warranty'),
   };
+  function specValue(key: string, value: string) {
+    if (key === 'wattage' && /^\d+(\.\d+)?$/.test(value)) return value + ' Wp';
+    if (['warrantyPerformanceYears', 'warrantyProductYears'].includes(key) && /^\d+$/.test(value)) return value + ui(' năm', ' years');
+    if (key === 'dimensions') return value.replace(/(\d)\s*[x×]\s*(?=\d)/gi, '$1 × ').replace(/(\d)\s*mm$/i, '$1 mm');
+    if (key === 'cellType' && value.toLowerCase() === 'monocrystalline') return ui('Silic đơn tinh thể (Mono)', value);
+    return value;
+  }
   const specs = [
-    { label: "Model / SKU", value: product.sku },
-    ...Object.entries(product.specsParsed || {}).map(([key, value]) => ({
-      label: labels[key] || key.replace(/([a-z])([A-Z])/g, "$1 $2"), value,
+    { key: 'sku', label: "Model / SKU", value: product.sku },
+    ...Object.entries(product.specsParsed || {}).filter(([key]) => !['priceText', 'datasheetUrl', 'manualUrl', 'installationGuideUrl', 'warrantyUrl'].includes(key)).map(([key, value]) => ({
+      key, label: labels[key] || key.replace(/([a-z])([A-Z])/g, "$1 $2"), value: specValue(key, value),
     })),
   ];
 
+  const visibleSpecs = specs.filter(spec => spec.value);
   const productSchema = getProductSchema(product);
   const breadcrumbSchema = getBreadcrumbSchema([
     { name: ui("Trang chủ", "Home"), url: '/' },
@@ -90,162 +95,94 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
     { name: product.name, url: `/san-pham/${product.slug}` },
   ]);
 
+  const images = [...new Set([product.coverMediaUrl, ...product.media.map(item => item.mediaUrl)]
+    .filter((url): url is string => Boolean(url)))];
+  let illustrative = false;
+  if (!images.length && product.category?.slug) {
+    const categoryUrl = '/san-pham?category=' + encodeURIComponent(product.category.slug);
+    const shell = await getSiteShell(locale).catch(() => undefined);
+    const categoryImage = shell?.navigation.flatMap(item => item.children ?? []).find(item => item.targetRef === categoryUrl)?.imageUrl;
+    if (categoryImage) {
+      images.push(categoryImage);
+      illustrative = true;
+    }
+  }
+  const datasheet = mediaSource(product.specsParsed?.datasheetUrl);
+  const documents = [
+    { label: ui('Bảng thông số (Datasheet)', 'Datasheet'), href: datasheet },
+    { label: ui('Hướng dẫn sử dụng', 'User manual'), href: mediaSource(product.specsParsed?.manualUrl) },
+    { label: ui('Hướng dẫn lắp đặt', 'Installation guide'), href: mediaSource(product.specsParsed?.installationGuideUrl) },
+    { label: ui('Điều khoản bảo hành', 'Warranty terms'), href: mediaSource(product.specsParsed?.warrantyUrl) },
+  ].filter(document => document.href);
+  const priority = ['wattage', 'powerKW', 'capacityKWh', 'efficiency', 'maxEfficiency', 'warrantyProductYears', 'ipRating'];
+  const highlights = [...visibleSpecs.filter(spec => spec.key !== 'sku')].sort((a, b) =>
+    (priority.includes(a.key) ? priority.indexOf(a.key) : priority.length) -
+    (priority.includes(b.key) ? priority.indexOf(b.key) : priority.length)).slice(0, 3);
+  const price = product.specsParsed?.priceText;
+  const description = product.documentJson || product.description;
+
   return (
-    <div className="w-full flex flex-col bg-white">
+    <div className="solar-page solar-product-detail">
       <JsonLd data={[productSchema, breadcrumbSchema]} />
-      {/* 1. Breadcrumb */}
-      <div className="bg-surface border-b border-slate-200/80 py-4">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <nav className="flex items-center gap-2 text-xs text-ink-muted">
-            <Link href="/" className="hover:text-brand-primary transition-colors">
-              {ui("Trang chủ", "Home")}
-            </Link>
-            <span>/</span>
-            <Link href="/san-pham" className="hover:text-brand-primary transition-colors">
-              {ui("Sản phẩm", "Products")}
-            </Link>
-            <span>/</span>
-            <span className="text-ink font-semibold truncate max-w-xs sm:max-w-md">
-              {product.name}
-            </span>
+      <div className="solar-product-detail-mast">
+        <div className="solar-container">
+          <nav className="solar-breadcrumb" aria-label={ui("Đường dẫn", "Breadcrumb")}>
+            <Link href="/">{ui("Trang chủ", "Home")}</Link><span aria-hidden="true">/</span>
+            <Link href="/san-pham">{ui("Sản phẩm", "Products")}</Link>
+            {product.category && <><span aria-hidden="true">/</span><Link href={`/san-pham?category=${encodeURIComponent(product.category.slug)}`}>{product.category.name}</Link></>}
           </nav>
+          <section className="solar-product-detail-overview" data-has-gallery={images.length > 0}>
+            {images.length > 0 && <ProductGallery key={product.id} images={images} name={product.name} english={locale === 'en-US'} illustrative={illustrative} />}
+            <div className="solar-product-detail-summary">
+              <h1>{product.name}</h1>
+              {product.summary && <p>{product.summary}</p>}
+              {!!highlights.length && <ul className="solar-product-highlights">
+                {highlights.map(spec => <li key={spec.key}><strong>{spec.value}</strong><span>{spec.label}</span></li>)}
+              </ul>}
+              <dl>
+                {product.sku && <div><dt>Model / SKU</dt><dd>{product.sku}</dd></div>}
+                {product.brandName && <div><dt>{ui("Thương hiệu", "Brand")}</dt><dd>{product.brandName}</dd></div>}
+                {product.specsParsed?.warrantyYears && <div><dt>{labels.warrantyYears}</dt><dd>{product.specsParsed.warrantyYears}</dd></div>}
+              </dl>
+              {price && <strong className="solar-product-detail-price">{price}</strong>}
+              <div className="solar-product-detail-actions">
+                <Button variant="orange" size="lg" href="#tu-van">{ui("Yêu cầu báo giá", "Request a quote")}</Button>
+                {datasheet && <a href={datasheet} className="solar-product-datasheet"><Download size={18} aria-hidden="true" />{ui("Tải tài liệu kỹ thuật", "Download datasheet")}</a>}
+              </div>
+            </div>
+          </section>
         </div>
       </div>
-
-      {/* 2. Main Product Info */}
-      <section className="py-12 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-          {/* Gallery / Image Left */}
-          <div className="lg:col-span-6 space-y-4">
-            <div className="relative w-full h-80 sm:h-[450px] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
-              <Image
-                src={product.coverMediaUrl || '/images/designs/san-pham-1.png'}
-                alt={product.name}
-                fill
-                priority
-                sizes="(max-width: 1024px) 100vw, 50vw"
-                className="object-cover object-center"
-              />
-              {product.tier && (
-                <span className="absolute top-4 left-4 bg-brand-primary text-white text-xs font-bold px-3 py-1 rounded-full shadow-md">
-                  {product.tier}
-                </span>
-              )}
+      <div className="solar-container solar-product-detail-body">
+        <nav className="solar-product-section-links" aria-label={ui("Nội dung sản phẩm", "Product information")}>
+          {description && <a href="#mo-ta">{ui("Tổng quan", "Overview")}</a>}
+          {!!visibleSpecs.length && <a href="#thong-so">{ui("Thông số kỹ thuật", "Specifications")}</a>}
+          {!!documents.length && <a href="#tai-lieu">{ui('Tài liệu kỹ thuật', 'Technical documents')}</a>}
+          <a href="#tu-van">{ui("Tư vấn", "Consultation")}</a>
+        </nav>
+        <div className="solar-product-detail-content">
+          {description && <section id="mo-ta">
+            <h2>{ui("Tổng quan sản phẩm", "Product overview")}</h2>
+            <RichDocument value={description} />
+          </section>}
+          {!!visibleSpecs.length && <section id="thong-so" className="solar-spec-sheet" aria-labelledby="thong-so-heading">
+            <div className="solar-spec-sheet-heading"><ListChecks size={23} aria-hidden="true" />
+              <h2 id="thong-so-heading">{ui("Thông số kỹ thuật", "Technical specifications")}</h2>
             </div>
-
-            <div className="p-4 rounded-xl bg-surface border border-slate-200/80 flex items-center justify-between text-xs">
-              <span className="text-ink font-semibold flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                {ui("Cam kết hàng chính hãng 100%", "Genuine equipment")}
-              </span>
-              <span className="text-slate-500">{ui("Bảo hành", "Warranty")} {product.warrantyYears || 5} {ui("năm", "years")}</span>
-            </div>
-          </div>
-
-          {/* Details / Action Right */}
-          <div className="lg:col-span-6 space-y-6">
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-accent-orange uppercase tracking-wider">
-                  {product.category?.name}
-                </span>
-                <span className="text-slate-300">•</span>
-                <span className="text-xs font-mono text-slate-500">{product.sku}</span>
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-ink tracking-tight leading-snug">
-                {product.name}
-              </h1>
-            </div>
-
-            <p className="text-sm text-ink-muted leading-relaxed">
-              {product.summary}
-            </p>
-
-            <div className="p-4 rounded-xl bg-accent-light/50 border border-accent-orange/20 space-y-1">
-              <span className="text-xs text-ink-muted">{ui("Báo giá tham khảo:", "Indicative pricing:")}</span>
-              <p className="text-xl font-black text-accent-orange">
-                {product.priceEstimate || ui("Liên hệ nhận báo giá chiết khấu tốt nhất", "Contact us for a quote")}
-              </p>
-              <p className="text-[11px] text-ink-muted">
-                {ui("* Áp dụng chiết khấu đặc biệt cho đại lý và đơn hàng số lượng lớn theo dự án.", "Special pricing may apply to dealers and bulk project orders.")}
-              </p>
-            </div>
-
-            {/* CTAs */}
-            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-              <Button
-                variant="orange"
-                size="lg"
-                href="#tu-van"
-                icon={<Sparkles className="w-4 h-4" />}
-              >
-                {ui("Yêu Cầu Báo Giá Ngay", "Request a quote")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="lg"
-                className="border border-slate-200"
-                icon={<Download className="w-4 h-4" />}
-              >
-                {ui("Tải Datasheet PDF", "Download datasheet")}
-              </Button>
-            </div>
-
-            {/* Quick Guarantees */}
-            <div className="pt-4 border-t border-slate-100 grid grid-cols-2 gap-3 text-xs text-ink">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>{ui("CO/CQ chính hãng", "Certificates of origin and quality")}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>{ui("Giao hàng toàn quốc", "Nationwide delivery")}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>{ui("Hỗ trợ kỹ thuật 24/7", "24/7 technical support")}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span>{ui("Đổi mới lỗi kỹ thuật", "Replacement for technical defects")}</span>
-              </div>
-            </div>
-          </div>
+            <table aria-labelledby="thong-so-heading"><thead><tr>
+              <th scope="col">{ui('Thông số', 'Specification')}</th><th scope="col">{ui('Giá trị', 'Value')}</th>
+            </tr></thead><tbody>{visibleSpecs.map(spec => <tr key={spec.key}>
+              <th scope="row">{spec.label}</th><td>{spec.value}</td>
+            </tr>)}</tbody></table>
+          </section>}
         </div>
-
-        <div className="solar-long-content"><RichDocument value={product.documentJson || product.description} className="solar-document-column" /></div>
-
-        {/* 3. Detailed Specifications Table */}
-        <div className="mt-16 pt-12 border-t border-slate-200">
-          <div className="max-w-3xl space-y-6">
-            <h2 className="text-xl sm:text-2xl font-bold text-ink tracking-tight">
-              {ui("Thông Số Kỹ Thuật Chi Tiết", "Technical specifications")}
-            </h2>
-
-            <div className="rounded-xl border border-slate-200 overflow-hidden shadow-sm">
-              <table className="w-full text-xs sm:text-sm">
-                <tbody className="divide-y divide-slate-100">
-                  {specs.map((s, idx) => (
-                    <tr
-                      key={idx}
-                      className={idx % 2 === 0 ? 'bg-surface' : 'bg-white'}
-                    >
-                      <td className="p-3.5 sm:p-4 font-semibold text-ink w-1/3">
-                        {s.label}
-                      </td>
-                      <td className="p-3.5 sm:p-4 text-ink-muted">
-                        {s.value}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Consultation Form */}
+        {!!documents.length && <section id="tai-lieu" className="solar-product-documents">
+          <h2>{ui('Tài liệu kỹ thuật', 'Technical documents')}</h2>
+          <ul>{documents.map(document => <li key={document.label}>
+            <a href={document.href}><Download size={19} aria-hidden="true" />{document.label}</a>
+          </li>)}</ul>
+        </section>}
+      </div>
       <ConsultationFormBlock
         headline={ui("Nhận báo giá cho", "Request a quote for") + " " + product.name}
         subheading={ui("Để lại thông tin để nhân viên kinh doanh BM SOLAR gửi bảng báo giá chi tiết và hỗ trợ kỹ thuật.", "Leave your details so BM SOLAR can send a quote and provide technical advice.")}
@@ -254,4 +191,3 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
     </div>
   );
 }
-
