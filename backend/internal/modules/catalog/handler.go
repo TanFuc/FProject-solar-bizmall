@@ -171,9 +171,10 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 		dbQuery = dbQuery.Where("id IN (SELECT product_id FROM product_audiences pa JOIN audiences a ON pa.audience_id = a.id WHERE a.code = ?)", audienceCode)
 	}
 
-	if search != "" {
-		searchTerm := "%" + strings.ToLower(search) + "%"
-		dbQuery = dbQuery.Where("LOWER(name) LIKE ? OR LOWER(summary) LIKE ? OR sku LIKE ?", searchTerm, searchTerm, searchTerm)
+	if search = strings.TrimSpace(search); search != "" {
+		literal := strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(strings.ToLower(search))
+		searchTerm := "%" + literal + "%"
+		dbQuery = dbQuery.Where("(LOWER(name) LIKE ? ESCAPE '!' OR LOWER(summary) LIKE ? ESCAPE '!' OR LOWER(sku) LIKE ? ESCAPE '!')", searchTerm, searchTerm, searchTerm)
 	}
 
 	switch sortOption {
@@ -269,7 +270,7 @@ func (h *Handler) GetPublicProductDetail(w http.ResponseWriter, r *http.Request)
 	if err := h.db.
 		Preload("Category").
 		Preload("Brand").
-		Preload("Media").
+		Preload("Media", func(tx *gorm.DB) *gorm.DB { return tx.Order("sort_order, id") }).
 		Preload("Audiences.Audience").
 		Where("slug = ? AND status = 'published'", productSlug).
 		First(&prod).Error; err != nil {
@@ -529,7 +530,7 @@ func (h *Handler) AdminListProducts(w http.ResponseWriter, r *http.Request) {
 	h.db.Model(&models.Product{}).Count(&total)
 
 	var products []models.Product
-	h.db.Preload("Category").Preload("Brand").
+	h.db.Preload("Category").Preload("Brand").Preload("Media", func(tx *gorm.DB) *gorm.DB { return tx.Order("sort_order, id") }).
 		Order("created_at desc").Offset(p.Offset).Limit(p.PageSize).Find(&products)
 
 	for index := range products {
@@ -618,12 +619,16 @@ func (h *Handler) AdminCreateProduct(w http.ResponseWriter, r *http.Request) {
 		}
 
 		for idx, mID := range req.MediaIDs {
-			tx.Create(&models.ProductMedia{
+			row := models.ProductMedia{
 				ID:        id.New(),
 				ProductID: prodID,
 				MediaID:   mID,
 				SortOrder: idx,
-			})
+			}
+			if err := tx.Create(&row).Error; err != nil {
+				return err
+			}
+			prod.Media = append(prod.Media, row)
 		}
 		if err := keywords.Save(tx, "product", prod.ID, prod.Name, prod.SKU, prod.Summary, keywords.Document(prod.Description)); err != nil {
 			return err
@@ -662,7 +667,11 @@ func (h *Handler) AdminUpdateProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := json.NewDecoder(r.Body).Decode(&prod); err != nil {
+	update := struct {
+		*models.Product
+		MediaIDs *[]string `json:"mediaIds"`
+	}{Product: &prod}
+	if err := json.NewDecoder(r.Body).Decode(&update); err != nil {
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_JSON", "Malformed body"))
 		return
 	}
@@ -671,9 +680,62 @@ func (h *Handler) AdminUpdateProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	prod.ID = prodID
+	if update.MediaIDs != nil {
+		seen := make(map[string]bool)
+		for _, mediaID := range *update.MediaIDs {
+			if mediaID == "" || seen[mediaID] {
+				errors.WriteJSON(w, r, errors.BadRequest("INVALID_GALLERY", "Gallery images must be distinct media IDs"))
+				return
+			}
+			seen[mediaID] = true
+		}
+		if len(seen) > 12 {
+			errors.WriteJSON(w, r, errors.BadRequest("INVALID_GALLERY", "Select at most 12 images"))
+			return
+		}
+		if len(seen) > 0 {
+			var total int64
+			if err := h.db.Model(&models.MediaAsset{}).Where("id IN ? AND status = ?", *update.MediaIDs, "ready").Count(&total).Error; err != nil {
+				errors.WriteJSON(w, r, errors.Internal("Failed to check gallery images"))
+				return
+			}
+			if int64(len(seen)) != total {
+				errors.WriteJSON(w, r, errors.BadRequest("INVALID_GALLERY", "A gallery image does not exist"))
+				return
+			}
+		}
+	}
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Save(&prod).Error; err != nil {
+		if err := tx.Omit("Media").Save(&prod).Error; err != nil {
 			return err
+		}
+		if update.MediaIDs != nil {
+			var previous []models.ProductMedia
+			if err := tx.Where("product_id = ?", prodID).Find(&previous).Error; err != nil {
+				return err
+			}
+			byMediaID := make(map[string]models.ProductMedia, len(previous))
+			for _, row := range previous {
+				byMediaID[row.MediaID] = row
+			}
+			prod.Media = nil
+			for index, mediaID := range *update.MediaIDs {
+				row, exists := byMediaID[mediaID]
+				if !exists {
+					row = models.ProductMedia{ID: id.New(), ProductID: prodID, MediaID: mediaID}
+				}
+				row.SortOrder = index
+				if err := tx.Save(&row).Error; err != nil {
+					return err
+				}
+				prod.Media = append(prod.Media, row)
+				delete(byMediaID, mediaID)
+			}
+			for _, row := range byMediaID {
+				if err := tx.Delete(&row).Error; err != nil {
+					return err
+				}
+			}
 		}
 		if err := keywords.Save(tx, "product", prod.ID, prod.Name, prod.SKU, prod.Summary, keywords.Document(prod.Description)); err != nil {
 			return err
