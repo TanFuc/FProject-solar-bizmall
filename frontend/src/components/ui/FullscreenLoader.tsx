@@ -130,9 +130,9 @@ export function FullscreenLoader({
       <div className="w-full h-8 sm:h-9 bg-[#0B356E] shrink-0" aria-hidden="true" />
 
       {/* Main Centered Brand Content Area */}
-      <div className="flex-1 flex flex-col items-center justify-center -mt-8 px-4 text-center">
+      <div className="flex-1 flex flex-col items-center justify-center -mt-8 px-4 text-center solar-loader-stage">
         {/* Genuine Animated BM SOLAR Spinner (Rotating Dotted Ring + Upright Monogram) */}
-        <div className="relative w-44 h-44 sm:w-48 sm:h-48 flex items-center justify-center select-none pointer-events-none">
+        <div className="relative w-44 h-44 sm:w-48 sm:h-48 flex items-center justify-center select-none pointer-events-none solar-loader-emblem">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/images/BM_SOLAR_loading_icon.gif"
@@ -155,47 +155,16 @@ export function FullscreenLoader({
           </p>
         )}
 
-        {/* Indeterminate Animated Progress Bar */}
+        {/* GPU-Accelerated Indeterminate Progress Bar (CSS in globals.css so it runs from SSR frame 0) */}
         <div
-          className="mt-5 w-60 sm:w-64 h-[7px] bg-[#DCE5EF] rounded-full overflow-hidden relative"
+          className="solar-loader-track mt-5 w-60 sm:w-64 h-[7px] bg-[#DCE5EF] rounded-full overflow-hidden relative"
           role="progressbar"
           aria-label="Tiến trình tải trang"
         >
-          <div
-            className="absolute top-0 bottom-0 left-0 w-[35%] bg-[#FF6B0B] rounded-full"
-            style={{
-              animation: 'bm-loader-progress 1.6s ease-in-out infinite',
-            }}
-          />
+          <div className="solar-loader-bar-primary" />
+          <div className="solar-loader-bar-secondary" />
         </div>
       </div>
-
-      <style jsx global>{`
-        @keyframes bm-loader-progress {
-          0% {
-            left: 0%;
-            width: 35%;
-          }
-          50% {
-            left: 55%;
-            width: 45%;
-          }
-          100% {
-            left: 0%;
-            width: 35%;
-          }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .animate-solar-fade-in {
-            animation: none !important;
-          }
-          div[role='progressbar'] > div {
-            animation: none !important;
-            left: 0% !important;
-            width: 50% !important;
-          }
-        }
-      `}</style>
     </aside>
   );
 

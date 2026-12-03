@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ArrowLeft, ArrowRight, ChevronRight, HelpCircle, MessageSquareText, X } from 'lucide-react';
@@ -10,11 +10,32 @@ import { SolarAiOrbIcon } from './SolarAiOrbIcon';
 import type { AssistantFAQItem, PublicAssistantConfig } from '@/types/assistant';
 
 const SESSION_DISMISS_KEY = 'bmsolar_assistant_intro_dismissed';
+const SESSION_POS_KEY = 'bmsolar_assistant_pos_v1';
+const DRAG_THRESHOLD_PX = 6;
+
+interface OrbPosition {
+  x: number;
+  y: number;
+}
 
 function normalizeClientPath(raw: string): string {
   const clean = (raw || '/').split(/[?#]/)[0] || '/';
   if (clean.length > 1) return clean.replace(/\/+$/, '');
   return clean;
+}
+
+function clampPosition(x: number, y: number, vw: number, vh: number): OrbPosition {
+  const isMobile = vw < 640;
+  const orbSize = isMobile ? 46 : 54;
+  const padX = isMobile ? 10 : 16;
+  const topMin = isMobile ? 72 : 84;
+  const bottomSafe = isMobile ? 76 : 20;
+  const maxX = Math.max(padX, vw - orbSize - padX);
+  const maxY = Math.max(topMin, vh - orbSize - bottomSafe);
+  return {
+    x: Math.min(maxX, Math.max(padX, Math.round(x))),
+    y: Math.min(maxY, Math.max(topMin, Math.round(y))),
+  };
 }
 
 export function SolarAssistantWidget() {
@@ -32,8 +53,59 @@ export function SolarAssistantWidget() {
   const [typedLength, setTypedLength] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
 
+  // Draggable orb position (null = default CSS position ~3cm raised on bottom-left)
+  const [pos, setPos] = useState<OrbPosition | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [viewport, setViewport] = useState<{ w: number; h: number }>({ w: 1280, h: 800 });
+
   const launcherRef = useRef<HTMLButtonElement>(null);
   const seenPathsRef = useRef<Set<string>>(new Set());
+  const dragRef = useRef<{
+    active: boolean;
+    moved: boolean;
+    pointerId: number;
+    startPointerX: number;
+    startPointerY: number;
+    originX: number;
+    originY: number;
+  }>({
+    active: false,
+    moved: false,
+    pointerId: -1,
+    startPointerX: 0,
+    startPointerY: 0,
+    originX: 0,
+    originY: 0,
+  });
+
+  // Restore saved custom position & track viewport resizes
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    setViewport({ w: vw, h: vh });
+
+    try {
+      const saved = window.sessionStorage.getItem(SESSION_POS_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<OrbPosition>;
+        if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+          setPos(clampPosition(parsed.x, parsed.y, vw, vh));
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    const onResize = () => {
+      const nextW = window.innerWidth;
+      const nextH = window.innerHeight;
+      setViewport({ w: nextW, h: nextH });
+      setPos((prev) => (prev ? clampPosition(prev.x, prev.y, nextW, nextH) : null));
+    };
+    window.addEventListener('resize', onResize, { passive: true });
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   // Respect user's prefers-reduced-motion setting
   useEffect(() => {
@@ -47,7 +119,6 @@ export function SolarAssistantWidget() {
 
   // Fetch assistant config whenever normalizedPath or locale changes
   useEffect(() => {
-    // Never fetch on admin or api paths
     if (normalizedPath.startsWith('/admin') || normalizedPath.startsWith('/api')) {
       setConfig(null);
       setIsOpen(false);
@@ -56,7 +127,6 @@ export function SolarAssistantWidget() {
     }
 
     const controller = new AbortController();
-    // Immediately clear stale page state on route change
     setConfig(null);
     setSelectedFaqId(null);
     setBubbleVisible(false);
@@ -81,7 +151,6 @@ export function SolarAssistantWidget() {
 
         setConfig(data);
 
-        // Show intro bubble at most once per visited path and only if not dismissed in this session
         const visitKey = `${locale}::${normalizedPath}`;
         let sessionDismissed = false;
         try {
@@ -100,7 +169,6 @@ export function SolarAssistantWidget() {
           }
         }
       } catch {
-        // Silent fail: hide widget and preserve website's standard support channels
         if (!controller.signal.aborted) {
           setConfig(null);
           setBubbleVisible(false);
@@ -112,7 +180,7 @@ export function SolarAssistantWidget() {
     return () => controller.abort();
   }, [normalizedPath, locale, reducedMotion]);
 
-  // Typing animation for intro bubble (stops immediately if drawer opens or reduced motion is enabled)
+  // Typing animation for intro bubble
   useEffect(() => {
     const intro = config?.intro || '';
     if (!bubbleVisible || !intro) return;
@@ -135,7 +203,6 @@ export function SolarAssistantWidget() {
     if (typedLength < intro.length) return;
 
     const seconds = Math.min(30, Math.max(3, config?.autoDismissSeconds || 8));
-    // On small screens, auto-dismiss slightly faster so it never feels intrusive
     const isSmall = typeof window !== 'undefined' && window.innerWidth < 640;
     const delayMs = (isSmall ? Math.min(seconds, 6) : seconds) * 1000;
 
@@ -158,6 +225,71 @@ export function SolarAssistantWidget() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen]);
+
+  // Pointer drag handlers for smooth mouse + touch dragging anywhere on screen
+  const handlePointerDown = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    dragRef.current = {
+      active: true,
+      moved: false,
+      pointerId: e.pointerId,
+      startPointerX: e.clientX,
+      startPointerY: e.clientY,
+      originX: rect.left,
+      originY: rect.top,
+    };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore capture errors on synthetic events
+    }
+  }, []);
+
+  const handlePointerMove = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+    const state = dragRef.current;
+    if (!state.active || state.pointerId !== e.pointerId) return;
+
+    const dx = e.clientX - state.startPointerX;
+    const dy = e.clientY - state.startPointerY;
+    if (!state.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+
+    if (!state.moved) {
+      state.moved = true;
+      setIsDragging(true);
+    }
+    const next = clampPosition(
+      state.originX + dx,
+      state.originY + dy,
+      window.innerWidth,
+      window.innerHeight
+    );
+    setPos(next);
+  }, []);
+
+  const finishDrag = useCallback((e: React.PointerEvent<HTMLButtonElement>) => {
+    const state = dragRef.current;
+    if (!state.active || state.pointerId !== e.pointerId) return;
+    state.active = false;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // Ignore release errors
+    }
+    if (state.moved) {
+      setIsDragging(false);
+      setPos((latest) => {
+        if (latest) {
+          try {
+            window.sessionStorage.setItem(SESSION_POS_KEY, JSON.stringify(latest));
+          } catch {
+            // Ignore storage errors
+          }
+        }
+        return latest;
+      });
+    }
+  }, []);
 
   if (!config || !config.enabled) {
     return null;
@@ -184,6 +316,11 @@ export function SolarAssistantWidget() {
   };
 
   const handleToggleOpen = () => {
+    // Ignore click immediately following a drag gesture
+    if (dragRef.current.moved) {
+      dragRef.current.moved = false;
+      return;
+    }
     setIsOpen((prev) => {
       const next = !prev;
       if (next) {
@@ -213,8 +350,21 @@ export function SolarAssistantWidget() {
         ? 'BM SOLAR Guide'
         : 'Hướng dẫn nhanh BM SOLAR';
 
+  // Smart flip based on where user dragged the orb
+  const isRightSide = pos !== null && pos.x > viewport.w / 2;
+  const isTopHalf = pos !== null && pos.y < viewport.h * 0.46;
+
+  const rootStyle: React.CSSProperties | undefined = pos
+    ? { left: `${pos.x}px`, top: `${pos.y}px`, bottom: 'auto', right: 'auto' }
+    : undefined;
+
   return (
-    <div className="solar-assistant-root print:hidden">
+    <div
+      className={`solar-assistant-root print:hidden${isRightSide ? ' is-right-side' : ''}${
+        isTopHalf ? ' is-top-half' : ''
+      }${isDragging ? ' is-dragging' : ''}`}
+      style={rootStyle}
+    >
       {/* Mobile Backdrop when panel is open */}
       {isOpen && (
         <div
@@ -235,7 +385,6 @@ export function SolarAssistantWidget() {
           aria-label={isEnglish ? 'BM SOLAR Assistant' : 'Trợ lý BM SOLAR'}
           className="solar-assistant-panel"
         >
-          {/* Mobile drag bar indicator */}
           <div className="solar-assistant-sheet-bar sm:hidden" aria-hidden="true">
             <span />
           </div>
@@ -264,14 +413,12 @@ export function SolarAssistantWidget() {
           </header>
 
           <div className="solar-assistant-body">
-            {/* Full static intro banner inside drawer */}
             {introText && !selectedFaq && (
               <div className="solar-assistant-intro-card">
                 <p>{introText}</p>
               </div>
             )}
 
-            {/* Selected FAQ Answer View */}
             {selectedFaq ? (
               <div className="solar-assistant-answer-view">
                 <button
@@ -318,7 +465,6 @@ export function SolarAssistantWidget() {
                   )}
                 </div>
 
-                {/* Quick follow-up suggestions */}
                 {config.faqs.length > 1 && (
                   <div className="solar-assistant-followups">
                     <span>{isEnglish ? 'Related questions' : 'Câu hỏi liên quan'}</span>
@@ -341,7 +487,6 @@ export function SolarAssistantWidget() {
                 )}
               </div>
             ) : (
-              /* FAQ List View */
               <div className="solar-assistant-faq-list" role="list">
                 {config.faqs.map((faq) => (
                   <button
@@ -362,16 +507,25 @@ export function SolarAssistantWidget() {
         </section>
       )}
 
-      {/* Launcher Cluster: Bespoke AI Orb Button + Non-intrusive Auto-Dismiss Intro Bubble */}
+      {/* Draggable Launcher Cluster */}
       <div className="solar-assistant-launcher-wrap">
         <button
           ref={launcherRef}
           type="button"
           onClick={handleToggleOpen}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={finishDrag}
+          onPointerCancel={finishDrag}
           aria-expanded={isOpen}
           aria-controls="bmsolar-assistant-panel"
-          aria-label={isEnglish ? 'Open BM SOLAR Assistant' : 'Mở Trợ lý BM SOLAR'}
-          className={`solar-assistant-orb-btn${isOpen ? ' is-open' : ''}`}
+          aria-label={
+            isEnglish
+              ? 'Open BM SOLAR Assistant (drag to move)'
+              : 'Mở Trợ lý BM SOLAR (kéo thả để di chuyển)'
+          }
+          title={isEnglish ? 'Click to open · Drag to move' : 'Bấm để mở · Kéo thả để di chuyển'}
+          className={`solar-assistant-orb-btn${isOpen ? ' is-open' : ''}${isDragging ? ' is-dragging' : ''}`}
         >
           <span className="solar-assistant-orb-halo" aria-hidden="true" />
           <span className="solar-assistant-orb-core">
@@ -384,8 +538,7 @@ export function SolarAssistantWidget() {
           )}
         </button>
 
-        {/* Separate Intro Speech Bubble (compact on mobile, dismissible cleanly) */}
-        {bubbleVisible && !isOpen && introText && (
+        {bubbleVisible && !isOpen && !isDragging && introText && (
           <div className="solar-assistant-bubble" role="status" aria-live="polite">
             <span className="sr-only">{introText}</span>
             <button
