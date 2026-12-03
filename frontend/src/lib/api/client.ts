@@ -835,11 +835,21 @@ export async function getAudiences(): Promise<AudienceItem[]> {
   return result;
 }
 
-export async function getBrands(category?: string): Promise<BrandSummary[]> {
+export interface RichBrandSummary extends BrandSummary {
+  origin?: string;
+  foundedYear?: string;
+  revenue?: string;
+  markets?: string;
+  isEuropean?: boolean;
+  description?: string;
+  productCount?: number;
+}
+
+export async function getBrands(category?: string): Promise<RichBrandSummary[]> {
   const query = category ? '?' + new URLSearchParams({ category }) : '';
   const cacheKey = 'meta:brands' + query;
   const generation=cacheGeneration;
-  const cached = getCached<BrandSummary[]>(cacheKey);
+  const cached = getCached<RichBrandSummary[]>(cacheKey);
   if (cached) return cached;
 
   const res = await publicFetch(`${API_BASE_URL}/public/brands${query}`, {
@@ -850,12 +860,38 @@ export async function getBrands(category?: string): Promise<BrandSummary[]> {
   if (!object(json) || !Array.isArray(json.data)) return [];
   const brands = json.data.flatMap((row) =>
     object(row) && typeof row.id === 'string' && typeof row.slug === 'string' && typeof row.name === 'string'
-      ? [{ id: row.id, slug: row.slug, name: row.name, logoUrl: typeof row.logoUrl === 'string' ? row.logoUrl : undefined }]
+      ? [{
+          id: row.id,
+          slug: row.slug,
+          name: row.name,
+          logoUrl: typeof row.logoUrl === 'string' ? row.logoUrl : undefined,
+          origin: typeof row.origin === 'string' ? row.origin : undefined,
+          foundedYear: typeof row.foundedYear === 'string' ? row.foundedYear : undefined,
+          revenue: typeof row.revenue === 'string' ? row.revenue : undefined,
+          markets: typeof row.markets === 'string' ? row.markets : undefined,
+          isEuropean: typeof row.isEuropean === 'boolean' ? row.isEuropean : undefined,
+          description: typeof row.description === 'string' ? row.description : undefined,
+          productCount: typeof row.productCount === 'number' ? row.productCount : undefined,
+        }]
       : []
   );
-  const result: BrandSummary[] = Array.from(new Map(brands.map((brand) => [brand.name.toLowerCase(), brand])).values());
+  const result: RichBrandSummary[] = Array.from(new Map(brands.map((brand) => [brand.name.toLowerCase(), brand])).values());
   if (result.length > 0) setCached(cacheKey, result, CACHE_TTL_MS, generation);
   return result;
+}
+
+export async function getTurnkeyPackages(): Promise<import('@/components/blocks/BillSuggestionCatalog').TurnkeyPackageItem[]> {
+  try {
+    const res = await publicFetch(`${API_BASE_URL}/public/turnkey-packages`, {
+      next: { revalidate: process.env.NODE_ENV === 'development' ? 0 : 60 },
+    });
+    if (!res.ok) return [];
+    const json: unknown = await res.json();
+    if (!object(json) || !Array.isArray(json.data)) return [];
+    return json.data as import('@/components/blocks/BillSuggestionCatalog').TurnkeyPackageItem[];
+  } catch {
+    return [];
+  }
 }
 
 async function filterOptions(path: string, valueKey: string, labelKey: string): Promise<{ value: string; label: string }[]> {

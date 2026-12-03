@@ -3,10 +3,11 @@ import { PricingCatalog } from './PricingCatalog';
 import { TURNKEY_COMBOS } from '@/lib/data/turnkey-combos';
 import { PricingProducts } from './PricingProducts';
 import { InstallationEstimate } from './InstallationEstimate';
-import { CmsLongContent } from './CmsLongContent';
+import { BillSuggestionCatalog } from './BillSuggestionCatalog';
+import { BrandEquipmentShowcase } from './BrandEquipmentShowcase';
 import { ProductSearchForm } from '@/components/ui/ProductSearchForm';
 import { getLocalizedPage } from '@/lib/api/localized-page';
-import { getProducts, getSiteShell } from '@/lib/api/client';
+import { getBrands, getProductCategories, getProducts, getSiteShell, getTurnkeyPackages } from '@/lib/api/client';
 import { constructMetadata } from '@/lib/seo/metadata';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { getBreadcrumbSchema, getServiceOfferSchema } from '@/lib/seo/structuredData';
@@ -64,7 +65,13 @@ export async function PricingPage({
   comboId?: string;
 }) {
   const page = await loadPricingPage(pageKey);
-  const shell = await getSiteShell(page.locale);
+  const [shell, turnkeyPackages, allCategories, allBrands, allCatalogProducts] = await Promise.all([
+    getSiteShell(page.locale),
+    pageKey === 'gia-lap-tron-goi' ? getTurnkeyPackages() : Promise.resolve([]),
+    getProductCategories().catch(() => []),
+    getBrands().catch(() => []),
+    getProducts({ locale: page.locale, pageSize: 50 }).catch(() => ({ data: [], meta: { total: 0, page: 1, pageSize: 50, totalPages: 1 } })),
+  ]);
   const group = shell.navigation.find(item => resolveInternalRoute(item.targetRef) === '/' + pageKey);
   const equipment = shell.navigation.find(item => resolveInternalRoute(item.targetRef) === '/gia-thiet-bi');
   const english = page.locale === 'en-US';
@@ -176,21 +183,21 @@ export async function PricingPage({
               equipment={equipmentLinks}
             />
           )}
+
+          {pageKey === 'gia-lap-tron-goi' && turnkeyPackages.length > 0 && (
+            <BillSuggestionCatalog packages={turnkeyPackages} english={english} />
+          )}
+
+          {allBrands.length > 0 && allCatalogProducts.data.length > 0 && (
+            <BrandEquipmentShowcase
+              categories={allCategories}
+              brands={allBrands}
+              products={allCatalogProducts.data}
+              english={english}
+            />
+          )}
         </div>
       )}
-
-      {!productSearch && !!products?.data.length && (
-        <div className="solar-container solar-page-section">
-          <PricingProducts
-            products={products.data}
-            english={english}
-            href="/san-pham?category=goi-lap-dat"
-            title={english ? 'Installation and service packages' : 'Gói lắp đặt và dịch vụ'}
-          />
-        </div>
-      )}
-
-      <CmsLongContent blocks={page.blocks} />
     </div>
   );
 }
