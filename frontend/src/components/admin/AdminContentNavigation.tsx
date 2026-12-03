@@ -1,9 +1,11 @@
 import Link from 'next/link';
-import { Bot, FileText, Images, LayoutDashboard, UserRound } from 'lucide-react';
+import { Award, Bot, FileText, Images, LayoutDashboard, UserRound, Zap } from 'lucide-react';
 
-export function AdminContentNavigation({ current, showDashboard = false }: { current?: 'about' | 'media' | 'banner' | 'account' | 'seo' | 'navigation' | 'assistant'; showDashboard?: boolean }) {
+export function AdminContentNavigation({ current, showDashboard = false }: { current?: 'about' | 'media' | 'banner' | 'account' | 'seo' | 'navigation' | 'assistant' | 'brands' | 'packages'; showDashboard?: boolean }) {
   const items = [
     ...(showDashboard ? [{ key: 'dashboard', href: '/admin', label: 'Bảng điều khiển', Icon: LayoutDashboard }] : []),
+    { key: 'brands', href: '/admin/thuong-hieu', label: 'Thương hiệu & Logo', Icon: Award },
+    { key: 'packages', href: '/admin/goi-tron-goi', label: 'Gói Trọn Gói (Hóa đơn)', Icon: Zap },
     { key: 'assistant', href: '/admin/tro-ly', label: 'Trợ lý BM SOLAR', Icon: Bot },
     { key: 'about', href: '/admin/gioi-thieu', label: 'Giới thiệu', Icon: FileText },
     { key: 'navigation', href: '/admin/menu', label: 'Menu đầu trang', Icon: LayoutDashboard },

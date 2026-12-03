@@ -1,0 +1,668 @@
+'use client';
+
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  Award,
+  CheckCircle2,
+  AlertCircle,
+  Package,
+  Plus,
+  RefreshCw,
+  Save,
+  Trash2,
+  Zap,
+} from 'lucide-react';
+import { ImageUploadField } from './ImageUploadField';
+import type { TurnkeyPackageItem } from '@/components/blocks/BillSuggestionCatalog';
+
+interface Props {
+  getToken: () => Promise<string | null>;
+  initialMode?: 'brands' | 'packages';
+}
+
+interface AdminBrand {
+  id: string;
+  slug: string;
+  name: string;
+  logoMediaId?: string | null;
+  logoUrl?: string | null;
+  origin: string;
+  foundedYear: string;
+  revenue: string;
+  markets: string;
+  isEuropean: boolean;
+  description?: string | null;
+}
+
+const BILL_TIER_OPTIONS = [
+  { key: 'duoi-1-trieu', label: 'Dưới 1 triệu' },
+  { key: '1-2-trieu', label: '1 - 2 triệu' },
+  { key: '2-3-trieu', label: '2 - 3 triệu' },
+  { key: '3-5-trieu', label: '3 - 5 triệu' },
+  { key: '5-8-trieu', label: '5 - 8 triệu' },
+  { key: '8-10-trieu', label: '8 - 10 triệu' },
+  { key: '10-20-trieu', label: '10 - 20 triệu' },
+];
+
+export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Props) {
+  const [mode, setMode] = useState<'brands' | 'packages'>(initialMode);
+  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  // Brands state
+  const [brands, setBrands] = useState<AdminBrand[]>([]);
+  const [editingBrand, setEditingBrand] = useState<AdminBrand | null>(null);
+
+  // Turnkey packages state
+  const [packages, setPackages] = useState<TurnkeyPackageItem[]>([]);
+  const [editingPkg, setEditingPkg] = useState<TurnkeyPackageItem | null>(null);
+  const [configLines, setConfigLines] = useState('');
+
+  const requireToken = useCallback(async () => {
+    const token = await getToken();
+    return token || '';
+  }, [getToken]);
+
+  const authFetch = useCallback(
+    async (url: string, init?: RequestInit) => {
+      const token = await getToken();
+      return fetch(url, {
+        ...init,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(init?.headers ?? {}),
+        },
+        cache: 'no-store',
+      });
+    },
+    [getToken]
+  );
+
+  const loadAll = useCallback(async () => {
+    const [bRes, pRes] = await Promise.all([
+      authFetch('/api/v1/admin/brands'),
+      authFetch('/api/v1/admin/turnkey-packages'),
+    ]);
+    if (bRes.ok) {
+      const j = await bRes.json();
+      setBrands(Array.isArray(j.data) ? j.data : []);
+    }
+    if (pRes.ok) {
+      const j = await pRes.json();
+      setPackages(Array.isArray(j.data) ? j.data : []);
+    }
+  }, [authFetch]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  // --- Brand CRUD ---
+  const startNewBrand = () => {
+    setNotice(null);
+    setEditingBrand({
+      id: '',
+      slug: '',
+      name: '',
+      logoMediaId: null,
+      logoUrl: '',
+      origin: '',
+      foundedYear: '',
+      revenue: '',
+      markets: 'Toàn cầu',
+      isEuropean: false,
+      description: '',
+    });
+  };
+
+  const saveBrand = async () => {
+    if (!editingBrand || !editingBrand.name.trim()) {
+      setNotice({ type: 'err', text: 'Vui lòng nhập tên thương hiệu.' });
+      return;
+    }
+    setBusy(true);
+    setNotice(null);
+    try {
+      const isNew = !editingBrand.id;
+      const url = isNew ? '/api/v1/admin/brands' : `/api/v1/admin/brands/${editingBrand.id}`;
+      const res = await authFetch(url, {
+        method: isNew ? 'POST' : 'PUT',
+        body: JSON.stringify(editingBrand),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setNotice({ type: 'err', text: json?.error?.message || 'Không thể lưu thương hiệu.' });
+        return;
+      }
+      setEditingBrand(json.data as AdminBrand);
+      setNotice({ type: 'ok', text: isNew ? 'Đã thêm thương hiệu mới.' : 'Đã cập nhật thương hiệu.' });
+      loadAll();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteBrand = async (brand: AdminBrand) => {
+    if (!window.confirm(`Xóa thương hiệu "${brand.name}"?`)) return;
+    setBusy(true);
+    try {
+      const res = await authFetch(`/api/v1/admin/brands/${brand.id}`, { method: 'DELETE' });
+      if (res.ok) {
+        if (editingBrand?.id === brand.id) setEditingBrand(null);
+        setNotice({ type: 'ok', text: `Đã xóa thương hiệu ${brand.name}.` });
+        loadAll();
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // --- Turnkey Package CRUD ---
+  const openPkg = (pkg: TurnkeyPackageItem) => {
+    setNotice(null);
+    setEditingPkg(pkg);
+    try {
+      const arr = JSON.parse(pkg.configDetailsJson);
+      setConfigLines(Array.isArray(arr) ? arr.join('\n') : '');
+    } catch {
+      setConfigLines('');
+    }
+  };
+
+  const startNewPkg = () => {
+    setNotice(null);
+    const blank: TurnkeyPackageItem = {
+      id: '',
+      slug: '',
+      billTier: '3-5-trieu',
+      billLabel: '3 - 5 triệu',
+      systemType: 'on_grid',
+      badgeLabel: 'HỆ HÒA LƯỚI',
+      title: '',
+      priceVnd: 120000000,
+      capacityLabel: '8 - 10 kWp',
+      dailyYield: '40 kWh',
+      monthlySavings: '~3,6 triệu',
+      paybackYears: '3 - 3.5 năm',
+      lifespan: '25+ năm',
+      legalNote: 'Thực hiện thông báo theo Nghị định 58/2025',
+      configDetailsJson: '[]',
+      monthlyYieldJson: '[1000,1100,1250,1320,1360,1240,1210,1250,1150,1080,1020,990]',
+      paybackCurveJson: '[{"year":"Năm 1","value":43},{"year":"Năm 3","value":130},{"year":"Năm 10","value":432},{"year":"Năm 20","value":864},{"year":"Năm 25","value":1080}]',
+      certNote: 'Kỹ sư có chứng chỉ hành nghề thiết kế & thi công điện mặt trời mái nhà; đầy đủ CO/CQ thiết bị Tier-1.',
+      sortOrder: 50,
+      status: 'published',
+    };
+    setEditingPkg(blank);
+    setConfigLines('16 tấm pin N-Type TOPCon / ABC 620Wp\n1 Biến tần Hòa lưới / Hybrid 10kW\nHệ khung nhôm AL6005-T5, tủ bảo vệ AC/DC & tiếp địa < 4Ω');
+  };
+
+  const savePkg = async () => {
+    if (!editingPkg || !editingPkg.title.trim()) {
+      setNotice({ type: 'err', text: 'Vui lòng nhập tên gói giải pháp.' });
+      return;
+    }
+    setBusy(true);
+    setNotice(null);
+    try {
+      const lines = configLines
+        .split('\n')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const tierObj = BILL_TIER_OPTIONS.find((t) => t.key === editingPkg.billTier);
+      const payload: TurnkeyPackageItem = {
+        ...editingPkg,
+        billLabel: tierObj?.label || editingPkg.billLabel,
+        badgeLabel: editingPkg.systemType === 'hybrid' ? 'HỆ CÓ LƯU TRỮ' : 'HỆ HÒA LƯỚI',
+        configDetailsJson: JSON.stringify(lines),
+      };
+      const isNew = !payload.id;
+      const url = isNew ? '/api/v1/admin/turnkey-packages' : `/api/v1/admin/turnkey-packages/${payload.id}`;
+      const res = await authFetch(url, {
+        method: isNew ? 'POST' : 'PUT',
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setNotice({ type: 'err', text: json?.error?.message || 'Không thể lưu gói lắp đặt.' });
+        return;
+      }
+      setEditingPkg(json.data as TurnkeyPackageItem);
+      setNotice({ type: 'ok', text: isNew ? 'Đã thêm gói lắp trọn gói mới.' : 'Đã cập nhật gói lắp trọn gói.' });
+      loadAll();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deletePkg = async (pkg: TurnkeyPackageItem) => {
+    if (!window.confirm(`Xóa gói "${pkg.title}"?`)) return;
+    setBusy(true);
+    try {
+      const res = await authFetch(`/api/v1/admin/turnkey-packages/${pkg.id}`, { method: 'DELETE' });
+      if (res.ok) {
+        if (editingPkg?.id === pkg.id) setEditingPkg(null);
+        setNotice({ type: 'ok', text: 'Đã xóa gói lắp trọn gói.' });
+        loadAll();
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Switcher Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200">
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setMode('brands');
+              setNotice(null);
+            }}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+              mode === 'brands' ? 'bg-[#0d4ea6] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            <Award size={15} />
+            Thương hiệu & Logo ({brands.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('packages');
+              setNotice(null);
+            }}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+              mode === 'packages' ? 'bg-[#ff6b19] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            <Zap size={15} />
+            Gói Trọn Gói theo Hóa đơn ({packages.length})
+          </button>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={loadAll}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
+          >
+            <RefreshCw size={14} />
+            Làm mới
+          </button>
+          <button
+            type="button"
+            onClick={mode === 'brands' ? startNewBrand : startNewPkg}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0d2e63] hover:bg-[#0d4ea6] text-white text-xs font-bold"
+          >
+            <Plus size={15} />
+            {mode === 'brands' ? 'Thêm thương hiệu' : 'Thêm gói trọn gói'}
+          </button>
+        </div>
+      </div>
+
+      {notice && (
+        <div
+          className={`flex items-center gap-2 p-3.5 rounded-xl border text-xs font-bold ${
+            notice.type === 'ok'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-rose-50 border-rose-200 text-rose-800'
+          }`}
+        >
+          {notice.type === 'ok' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
+          <span>{notice.text}</span>
+        </div>
+      )}
+
+      {mode === 'brands' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Brand List */}
+          <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 divide-y divide-slate-100 max-h-[680px] overflow-y-auto">
+            {brands.map((brand) => (
+              <div
+                key={brand.id}
+                className={`flex items-center justify-between gap-3 p-2.5 rounded-xl cursor-pointer ${
+                  editingBrand?.id === brand.id ? 'bg-[#edf4ff]' : 'hover:bg-slate-50'
+                }`}
+                onClick={() => {
+                  setEditingBrand(brand);
+                  setNotice(null);
+                }}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-16 h-10 rounded-lg border border-slate-200 bg-white flex items-center justify-center p-1 shrink-0">
+                    {brand.logoUrl ? (
+                      <img src={brand.logoUrl} alt={brand.name} className="max-h-7 max-w-14 object-contain" />
+                    ) : (
+                      <Package size={16} className="text-slate-300" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-[#0d2e63] truncate">{brand.name}</p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {[brand.origin, brand.foundedYear, brand.revenue].filter(Boolean).join(' · ') || brand.slug}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    deleteBrand(brand);
+                  }}
+                  className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                  title="Xóa thương hiệu"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {/* Brand Form */}
+          <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+            {!editingBrand ? (
+              <p className="py-16 text-center text-xs text-slate-400">
+                Chọn thương hiệu bên trái để chỉnh sửa logo & thông tin hãng, hoặc bấm <strong>Thêm thương hiệu</strong>.
+              </p>
+            ) : (
+              <>
+                <h2 className="text-sm font-extrabold text-[#0d2e63]">
+                  {editingBrand.id ? `Chỉnh sửa hãng: ${editingBrand.name}` : 'Thêm thương hiệu mới'}
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Tên thương hiệu *</label>
+                    <input
+                      type="text"
+                      value={editingBrand.name}
+                      onChange={(e) => setEditingBrand({ ...editingBrand, name: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Slug URL</label>
+                    <input
+                      type="text"
+                      value={editingBrand.slug}
+                      onChange={(e) => setEditingBrand({ ...editingBrand, slug: e.target.value })}
+                      placeholder="Tự sinh nếu để trống"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Xuất xứ (VD: Nhật Bản, Hà Lan, Italia)</label>
+                    <input
+                      type="text"
+                      value={editingBrand.origin || ''}
+                      onChange={(e) => setEditingBrand({ ...editingBrand, origin: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Năm thành lập (VD: 2009)</label>
+                    <input
+                      type="text"
+                      value={editingBrand.foundedYear || ''}
+                      onChange={(e) => setEditingBrand({ ...editingBrand, foundedYear: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Doanh thu 2025 (VD: ~2,2 tỷ USD)</label>
+                    <input
+                      type="text"
+                      value={editingBrand.revenue || ''}
+                      onChange={(e) => setEditingBrand({ ...editingBrand, revenue: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Thị trường (VD: 79 quốc gia)</label>
+                    <input
+                      type="text"
+                      value={editingBrand.markets || ''}
+                      onChange={(e) => setEditingBrand({ ...editingBrand, markets: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    />
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingBrand.isEuropean)}
+                    onChange={(e) => setEditingBrand({ ...editingBrand, isEuropean: e.target.checked })}
+                    className="accent-[#0d4ea6]"
+                  />
+                  Hiển thị trong nhóm Thương hiệu Châu Âu (gắn nhãn xuất xứ màu cam)
+                </label>
+
+                <ImageUploadField
+                  label="Logo thương hiệu (tải ảnh lên hoặc dán đường dẫn /images/brands/...)"
+                  value={editingBrand.logoUrl || ''}
+                  assetId={editingBrand.logoMediaId}
+                  getToken={requireToken}
+                  onUpload={(asset) =>
+                    setEditingBrand({ ...editingBrand, logoMediaId: asset.id, logoUrl: asset.url })
+                  }
+                  onUrlChange={(url) => setEditingBrand({ ...editingBrand, logoUrl: url })}
+                />
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Mô tả ngắn thương hiệu</label>
+                  <textarea
+                    rows={3}
+                    value={editingBrand.description || ''}
+                    onChange={(e) => setEditingBrand({ ...editingBrand, description: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={saveBrand}
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0d4ea6] hover:bg-[#0a3c82] text-white text-xs font-bold disabled:opacity-50"
+                  >
+                    <Save size={14} />
+                    Lưu thương hiệu
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Turnkey Packages List */}
+          <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 divide-y divide-slate-100 max-h-[700px] overflow-y-auto">
+            {packages.map((pkg) => (
+              <div
+                key={pkg.id}
+                onClick={() => openPkg(pkg)}
+                className={`flex items-center justify-between gap-2 p-3 rounded-xl cursor-pointer ${
+                  editingPkg?.id === pkg.id ? 'bg-[#fff4ec] border border-[#ffd4b3]' : 'hover:bg-slate-50'
+                }`}
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 mb-0.5">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#0d4ea6]/10 text-[#0d4ea6]">
+                      {pkg.billLabel}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        pkg.systemType === 'hybrid' ? 'bg-orange-100 text-[#d95204]' : 'bg-emerald-50 text-emerald-700'
+                      }`}
+                    >
+                      {pkg.badgeLabel}
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-[#0d2e63] truncate">{pkg.title}</p>
+                  <p className="text-[11px] font-extrabold text-[#ff6b19]">
+                    {new Intl.NumberFormat('vi-VN').format(pkg.priceVnd)}đ · {pkg.dailyYield}/ngày
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    deletePkg(pkg);
+                  }}
+                  className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          {/* Turnkey Package Form */}
+          <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+            {!editingPkg ? (
+              <p className="py-16 text-center text-xs text-slate-400">
+                Chọn gói bên trái để chỉnh sửa giá & cấu hình, hoặc bấm <strong>Thêm gói trọn gói</strong>.
+              </p>
+            ) : (
+              <>
+                <h2 className="text-sm font-extrabold text-[#0d2e63]">
+                  {editingPkg.id ? 'Chỉnh sửa gói lắp trọn gói' : 'Thêm gói lắp trọn gói mới'}
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Mức hóa đơn điện / tháng</label>
+                    <select
+                      value={editingPkg.billTier}
+                      onChange={(e) => setEditingPkg({ ...editingPkg, billTier: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white font-semibold"
+                    >
+                      {BILL_TIER_OPTIONS.map((t) => (
+                        <option key={t.key} value={t.key}>
+                          {t.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Loại hệ thống</label>
+                    <select
+                      value={editingPkg.systemType}
+                      onChange={(e) => setEditingPkg({ ...editingPkg, systemType: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white font-semibold"
+                    >
+                      <option value="on_grid">Hệ Hòa Lưới (Không lưu trữ)</option>
+                      <option value="hybrid">Hệ Có Lưu Trữ (Hybrid)</option>
+                    </select>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Tên gói giải pháp *</label>
+                    <input
+                      type="text"
+                      value={editingPkg.title}
+                      onChange={(e) => setEditingPkg({ ...editingPkg, title: e.target.value })}
+                      placeholder="VD: Hệ Hòa lưới 20kWp 3 pha (Không lưu trữ)"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Giá trọn gói (VNĐ)</label>
+                    <input
+                      type="number"
+                      value={editingPkg.priceVnd}
+                      onChange={(e) => setEditingPkg({ ...editingPkg, priceVnd: Number(e.target.value) || 0 })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Công suất gợi ý</label>
+                    <input
+                      type="text"
+                      value={editingPkg.capacityLabel}
+                      onChange={(e) => setEditingPkg({ ...editingPkg, capacityLabel: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Sản lượng / ngày</label>
+                    <input
+                      type="text"
+                      value={editingPkg.dailyYield}
+                      onChange={(e) => setEditingPkg({ ...editingPkg, dailyYield: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Tiết kiệm / tháng</label>
+                    <input
+                      type="text"
+                      value={editingPkg.monthlySavings}
+                      onChange={(e) => setEditingPkg({ ...editingPkg, monthlySavings: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Thời gian hoàn vốn</label>
+                    <input
+                      type="text"
+                      value={editingPkg.paybackYears}
+                      onChange={(e) => setEditingPkg({ ...editingPkg, paybackYears: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Trạng thái</label>
+                    <select
+                      value={editingPkg.status}
+                      onChange={(e) => setEditingPkg({ ...editingPkg, status: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white"
+                    >
+                      <option value="published">Đang hiển thị (published)</option>
+                      <option value="draft">Ẩn / Nháp (draft)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Cấu hình chi tiết hệ (mỗi dòng 1 hạng mục vật tư)
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={configLines}
+                    onChange={(e) => setConfigLines(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">Ghi chú chứng chỉ & bảo hành</label>
+                  <textarea
+                    rows={2}
+                    value={editingPkg.certNote}
+                    onChange={(e) => setEditingPkg({ ...editingPkg, certNote: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                  />
+                </div>
+
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={savePkg}
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#ff6b19] hover:bg-[#e85a0c] text-white text-xs font-bold disabled:opacity-50"
+                  >
+                    <Save size={14} />
+                    Lưu gói lắp trọn gói
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

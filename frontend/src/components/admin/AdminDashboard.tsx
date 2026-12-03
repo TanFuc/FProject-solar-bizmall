@@ -11,6 +11,7 @@ import { AccountEditor } from '@/components/admin/AccountEditor';
 import { NavigationEditor } from '@/components/admin/NavigationEditor';
 import { KeywordResearch } from '@/components/admin/KeywordResearch';
 import { AssistantConfigManager } from '@/components/admin/AssistantConfigManager';
+import { BrandAndPackageManager } from '@/components/admin/BrandAndPackageManager';
 import Image from 'next/image';
 import { replaceDocument } from '@/lib/api/content-body';
 import { RichContentEditor } from '@/components/admin/RichContentEditor';
@@ -266,7 +267,7 @@ const TAB_TITLES: Record<string, string> = {
   settings: 'CMS Cache & Trạng Thái',
 };
 
-export default function AdminDashboard({ section }: { section?: "about" | "media" | "banner" | "account" | "seo" | "navigation" | "assistant" }) {
+export default function AdminDashboard({ section }: { section?: "about" | "media" | "banner" | "account" | "seo" | "navigation" | "assistant" | "brands" | "packages" }) {
   const [checkingSession, setCheckingSession] = useState(true);
   const [token, setToken] = useState<string | null>(null);
   const [email, setEmail] = useState('admin@bmsolar.vn');
@@ -333,6 +334,8 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
 
   // 5. PRODUCTS STATE
   const [products, setProducts] = useState<ProductCard[]>(fallbackProducts);
+  const [catalogCategories, setCatalogCategories] = useState<Array<{ id: string; slug: string; name: string }>>([]);
+  const [catalogBrands, setCatalogBrands] = useState<Array<{ id: string; slug: string; name: string }>>([]);
   const [searchProduct, setSearchProduct] = useState('');
   const [productCategoryFilter, setProductCategoryFilter] = useState('all');
   const [productStatusFilter, setProductStatusFilter] = useState('all');
@@ -504,9 +507,25 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const fetchProductsList = async (jwtToken?: string) => {
     try {
       const tok = jwtToken || token || (await ensureValidToken());
-      const res = await fetchAdminProducts(tok);
+      const [res, catRes, brandRes] = await Promise.all([
+        fetchAdminProducts(tok),
+        fetch(API_BASE_URL + '/admin/product-categories', {
+          headers: { Authorization: `Bearer ${tok}` },
+        }).catch(() => null),
+        fetch(API_BASE_URL + '/admin/brands', {
+          headers: { Authorization: `Bearer ${tok}` },
+        }).catch(() => null),
+      ]);
       if (res && Array.isArray(res.data)) {
         setProducts(res.data);
+      }
+      if (catRes && catRes.ok) {
+        const catJson = await catRes.json();
+        if (Array.isArray(catJson.data)) setCatalogCategories(catJson.data);
+      }
+      if (brandRes && brandRes.ok) {
+        const brandJson = await brandRes.json();
+        if (Array.isArray(brandJson.data)) setCatalogBrands(brandJson.data);
       }
     } catch {
       try {
@@ -1364,12 +1383,12 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       warrantyYears: 12,
       tier: 'Tier 1 Bloomberg',
       priceEstimate: 'Liên hệ báo giá tốt nhất',
-      category: {
+      category: catalogCategories[0] ?? {
         id: 'cat_panels',
-        name: 'Tấm Pin Năng Lượng',
+        name: 'Tấm Pin NLMT',
         slug: 'tam-pin-nang-luong',
       },
-      brand: {
+      brand: catalogBrands[0] ?? {
         id: 'brand_cs',
         name: 'Canadian Solar',
         slug: 'canadian-solar',
@@ -1875,7 +1894,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
               <span className="font-medium text-white/50">Hệ Thống</span>
               <span className="text-white/30">/</span>
               <span className="font-bold text-white bg-white/10 border border-white/15 px-3 py-1 rounded-lg backdrop-blur-xs shadow-xs">
-                {section === 'assistant' ? 'Trợ lý BM SOLAR' : section === 'navigation' ? 'Menu đầu trang' : section === 'seo' ? 'Từ khóa & hashtag' : section === 'account' ? 'Tài khoản của tôi' : section === 'banner' ? 'Banner trang chủ' : section === 'about' ? 'Giới thiệu' : section === 'media' ? 'Ảnh & nội dung' : TAB_TITLES[activeTab]}
+                {section === 'brands' ? 'Thương hiệu & Logo' : section === 'packages' ? 'Gói Trọn Gói (Hóa đơn)' : section === 'assistant' ? 'Trợ lý BM SOLAR' : section === 'navigation' ? 'Menu đầu trang' : section === 'seo' ? 'Từ khóa & hashtag' : section === 'account' ? 'Tài khoản của tôi' : section === 'banner' ? 'Banner trang chủ' : section === 'about' ? 'Giới thiệu' : section === 'media' ? 'Ảnh & nội dung' : TAB_TITLES[activeTab]}
               </span>
             </div>
           </div>
@@ -2162,7 +2181,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
 
         {/* CONTENT BODY */}
         <main className="min-w-0 flex-1 overflow-y-auto bg-slate-50 p-4 md:p-6">
-          {section === 'assistant' ? <AssistantConfigManager getToken={ensureValidToken} /> : section === 'navigation' ? <NavigationEditor getToken={ensureValidToken} /> : section === 'seo' ? <KeywordResearch getToken={ensureValidToken} /> :
+          {section === 'brands' ? <BrandAndPackageManager getToken={ensureValidToken} initialMode="brands" /> : section === 'packages' ? <BrandAndPackageManager getToken={ensureValidToken} initialMode="packages" /> : section === 'assistant' ? <AssistantConfigManager getToken={ensureValidToken} /> : section === 'navigation' ? <NavigationEditor getToken={ensureValidToken} /> : section === 'seo' ? <KeywordResearch getToken={ensureValidToken} /> :
             section === 'account' ? <AccountEditor getToken={ensureValidToken} onSaved={profile => setEmail(profile.email)} /> :
             section === 'banner' ? <HomeBannerEditor getToken={ensureValidToken} /> :
             section && <MediaManager key={section} aboutOnly={section === "about"} token={token} />}
@@ -3403,10 +3422,20 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                     className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-primary"
                   >
                     <option value="all">Tất cả danh mục</option>
-                    <option value="tam-pin-nang-luong">Tấm Pin Năng Lượng</option>
-                    <option value="bien-tan-inverter">Biến Tần Inverter</option>
-                    <option value="pin-luu-tru-bess">Pin Lưu Trữ BESS</option>
-                    <option value="tram-sac-xe-dien-ev">Trạm Sạc Xe Điện</option>
+                    {catalogCategories.length > 0 ? (
+                      catalogCategories.map((c) => (
+                        <option key={c.id} value={c.slug}>{c.name}</option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="tam-pin-nang-luong">Tấm Pin NLMT</option>
+                        <option value="bien-tan-inverter">Inverter - Biến Tần</option>
+                        <option value="pin-luu-tru-bess">Lithium - Lưu Trữ</option>
+                        <option value="all-in-one-dong-bo">All In One - Đồng Bộ</option>
+                        <option value="bess-luu-tru-lon">BESS - Lưu Trữ Lớn</option>
+                        <option value="phu-kien-solar">Phụ Kiện Solar</option>
+                      </>
+                    )}
                   </select>
 
                   <select
@@ -4245,42 +4274,79 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Danh Mục Thiết Bị</label>
                   <select
-                    value={editingProduct.category?.slug || 'tam-pin-nang-luong'}
+                    value={editingProduct.category?.id || editingProduct.category?.slug || ''}
                     onChange={(e) => {
-                      const slug = e.target.value;
-                      const catNames: Record<string, string> = {
-                        'tam-pin-nang-luong': 'Tấm Pin Năng Lượng',
-                        'bien-tan-inverter': 'Biến Tần Inverter',
-                        'pin-luu-tru-bess': 'Pin Lưu Trữ BESS',
-                        'tram-sac-xe-dien-ev': 'Trạm Sạc Xe Điện',
-                      };
-                      setEditingProduct({
-                        ...editingProduct,
-                        category: { slug, name: catNames[slug] || 'Khác' },
-                      });
+                      const val = e.target.value;
+                      const found = catalogCategories.find((c) => c.id === val || c.slug === val);
+                      if (found) {
+                        setEditingProduct({
+                          ...editingProduct,
+                          category: { id: found.id, slug: found.slug, name: found.name },
+                        });
+                      } else {
+                        setEditingProduct({
+                          ...editingProduct,
+                          category: { slug: val, name: val },
+                        });
+                      }
                     }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary bg-white"
                   >
-                    <option value="tam-pin-nang-luong">Tấm Pin Năng Lượng</option>
-                    <option value="bien-tan-inverter">Biến Tần Inverter</option>
-                    <option value="pin-luu-tru-bess">Pin Lưu Trữ BESS</option>
-                    <option value="tram-sac-xe-dien-ev">Trạm Sạc Xe Điện</option>
+                    {catalogCategories.length > 0 ? (
+                      catalogCategories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="tam-pin-nang-luong">Tấm Pin NLMT</option>
+                        <option value="bien-tan-inverter">Inverter - Biến Tần</option>
+                        <option value="pin-luu-tru-bess">Lithium - Lưu Trữ</option>
+                        <option value="all-in-one-dong-bo">All In One - Đồng Bộ</option>
+                        <option value="bess-luu-tru-lon">BESS - Lưu Trữ Lớn</option>
+                        <option value="phu-kien-solar">Phụ Kiện Solar</option>
+                      </>
+                    )}
                   </select>
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Hãng Sản Xuất (Brand)</label>
-                  <input
-                    type="text"
-                    value={editingProduct.brand?.name || 'BM SOLAR'}
-                    onChange={(e) =>
-                      setEditingProduct({
-                        ...editingProduct,
-                        brand: { id: `brand_${Date.now()}`, name: e.target.value, slug: e.target.value.toLowerCase().replace(/\s+/g, '-') },
-                      })
-                    }
-                    placeholder="Canadian Solar, Deye, Dyness..."
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                  />
+                  {catalogBrands.length > 0 ? (
+                    <select
+                      value={editingProduct.brand?.id || ''}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        const found = catalogBrands.find((b) => b.id === val);
+                        setEditingProduct({
+                          ...editingProduct,
+                          brand: found ? { id: found.id, name: found.name, slug: found.slug } : undefined,
+                          brandName: found?.name || '',
+                        });
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary bg-white"
+                    >
+                      <option value="">-- Chọn thương hiệu chính hãng --</option>
+                      {catalogBrands.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      value={editingProduct.brand?.name || 'BM SOLAR'}
+                      onChange={(e) =>
+                        setEditingProduct({
+                          ...editingProduct,
+                          brand: { id: `brand_${Date.now()}`, name: e.target.value, slug: e.target.value.toLowerCase().replace(/\s+/g, '-') },
+                        })
+                      }
+                      placeholder="Canadian Solar, Deye, Dyness..."
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    />
+                  )}
                 </div>
               </div>
 
