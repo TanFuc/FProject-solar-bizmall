@@ -560,7 +560,13 @@ func seedAll(db *gorm.DB, adminEmail, adminPassword string, demoAccounts bool) e
 		}
 	}
 
-	return SeedAssistantConfigs(db)
+	if err := SeedAssistantConfigs(db); err != nil {
+		return err
+	}
+	if err := SeedFullBrandCatalog(db); err != nil {
+		return err
+	}
+	return SeedTurnkeyPackages(db)
 }
 
 func strPtr(s string) *string {

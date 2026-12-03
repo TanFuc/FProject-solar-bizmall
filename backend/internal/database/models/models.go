@@ -186,6 +186,12 @@ type Brand struct {
 	Slug        string    `gorm:"size:100;not null;uniqueIndex" json:"slug"`
 	Name        string    `gorm:"size:150;not null" json:"name"`
 	LogoMediaID *string   `gorm:"size:26" json:"logoMediaId"`
+	LogoURL     *string   `gorm:"size:500" json:"logoUrl,omitempty"`
+	Origin      string    `gorm:"size:80;not null;default:''" json:"origin"`
+	FoundedYear string    `gorm:"size:32;not null;default:''" json:"foundedYear"`
+	Revenue     string    `gorm:"size:80;not null;default:''" json:"revenue"`
+	Markets     string    `gorm:"size:100;not null;default:''" json:"markets"`
+	IsEuropean  bool      `gorm:"not null;default:false" json:"isEuropean"`
 	Description *string   `gorm:"type:text" json:"description"`
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`

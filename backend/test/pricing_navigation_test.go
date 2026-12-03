@@ -44,7 +44,7 @@ func TestPricingSeedAndHeaderEditing(t *testing.T) {
 	}
 	const directory = "/gia-thiet-bi/danh-muc/"
 	var reference models.NavigationItem
-	if err := db.First(&reference, "label = ?", "AIKO Solar").Error; err != nil {
+	if err := db.First(&reference, "label = ? AND target_ref LIKE ?", "AIKO Solar", directory+"%").Error; err != nil {
 		t.Fatal(err)
 	}
 	var stellar models.NavigationItem

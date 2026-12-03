@@ -38,6 +38,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	r.Get("/public/audiences", h.GetPublicAudiences)
 	r.Get("/public/products", h.ListPublicProducts)
 	r.Get("/public/products/{slug}", h.GetPublicProductDetail)
+	r.Get("/public/turnkey-packages", h.GetPublicTurnkeyPackages)
 
 	// Admin catalog routes
 	r.Group(func(pr chi.Router) {
@@ -54,6 +55,12 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 		pr.Post("/admin/brands", h.AdminCreateBrand)
 		pr.Put("/admin/brands/{id}", h.AdminUpdateBrand)
 		pr.Delete("/admin/brands/{id}", h.AdminDeleteBrand)
+
+		// Turnkey Packages
+		pr.Get("/admin/turnkey-packages", h.AdminListTurnkeyPackages)
+		pr.Post("/admin/turnkey-packages", h.AdminCreateTurnkeyPackage)
+		pr.Put("/admin/turnkey-packages/{id}", h.AdminUpdateTurnkeyPackage)
+		pr.Delete("/admin/turnkey-packages/{id}", h.AdminDeleteTurnkeyPackage)
 
 		// Products
 		pr.Get("/admin/products", h.AdminListProducts)
@@ -457,6 +464,14 @@ func (h *Handler) AdminDeleteCategory(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) AdminListBrands(w http.ResponseWriter, r *http.Request) {
 	var brands []models.Brand
 	h.db.Order("name asc").Find(&brands)
+
+	for i := range brands {
+		if (brands[i].LogoURL == nil || strings.TrimSpace(*brands[i].LogoURL) == "") && brands[i].LogoMediaID != nil {
+			if resolved, err := media.ResolvePublicURL(h.db, h.cfg, *brands[i].LogoMediaID); err == nil && resolved != "" {
+				brands[i].LogoURL = &resolved
+			}
+		}
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": brands})
@@ -896,18 +911,26 @@ func (h *Handler) AdminUnpublishProduct(w http.ResponseWriter, r *http.Request) 
 }
 
 type BrandPublicDTO struct {
-	ID      string `json:"id"`
-	Slug    string `json:"slug"`
-	Name    string `json:"name"`
-	LogoURL string `json:"logoUrl,omitempty"`
+	ID           string `json:"id"`
+	Slug         string `json:"slug"`
+	Name         string `json:"name"`
+	LogoURL      string `json:"logoUrl,omitempty"`
+	Origin       string `json:"origin,omitempty"`
+	FoundedYear  string `json:"foundedYear,omitempty"`
+	Revenue      string `json:"revenue,omitempty"`
+	Markets      string `json:"markets,omitempty"`
+	IsEuropean   bool   `json:"isEuropean,omitempty"`
+	Description  string `json:"description,omitempty"`
+	ProductCount int64  `json:"productCount,omitempty"`
 }
 
 func (h *Handler) GetPublicBrands(w http.ResponseWriter, r *http.Request) {
+	categorySlug := strings.TrimSpace(r.URL.Query().Get("category"))
 	query := h.db.Model(&models.Brand{})
-	if category := strings.TrimSpace(r.URL.Query().Get("category")); category != "" {
+	if categorySlug != "" {
 		published := h.db.Model(&models.Product{}).Select("brand_id").
 			Joins("JOIN product_categories ON product_categories.id = products.category_id").
-			Where("products.status = ? AND product_categories.status = ? AND product_categories.slug = ?", "published", "published", category)
+			Where("products.status = ? AND product_categories.status = ? AND product_categories.slug = ?", "published", "published", categorySlug)
 		query = query.Where("brands.id IN (?)", published)
 	}
 	var rows []models.Brand
@@ -917,16 +940,43 @@ func (h *Handler) GetPublicBrands(w http.ResponseWriter, r *http.Request) {
 	}
 	result := make([]BrandPublicDTO, 0, len(rows))
 	for _, row := range rows {
-		url := ""
-		if row.LogoMediaID != nil {
+		logoURL := ""
+		if row.LogoURL != nil && strings.TrimSpace(*row.LogoURL) != "" {
+			logoURL = strings.TrimSpace(*row.LogoURL)
+		}
+		if logoURL == "" && row.LogoMediaID != nil {
 			resolved, err := media.ResolvePublicURL(h.db, h.cfg, *row.LogoMediaID)
 			if err != nil {
 				errors.WriteJSON(w, r, errors.Internal("Failed to resolve brand logo"))
 				return
 			}
-			url = resolved
+			logoURL = resolved
 		}
-		result = append(result, BrandPublicDTO{ID: row.ID, Slug: row.Slug, Name: row.Name, LogoURL: url})
+		var count int64
+		cntQ := h.db.Model(&models.Product{}).Where("brand_id = ? AND status = ?", row.ID, "published")
+		if categorySlug != "" {
+			cntQ = cntQ.Joins("JOIN product_categories ON product_categories.id = products.category_id").
+				Where("product_categories.slug = ?", categorySlug)
+		}
+		cntQ.Count(&count)
+
+		desc := ""
+		if row.Description != nil {
+			desc = *row.Description
+		}
+		result = append(result, BrandPublicDTO{
+			ID:           row.ID,
+			Slug:         row.Slug,
+			Name:         row.Name,
+			LogoURL:      logoURL,
+			Origin:       row.Origin,
+			FoundedYear:  row.FoundedYear,
+			Revenue:      row.Revenue,
+			Markets:      row.Markets,
+			IsEuropean:   row.IsEuropean,
+			Description:  desc,
+			ProductCount: count,
+		})
 	}
 	w.Header().Set("Content-Type", "application/json")
 	if err := json.NewEncoder(w).Encode(struct {
