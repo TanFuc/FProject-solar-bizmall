@@ -51,6 +51,8 @@ export function SolarAssistantWidget() {
   const [selectedFaqId, setSelectedFaqId] = useState<string | null>(null);
   const [bubbleVisible, setBubbleVisible] = useState(false);
   const [typedLength, setTypedLength] = useState(0);
+  const [answerThinking, setAnswerThinking] = useState(false);
+  const [answerTypedLength, setAnswerTypedLength] = useState(0);
   const [reducedMotion, setReducedMotion] = useState(false);
 
   // Draggable orb position (null = default CSS position ~3cm raised on bottom-left)
@@ -59,6 +61,7 @@ export function SolarAssistantWidget() {
   const [viewport, setViewport] = useState<{ w: number; h: number }>({ w: 1280, h: 800 });
 
   const launcherRef = useRef<HTMLButtonElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const seenPathsRef = useRef<Set<string>>(new Set());
   const dragRef = useRef<{
     active: boolean;
@@ -180,7 +183,7 @@ export function SolarAssistantWidget() {
     return () => controller.abort();
   }, [normalizedPath, locale, reducedMotion]);
 
-  // Typing animation for intro bubble
+  // Natural conversational typing animation for intro bubble (1 char at a time with punctuation pause)
   useEffect(() => {
     const intro = config?.intro || '';
     if (!bubbleVisible || !intro) return;
@@ -190,11 +193,64 @@ export function SolarAssistantWidget() {
     }
     if (typedLength >= intro.length) return;
 
+    const currentChar = intro[typedLength] || '';
+    const isPause = '.!?,;:'.includes(currentChar);
+    const delay = isPause ? 140 : 34;
+
     const timer = window.setTimeout(() => {
-      setTypedLength((prev) => Math.min(intro.length, prev + 2));
-    }, 24);
+      setTypedLength((prev) => Math.min(intro.length, prev + 1));
+    }, delay);
     return () => window.clearTimeout(timer);
   }, [bubbleVisible, config?.intro, config?.typingEnabled, typedLength, isOpen, reducedMotion]);
+
+  // Natural AI conversational streaming for selected FAQ answer (brief thinking dots -> progressive typing)
+  const activeAnswerText =
+    selectedFaqId && config
+      ? config.faqs.find((f) => f.id === selectedFaqId)?.answer || ''
+      : '';
+
+  useEffect(() => {
+    if (!selectedFaqId || !activeAnswerText) {
+      setAnswerThinking(false);
+      setAnswerTypedLength(0);
+      return;
+    }
+    if (reducedMotion) {
+      setAnswerThinking(false);
+      setAnswerTypedLength(activeAnswerText.length);
+      return;
+    }
+    setAnswerThinking(true);
+    setAnswerTypedLength(0);
+    const thinkTimer = window.setTimeout(() => {
+      setAnswerThinking(false);
+    }, 300);
+    return () => window.clearTimeout(thinkTimer);
+  }, [selectedFaqId, activeAnswerText, reducedMotion]);
+
+  useEffect(() => {
+    if (!selectedFaqId || !activeAnswerText || answerThinking || reducedMotion) return;
+    if (answerTypedLength >= activeAnswerText.length) return;
+
+    const currentChar = activeAnswerText[answerTypedLength] || '';
+    const isSentenceEnd = '.!?\n'.includes(currentChar);
+    const isClauseEnd = ',;:'.includes(currentChar);
+    const step = activeAnswerText.length > 320 ? 2 : 1;
+    const delay = isSentenceEnd ? 110 : isClauseEnd ? 55 : 20;
+
+    const timer = window.setTimeout(() => {
+      setAnswerTypedLength((prev) => Math.min(activeAnswerText.length, prev + step));
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [selectedFaqId, activeAnswerText, answerThinking, answerTypedLength, reducedMotion]);
+
+  // Gently keep drawer scrolled to bottom while AI is speaking
+  useEffect(() => {
+    if (!selectedFaqId || !bodyRef.current) return;
+    if (answerThinking || answerTypedLength < activeAnswerText.length) {
+      bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
+    }
+  }, [selectedFaqId, answerThinking, answerTypedLength, activeAnswerText.length]);
 
   // Start auto-dismiss countdown ONLY after typing completes
   useEffect(() => {
@@ -412,7 +468,7 @@ export function SolarAssistantWidget() {
             </button>
           </header>
 
-          <div className="solar-assistant-body">
+          <div ref={bodyRef} className="solar-assistant-body">
             {introText && !selectedFaq && (
               <div className="solar-assistant-intro-card">
                 <p>{introText}</p>
@@ -435,56 +491,98 @@ export function SolarAssistantWidget() {
                   <span>{selectedFaq.question}</span>
                 </div>
 
-                <div className="solar-assistant-a-card">
-                  {selectedFaq.answer.split('\n').map((line, idx) =>
-                    line.trim() ? <p key={idx}>{line}</p> : <br key={idx} />
-                  )}
+                {(() => {
+                  const isAnswerStreaming =
+                    answerThinking || (!reducedMotion && answerTypedLength < selectedFaq.answer.length);
+                  const shownAnswer = reducedMotion
+                    ? selectedFaq.answer
+                    : selectedFaq.answer.slice(0, answerTypedLength);
 
-                  {selectedFaq.action && (
-                    <div className="solar-assistant-cta-wrap">
-                      {selectedFaq.action.type === 'open_consultation' ? (
-                        <button
-                          type="button"
-                          onClick={() => handleConsultationAction(selectedFaq)}
-                          className="solar-assistant-cta-btn"
-                        >
-                          <span>{selectedFaq.action.label}</span>
-                          <ArrowRight size={15} aria-hidden="true" />
-                        </button>
-                      ) : selectedFaq.action.url ? (
-                        <Link
-                          href={selectedFaq.action.url}
-                          onClick={() => setIsOpen(false)}
-                          className="solar-assistant-cta-btn"
-                        >
-                          <span>{selectedFaq.action.label}</span>
-                          <ArrowRight size={15} aria-hidden="true" />
-                        </Link>
-                      ) : null}
-                    </div>
-                  )}
-                </div>
+                  return (
+                    <>
+                      <div
+                        className="solar-assistant-a-card"
+                        onClick={() => {
+                          if (isAnswerStreaming) {
+                            setAnswerThinking(false);
+                            setAnswerTypedLength(selectedFaq.answer.length);
+                          }
+                        }}
+                        title={isAnswerStreaming ? (isEnglish ? 'Click to show full answer' : 'Bấm để hiện nhanh toàn bộ') : undefined}
+                      >
+                        <span className="sr-only">{selectedFaq.answer}</span>
+                        {answerThinking ? (
+                          <div className="solar-assistant-thinking" aria-hidden="true">
+                            <span />
+                            <span />
+                            <span />
+                          </div>
+                        ) : (
+                          <div aria-hidden="true">
+                            {shownAnswer.split('\n').map((line, idx, arr) => {
+                              const isLast = idx === arr.length - 1;
+                              return line.trim() ? (
+                                <p key={idx}>
+                                  {line}
+                                  {isLast && isAnswerStreaming && (
+                                    <span className="solar-assistant-caret" />
+                                  )}
+                                </p>
+                              ) : (
+                                <br key={idx} />
+                              );
+                            })}
+                          </div>
+                        )}
 
-                {config.faqs.length > 1 && (
-                  <div className="solar-assistant-followups">
-                    <span>{isEnglish ? 'Related questions' : 'Câu hỏi liên quan'}</span>
-                    <div>
-                      {config.faqs
-                        .filter((f) => f.id !== selectedFaq.id)
-                        .slice(0, 3)
-                        .map((item) => (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => setSelectedFaqId(item.id)}
-                          >
-                            <span>{item.question}</span>
-                            <ChevronRight size={14} aria-hidden="true" />
-                          </button>
-                        ))}
-                    </div>
-                  </div>
-                )}
+                        {selectedFaq.action && !isAnswerStreaming && (
+                          <div className="solar-assistant-cta-wrap solar-assistant-fade-in">
+                            {selectedFaq.action.type === 'open_consultation' ? (
+                              <button
+                                type="button"
+                                onClick={() => handleConsultationAction(selectedFaq)}
+                                className="solar-assistant-cta-btn"
+                              >
+                                <span>{selectedFaq.action.label}</span>
+                                <ArrowRight size={15} aria-hidden="true" />
+                              </button>
+                            ) : selectedFaq.action.url ? (
+                              <Link
+                                href={selectedFaq.action.url}
+                                onClick={() => setIsOpen(false)}
+                                className="solar-assistant-cta-btn"
+                              >
+                                <span>{selectedFaq.action.label}</span>
+                                <ArrowRight size={15} aria-hidden="true" />
+                              </Link>
+                            ) : null}
+                          </div>
+                        )}
+                      </div>
+
+                      {config.faqs.length > 1 && !isAnswerStreaming && (
+                        <div className="solar-assistant-followups solar-assistant-fade-in">
+                          <span>{isEnglish ? 'Related questions' : 'Câu hỏi liên quan'}</span>
+                          <div>
+                            {config.faqs
+                              .filter((f) => f.id !== selectedFaq.id)
+                              .slice(0, 3)
+                              .map((item) => (
+                                <button
+                                  key={item.id}
+                                  type="button"
+                                  onClick={() => setSelectedFaqId(item.id)}
+                                >
+                                  <span>{item.question}</span>
+                                  <ChevronRight size={14} aria-hidden="true" />
+                                </button>
+                              ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             ) : (
               <div className="solar-assistant-faq-list" role="list">
@@ -546,7 +644,12 @@ export function SolarAssistantWidget() {
               onClick={handleToggleOpen}
               className="solar-assistant-bubble-trigger"
             >
-              <span aria-hidden="true">{visibleIntro}</span>
+              <span aria-hidden="true">
+                {visibleIntro}
+                {typedLength < introText.length && !reducedMotion && config.typingEnabled && (
+                  <span className="solar-assistant-caret" />
+                )}
+              </span>
             </button>
             <button
               type="button"
