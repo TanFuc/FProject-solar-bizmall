@@ -24,6 +24,32 @@ function normalizeClientPath(raw: string): string {
   return clean;
 }
 
+function friendlyContextLabel(
+  path: string,
+  english: boolean
+): string {
+  const map: Record<string, [string, string]> = {
+    '/': ['Hướng dẫn nhanh BM SOLAR', 'BM SOLAR Quick Guide'],
+    '/gia-lap-tron-goi': ['Giải pháp & Giá trọn gói', 'Turnkey Solar Guide'],
+    '/gia-lap-tron-goi/ho-gia-dinh': ['Giải pháp Hộ gia đình', 'Residential Solar'],
+    '/gia-lap-tron-goi/doanh-nghiep': ['Giải pháp Doanh nghiệp', 'Commercial Solar'],
+    '/gia-lap-tron-goi/nha-xuong': ['Giải pháp Nhà xưởng', 'Industrial Solar'],
+    '/gia-lap-tron-goi/bom-nuoc-nang-luong-mat-troi': ['Bơm nước NLMT', 'Solar Pumping'],
+    '/gia-lap-tron-goi/van-hanh-va-bao-tri': ['Vận hành & Bảo trì O&M', 'O&M Services'],
+    '/gia-lap-tron-goi/ve-sinh-va-kiem-tra': ['Vệ sinh & Kiểm tra', 'Cleaning & Audit'],
+    '/san-pham': ['Thiết bị điện mặt trời', 'Solar Equipment'],
+    '/dia-diem': ['Hệ thống BM SOLAR', 'BM SOLAR Network'],
+    '/gioi-thieu': ['Về BM SOLAR', 'About BM SOLAR'],
+    '/tin-tuc': ['Tin tức sự kiện', 'News & Events'],
+    '/lien-he': ['Tư vấn & Liên hệ', 'Support & Contact'],
+    '/giai-phap': ['Giải pháp đồng bộ', 'Solar Solutions'],
+    '/du-an': ['Dự án tiêu biểu', 'Featured Projects'],
+  };
+  const found = map[path];
+  if (found) return english ? found[1] : found[0];
+  return english ? 'BM SOLAR Quick Guide' : 'Hướng dẫn nhanh BM SOLAR';
+}
+
 function clampPosition(x: number, y: number, vw: number, vh: number): OrbPosition {
   const isMobile = vw < 640;
   const orbSize = isMobile ? 46 : 54;
@@ -400,11 +426,7 @@ export function SolarAssistantWidget() {
 
   const contextBadge = config.productContext
     ? config.productContext.name
-    : config.scope === 'path' && config.resolvedPath !== '/'
-      ? config.resolvedPath
-      : isEnglish
-        ? 'BM SOLAR Guide'
-        : 'Hướng dẫn nhanh BM SOLAR';
+    : friendlyContextLabel(config.resolvedPath, isEnglish);
 
   // Smart flip based on where user dragged the orb
   const isRightSide = pos !== null && pos.x > viewport.w / 2;

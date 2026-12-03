@@ -1013,7 +1013,7 @@ export function AssistantConfigManager({ getToken }: Props) {
                             <div>
                               <p className="text-xs font-extrabold leading-tight">Trợ lý BM SOLAR</p>
                               <p className="text-[10px] text-blue-200">
-                                {targetKind === 'path' ? previewNormalizedPath(targetKey) : targetKind}
+                                Hướng dẫn nhanh BM SOLAR
                               </p>
                             </div>
                           </div>

@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
-import { PricingCatalog, TURNKEY_COMBOS } from './PricingCatalog';
+import { PricingCatalog } from './PricingCatalog';
+import { TURNKEY_COMBOS } from '@/lib/data/turnkey-combos';
 import { PricingProducts } from './PricingProducts';
 import { InstallationEstimate } from './InstallationEstimate';
 import { CmsLongContent } from './CmsLongContent';
