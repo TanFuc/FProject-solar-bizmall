@@ -37,7 +37,7 @@ function renderLinesOrRich(raw: string | undefined, fallbackItems: string[]) {
   const trimmed = (raw || '').trim();
   if (trimmed) {
     if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
-      return <RichDocument value={trimmed} />;
+      return <RichDocument value={trimmed} className="solar-word-prose" />;
     }
     const lines = trimmed
       .split('\n')
@@ -152,7 +152,7 @@ export function ProductDetailTabs({
                 {tabsData.overview ? (
                   renderLinesOrRich(tabsData.overview, [])
                 ) : (
-                  <RichDocument value={description || ''} />
+                  <RichDocument value={description || ''} className="solar-word-prose" />
                 )}
               </div>
             )}

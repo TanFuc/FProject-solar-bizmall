@@ -9,8 +9,7 @@ import { getProductBySlug, getProducts, getSiteShell } from '@/lib/api/client';
 import { constructMetadata } from '@/lib/seo/metadata';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { getProductSchema, getBreadcrumbSchema } from '@/lib/seo/structuredData';
-import { Button } from '@/components/ui/Button';
-import { ConsultationFormBlock } from '@/components/blocks/ConsultationFormBlock';
+import { ProductQuoteButton } from '@/components/blocks/ProductQuoteButton';
 import { ProductGallery } from '@/components/blocks/ProductGallery';
 import { mediaSource } from '@/lib/api/content-body';
 import { Award, CheckCircle2, Download, ShieldCheck } from 'lucide-react';
@@ -330,9 +329,10 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
 
               {/* Prominent Quote Request CTA Box */}
               <div className="solar-product-detail-actions">
-                <Button variant="orange" size="lg" href="#tu-van">
-                  {ui('Yêu cầu báo giá', 'Request a quote')}
-                </Button>
+                <ProductQuoteButton
+                  productName={product.name}
+                  label={ui('Yêu cầu báo giá', 'Request a quote')}
+                />
                 {datasheet && (
                   <a href={datasheet} className="solar-product-datasheet" target="_blank" rel="noopener noreferrer">
                     <Download size={18} aria-hidden="true" />
@@ -400,14 +400,6 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
           />
         </div>
       </div>
-
-      <ConsultationFormBlock
-        headline={ui('Nhận báo giá cho', 'Request a quote for') + ' ' + product.name}
-        subheading={ui(
-          'Để lại thông tin để nhân viên kinh doanh BM SOLAR gửi bảng báo giá chi tiết và hỗ trợ kỹ thuật.',
-          'Leave your details so BM SOLAR can send a quote and provide technical advice.'
-        )}
-      />
     </div>
   );
 }

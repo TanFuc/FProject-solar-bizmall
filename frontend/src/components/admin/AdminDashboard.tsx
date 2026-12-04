@@ -352,6 +352,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const [quickBrandLogoId, setQuickBrandLogoId] = useState<string | undefined>(undefined);
   const [savingQuickBrand, setSavingQuickBrand] = useState(false);
   const [quickBrandError, setQuickBrandError] = useState('');
+  const [activeProductTabEditor, setActiveProductTabEditor] = useState<'overview' | 'certificates' | 'policy' | 'documents'>('overview');
   const [searchProduct, setSearchProduct] = useState('');
   const [productCategoryFilter, setProductCategoryFilter] = useState('all');
   const [productStatusFilter, setProductStatusFilter] = useState('all');
@@ -4907,68 +4908,64 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 />
               </div>
 
-              {/* 4 Admin-CRUDable Product Detail Tabs: Tổng quan | Chứng chỉ | Chính sách | Tài liệu */}
+              {/* 4 Admin-CRUDable Word-like Product Detail Tabs: Tổng quan | Chứng chỉ | Chính sách | Tài liệu */}
               {(() => {
                 let parsedTabs: { overview?: string; certificates?: string; policy?: string; documents?: string } = {};
                 try {
                   if (editingProduct.tabsJson) parsedTabs = JSON.parse(editingProduct.tabsJson);
                 } catch {}
-                const updateTab = (field: 'overview' | 'certificates' | 'policy' | 'documents', val: string) => {
-                  const next = { ...parsedTabs, [field]: val };
+                const updateTabDoc = (
+                  field: 'overview' | 'certificates' | 'policy' | 'documents',
+                  doc: unknown
+                ) => {
+                  const next = { ...parsedTabs, [field]: JSON.stringify(doc) };
                   setEditingProduct((current) => current && ({ ...current, tabsJson: JSON.stringify(next) }));
                 };
+                const tabDefs: Array<{ key: 'overview' | 'certificates' | 'policy' | 'documents'; label: string }> = [
+                  { key: 'overview', label: '1. Tổng quan' },
+                  { key: 'certificates', label: '2. Chứng chỉ' },
+                  { key: 'policy', label: '3. Chính sách' },
+                  { key: 'documents', label: '4. Tài liệu' },
+                ];
                 return (
                   <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 space-y-3">
-                    <div>
-                      <h4 className="text-xs font-extrabold uppercase text-[#0D2E63]">
-                        4 Ô Nội Dung Chi Tiết Thiết Bị (Tổng quan · Chứng chỉ · Chính sách · Tài liệu)
-                      </h4>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Mỗi dòng sẽ hiển thị thành một ý gạch đầu dòng rõ ràng ngoài trang chi tiết sản phẩm. Để trống sẽ dùng chuẩn mặc định BM SOLAR.
-                      </p>
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">1. Tổng quan</label>
-                        <textarea
-                          rows={3}
-                          value={parsedTabs.overview || ''}
-                          onChange={(e) => updateTab('overview', e.target.value)}
-                          placeholder="Điểm nổi bật về hiệu suất, công nghệ, ứng dụng thực tế..."
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">2. Chứng chỉ</label>
-                        <textarea
-                          rows={3}
-                          value={parsedTabs.certificates || ''}
-                          onChange={(e) => updateTab('certificates', e.target.value)}
-                          placeholder="VD: Đạt chuẩn IEC 61215, IEC 61730, TUV Rheinland, CE, đầy đủ CO/CQ..."
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">3. Chính sách</label>
-                        <textarea
-                          rows={3}
-                          value={parsedTabs.policy || ''}
-                          onChange={(e) => updateTab('policy', e.target.value)}
-                          placeholder="VD: Bảo hành 15 năm vật lý, 30 năm hiệu suất, đổi mới lỗi NSX..."
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[11px] font-bold text-slate-700 mb-1">4. Tài liệu</label>
-                        <textarea
-                          rows={3}
-                          value={parsedTabs.documents || ''}
-                          onChange={(e) => updateTab('documents', e.target.value)}
-                          placeholder="Ghi chú tài liệu Datasheet, hướng dẫn lắp đặt, sơ đồ đấu nối..."
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                        />
+                        <h4 className="text-xs font-extrabold uppercase text-[#0D2E63]">
+                          4 Ô Nội Dung Chi Tiết Thiết Bị (Trình soạn thảo Word)
+                        </h4>
+                        <p className="text-[11px] text-slate-500 mt-0.5">
+                          Trình bày tiêu đề, danh sách, bảng ý, chèn ảnh minh họa như Word cho từng mục. Để trống sẽ hiển thị mẫu chuẩn BM SOLAR.
+                        </p>
                       </div>
                     </div>
+                    <div className="flex flex-wrap items-center gap-1.5 border-b border-blue-200/80 pb-2.5">
+                      {tabDefs.map((tab) => {
+                        const isActive = activeProductTabEditor === tab.key;
+                        return (
+                          <button
+                            key={tab.key}
+                            type="button"
+                            onClick={() => setActiveProductTabEditor(tab.key)}
+                            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${
+                              isActive
+                                ? 'bg-[#0D4EA6] text-white shadow-xs'
+                                : 'bg-white text-slate-700 border border-slate-200 hover:bg-blue-50'
+                            }`}
+                          >
+                            {tab.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <RichContentEditor
+                      key={`${editingProduct.id}-${activeProductTabEditor}`}
+                      label={`Nội dung mục: ${tabDefs.find((t) => t.key === activeProductTabEditor)?.label || ''}`}
+                      value={parsedTabs[activeProductTabEditor] || ''}
+                      getToken={ensureValidToken}
+                      documentLayout
+                      onChange={(document) => updateTabDoc(activeProductTabEditor, document)}
+                    />
                   </div>
                 );
               })()}
