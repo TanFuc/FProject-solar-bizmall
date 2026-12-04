@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
@@ -8,24 +8,19 @@ import { NavigationItemTree } from '@/types/bmsolar-api';
 import { useBranch } from '@/lib/contacts/branchContext';
 import { useTranslation } from '@/lib/i18n';
 import { HeaderMenu } from './HeaderMenu';
-import { Menu, Search } from 'lucide-react';
-import { ProductSearchForm, type SearchPreview } from '@/components/ui/ProductSearchForm';
+import { Menu } from 'lucide-react';
 import { MobileDrawer } from './MobileDrawer';
 import { useMobileDrawerState } from './mobileDrawerState';
 import { RouteProgressBar } from '@/components/ui/RouteProgressBar';
 import { TopBar } from './TopBar';
-import { equipmentBrandSuggestions } from '@/lib/utils/equipment-directory';
 
 interface HeaderProps {
-  searchPreview?: SearchPreview;
   brand?: import('@/types/bmsolar-api').SiteShellData['brand'];
   navigation: NavigationItemTree[];
 }
 
-export function Header({ navigation, brand, searchPreview }: HeaderProps) {
+export function Header({ navigation, brand }: HeaderProps) {
   const { isOpen: isDrawerOpen, open: openDrawer, close: closeDrawer } = useMobileDrawerState();
-  const searchInput = useRef<HTMLDivElement>(null);
-  const [searchExpanded, setSearchExpanded] = useState(false);
   const { openConsultationModal } = useBranch();
   const { isEnglish } = useTranslation();
   const pathname = usePathname();
@@ -45,49 +40,13 @@ export function Header({ navigation, brand, searchPreview }: HeaderProps) {
       }
       return item;
     });
-  const searchCategories = [...new Map(navigation.flatMap(group => group.children ?? []).flatMap(item => {
-    if (!item.targetRef?.startsWith('/san-pham?')) return [];
-    const slug = new URLSearchParams(item.targetRef.split('?')[1]).get('category');
-    return slug ? [[slug, { slug, label: item.label, image: item.imageUrl }] as const] : [];
-  })).values()];
-
-  const focusSearch = useCallback(() => {
-    searchInput.current?.querySelector<HTMLInputElement>('input[type=search]')?.focus();
-    setSearchExpanded(true);
-  }, []);
-
-  useEffect(() => {
-    const shortcut = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k' || event.repeat) return;
-      event.preventDefault();
-      focusSearch();
-    };
-    window.addEventListener('keydown', shortcut);
-    return () => window.removeEventListener('keydown', shortcut);
-  }, [focusSearch]);
 
   return (
     <>
       <header className="solar-main-header sticky top-0 z-40 bg-white/95 border-b border-slate-100">
         {/* Global Route Navigation Progress Indicator */}
         <RouteProgressBar />
-        <TopBar>
-          <div ref={searchInput} className="solar-header-search-form"
-            onFocus={() => setSearchExpanded(true)}
-            onClick={event => { if (event.target instanceof HTMLInputElement) setSearchExpanded(true); }}
-            onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSearchExpanded(false); }}
-            onKeyDown={event => {
-              if (event.key !== 'Escape' || !searchExpanded) return;
-              event.preventDefault();
-              searchInput.current?.querySelector<HTMLInputElement>('input[type=search]')?.focus();
-              setSearchExpanded(false);
-            }}>
-            <ProductSearchForm english={isEnglish} id="solar-inline-search" compact
-              suggestions={searchExpanded} initialPreview={searchPreview} categories={searchCategories}
-              brands={equipmentBrandSuggestions(navigation)}
-              onNavigate={() => setSearchExpanded(false)} />
-          </div>
-        </TopBar>
+        <TopBar />
 
         <div className="solar-header-row w-full max-w-[1660px] mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-4">
           {/* Brand Logo: Clean transparent logo from CMS without white box or duplicate text */}
@@ -110,18 +69,8 @@ export function Header({ navigation, brand, searchPreview }: HeaderProps) {
 
           <HeaderMenu items={menu} equipment={navigation.find(item => item.targetRef === '/gia-thiet-bi')} pathname={pathname} english={isEnglish} />
 
-          {/* Right Action: Search icon & Orange CTA Pill */}
+          {/* Right Action: Orange CTA Pill & Mobile Menu Toggle */}
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              aria-controls="solar-inline-search"
-              onClick={focusSearch}
-              className="grid size-11 place-items-center rounded-full text-slate-600 hover:text-brand-primary hover:bg-slate-100 transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary"
-              aria-label={isEnglish ? "Search products" : "Tìm kiếm sản phẩm"}
-            >
-              <Search className="w-4 h-4" />
-            </button>
-
             {/* Orange Consultation Pill CTA */}
             <button
               onClick={() => openConsultationModal('Yêu cầu tư vấn từ Header')}

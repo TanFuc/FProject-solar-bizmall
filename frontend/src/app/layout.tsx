@@ -127,8 +127,7 @@ export default async function RootLayout({
             <SiteMotionOrchestrator />
 
             {/* Main Navigation Header */}
-            <Header navigation={siteShell.navigation} brand={siteShell.brand}
-              searchPreview={preview && { products: preview.data, total: preview.meta.total, english: language === "en" }} />
+            <Header navigation={siteShell.navigation} brand={siteShell.brand} />
 
             {/* Main Content Area */}
             <main className="flex-1 w-full">{children}</main>

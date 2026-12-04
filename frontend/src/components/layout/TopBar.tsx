@@ -7,7 +7,7 @@ import { useTranslation } from '@/lib/i18n';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { Phone, Mail, MapPin, ChevronDown } from 'lucide-react';
 
-export function TopBar({ children }: { children: ReactNode }) {
+export function TopBar({ children }: { children?: ReactNode }) {
   const { branches, activeBranch, setActiveBranchSlug, activeHotline } = useBranch();
   const { isEnglish } = useTranslation();
   const branchLabel = isEnglish ? 'BM SOLAR branches' : 'Hệ thống BM SOLAR';
@@ -26,7 +26,7 @@ export function TopBar({ children }: { children: ReactNode }) {
 
   return (
     <aside
-      aria-label={isEnglish ? 'Branches, search and contact' : 'Chi nhánh, tìm kiếm và liên hệ'}
+      aria-label={isEnglish ? 'Branches and contact' : 'Chi nhánh và liên hệ'}
       className="solar-utility-bar"
     >
       <div className="solar-utility-inner">

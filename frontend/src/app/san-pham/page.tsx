@@ -1,8 +1,24 @@
-import { ProductSearchForm } from '@/components/ui/ProductSearchForm';
 import { SearchBrandSuggestions } from '@/components/ui/SearchBrandSuggestions';
 import { labelsForLocale } from '@/lib/api/localized-page';
 import Link from 'next/link';
-import { ArrowRight, RotateCcw } from 'lucide-react';
+import {
+  ArrowRight,
+  BatteryCharging,
+  Box,
+  Building2,
+  Cpu,
+  Factory,
+  Home,
+  Layers,
+  LayoutGrid,
+  Lightbulb,
+  PackageCheck,
+  PlugZap,
+  RotateCcw,
+  Server,
+  Sun,
+  Wrench,
+} from 'lucide-react';
 import { getProducts, getAudiences, getProductCategories, getBrands, getSiteShell } from '@/lib/api/client';
 import { equipmentBrandSuggestions } from '@/lib/utils/equipment-directory';
 import { resolveBrandLogo } from '@/lib/utils/brand-logos';
@@ -42,20 +58,67 @@ interface Props {
   }>;
 }
 
+function renderCategoryIcon(slug: string, name: string) {
+  const key = `${slug} ${name}`.toLowerCase();
+  if (key.includes('tam-pin') || key.includes('tấm pin') || key.includes('panel')) {
+    return <Sun size={16} aria-hidden="true" />;
+  }
+  if (key.includes('inverter') || key.includes('bien-tan') || key.includes('biến tần')) {
+    return <Cpu size={16} aria-hidden="true" />;
+  }
+  if (key.includes('bess') || key.includes('luu-tru-lon') || key.includes('lưu trữ lớn')) {
+    return <Server size={16} aria-hidden="true" />;
+  }
+  if (key.includes('lithium') || key.includes('pin-luu-tru') || key.includes('ess')) {
+    return <BatteryCharging size={16} aria-hidden="true" />;
+  }
+  if (key.includes('all-in-one') || key.includes('dong-bo') || key.includes('đồng bộ')) {
+    return <Layers size={16} aria-hidden="true" />;
+  }
+  if (key.includes('tram-sac') || key.includes('xe-dien') || key.includes('trạm sạc')) {
+    return <PlugZap size={16} aria-hidden="true" />;
+  }
+  if (key.includes('phu-kien') || key.includes('phụ kiện') || key.includes('khung')) {
+    return <Wrench size={16} aria-hidden="true" />;
+  }
+  if (key.includes('den-nang-luong') || key.includes('đèn')) {
+    return <Lightbulb size={16} aria-hidden="true" />;
+  }
+  if (key.includes('goi-lap-dat') || key.includes('gói lắp đặt')) {
+    return <PackageCheck size={16} aria-hidden="true" />;
+  }
+  return <Box size={16} aria-hidden="true" />;
+}
+
+function renderAudienceIcon(code: string) {
+  switch (code) {
+    case 'household':
+      return <Home size={14} aria-hidden="true" />;
+    case 'business':
+      return <Building2 size={14} aria-hidden="true" />;
+    case 'industrial':
+      return <Factory size={14} aria-hidden="true" />;
+    default:
+      return <LayoutGrid size={14} aria-hidden="true" />;
+  }
+}
+
 export default async function ProductsPage({ searchParams }: Props) {
   const resolvedSearchParams = (await searchParams) || {};
   const page = Math.max(1, Number(resolvedSearchParams.page) || 1);
   const visuals = await getPageVisuals('products');
-  const [listing, categoryRows, audienceRows, brands, translate, searchShell] = await Promise.all([
-    getProducts({ locale: visuals.page.locale,
+  const [listing, allCatalogSample, categoryRows, audienceRows, brands, translate, searchShell] = await Promise.all([
+    getProducts({
+      locale: visuals.page.locale,
       page,
-      pageSize: 12,
+      pageSize: 15,
       category: resolvedSearchParams.category,
       audience: resolvedSearchParams.audience,
       brand: resolvedSearchParams.brand,
       sort: resolvedSearchParams.sort,
       search: resolvedSearchParams.q,
     }),
+    getProducts({ locale: visuals.page.locale, page: 1, pageSize: 100 }),
     getProductCategories(),
     getAudiences(),
     getBrands(resolvedSearchParams.category),
@@ -63,22 +126,35 @@ export default async function ProductsPage({ searchParams }: Props) {
     resolvedSearchParams.q?.trim() ? getSiteShell(visuals.page.locale) : undefined,
   ]);
 
-  const allCategories = categoryRows.map(item => ({ ...item, name: translate(item.name) }));
-  const audiences = audienceRows.map(item => ({ ...item, label: translate(item.label), description: item.description && translate(item.description) }));
-  const visibleBrands = (brands || []).flatMap(brand => {
+  const categoryCounts = new Map<string, number>();
+  for (const item of allCatalogSample.data) {
+    const slug = item.category?.slug;
+    if (slug) {
+      categoryCounts.set(slug, (categoryCounts.get(slug) || 0) + 1);
+    }
+  }
+
+  const allCategories = categoryRows
+    .map((item) => ({
+      ...item,
+      name: translate(item.name),
+      count: categoryCounts.get(item.slug) || 0,
+    }))
+    .filter((item) => item.count > 0 || item.slug === resolvedSearchParams.category);
+
+  const audiences = audienceRows.map((item) => ({
+    ...item,
+    label: translate(item.label),
+    description: item.description && translate(item.description),
+  }));
+
+  const visibleBrands = (brands || []).flatMap((brand) => {
     const logo = resolveBrandLogo(brand.name, brand.logoUrl);
     return logo ? [{ ...brand, logoUrl: logo }] : [];
   });
-  const copy = visuals.copy;
-  const ui = (vi: string, en: string) => visuals.page.locale === "en-US" ? en : vi;
 
-  const block = visuals.page.blocks.find((b) => b.type === 'categoryShowcase');
-  const ids = Array.isArray(block?.data.categoryIds)
-    ? block.data.categoryIds.filter((v): v is string => typeof v === 'string')
-    : [];
-  const categories = ids.length
-    ? allCategories.filter(category => ids.includes(category.id) || category.slug === 'den-nang-luong')
-    : allCategories;
+  const copy = visuals.copy;
+  const ui = (vi: string, en: string) => (visuals.page.locale === 'en-US' ? en : vi);
 
   const href = (key: string, value?: string) => {
     const query = new URLSearchParams();
@@ -89,11 +165,15 @@ export default async function ProductsPage({ searchParams }: Props) {
     if (value) query.set(key, value);
     else query.delete(key);
     const qs = query.toString();
-    return qs ? `/san-pham?${qs}` : '/san-pham';
+    return qs ? `/san-pham?${qs}#danh-sach-san-pham` : '/san-pham#danh-sach-san-pham';
   };
 
   const hasActiveFilters = Boolean(
-    resolvedSearchParams.category || resolvedSearchParams.audience || resolvedSearchParams.brand || resolvedSearchParams.sort || resolvedSearchParams.q
+    resolvedSearchParams.category ||
+    resolvedSearchParams.audience ||
+    resolvedSearchParams.brand ||
+    resolvedSearchParams.sort ||
+    resolvedSearchParams.q
   );
 
   const jsonLd = [
@@ -113,204 +193,208 @@ export default async function ProductsPage({ searchParams }: Props) {
   return (
     <div className="solar-page solar-page-san-pham">
       <JsonLd data={jsonLd} />
-      {/* Page Hero remains stable during client filtering */}
       <PageHero visuals={visuals} />
 
       <section className="solar-container solar-page-section">
-        <div className="solar-catalog-layout">
-          {/* Sidebar filters with client transitions and scroll preservation */}
-          <aside className="solar-catalog-sidebar" aria-label={ui("Bộ lọc sản phẩm", "Product filters")}>
-            <div className="solar-sidebar-search">
-              <ProductSearchForm id="catalog-search-query" english={visuals.page.locale === "en-US"} query={resolvedSearchParams.q} preserveScroll compact />
-            </div>
-
-            <div className="solar-sidebar-group">
-              <h3>{ui("Thương hiệu", "Brands")}</h3>
-              <div className="solar-sidebar-links solar-sidebar-brand-links">
-                <Link
-                  href={href('brand')}
-                  scroll={false}
-                  aria-current={!resolvedSearchParams.brand ? 'page' : undefined}
-                  className="transition-colors"
-                >
-                  <span>{ui("Tất cả thương hiệu", "All brands")}</span>
-                </Link>
-                {visibleBrands.map((brand) => (
+        <div className="solar-catalog-layout solar-catalog-layout-top">
+          {/* Unified Top Filter Bar: Brands (single strip) -> Categories (with icons) -> Applications + Sort */}
+          <div className="solar-catalog-top-panel" aria-label={ui('Bộ lọc thiết bị', 'Equipment filters')}>
+            {/* Row 1: Brands logo strip (deduplicated) */}
+            {visibleBrands.length > 0 && (
+              <section id="thuong-hieu" className="solar-category-brands" aria-labelledby="thuong-hieu-heading">
+                <div className="solar-top-filter-head">
+                  <h2 id="thuong-hieu-heading">{ui('Thương hiệu', 'Brands')}</h2>
                   <Link
-                    key={brand.id}
-                    href={href('brand', brand.slug)}
+                    href={href('brand')}
                     scroll={false}
-                    aria-current={resolvedSearchParams.brand === brand.slug ? 'page' : undefined}
-                    className="solar-sidebar-brand-item transition-colors"
+                    aria-current={!resolvedSearchParams.brand ? 'page' : undefined}
+                    className={`solar-top-reset-pill${!resolvedSearchParams.brand ? ' is-active' : ''}`}
                   >
-                    <img src={brand.logoUrl} alt="" width={42} height={22} loading="lazy" />
-                    <span>{brand.name}</span>
+                    {ui('Tất cả thương hiệu', 'All brands')}
                   </Link>
-                ))}
-              </div>
-            </div>
-
-            <div className="solar-sidebar-group">
-              <h3>{ui("Danh mục", "Categories")}</h3>
-              <div className="solar-sidebar-links">
-                <Link
-                  href={href('category')}
-                  scroll={false}
-                  aria-current={!resolvedSearchParams.category ? 'page' : undefined}
-                  className="transition-colors"
-                >
-                  {ui("Tất cả", "All")}
-                </Link>
-                {allCategories.map((category) => (
-                  <Link
-                    key={category.id}
-                    href={href('category', category.slug)}
-                    scroll={false}
-                    aria-current={resolvedSearchParams.category === category.slug ? 'page' : undefined}
-                    className="transition-colors"
-                  >
-                    {category.name}
-                  </Link>
-                ))}
-              </div>
-            </div>
-
-            <div className="solar-sidebar-group">
-              <h3>{ui("Ứng dụng", "Applications")}</h3>
-              <div className="solar-sidebar-links">
-                <Link
-                  href={href('audience')}
-                  scroll={false}
-                  aria-current={!resolvedSearchParams.audience ? 'page' : undefined}
-                  className="transition-colors"
-                >
-                  {ui("Tất cả", "All")}
-                </Link>
-                {audiences.map((audience) => (
-                  <Link
-                    key={audience.id}
-                    href={href('audience', audience.code)}
-                    scroll={false}
-                    aria-current={resolvedSearchParams.audience === audience.code ? 'page' : undefined}
-                    className="transition-colors"
-                  >
-                    {audience.label}
-                  </Link>
-                ))}
-              </div>
-            </div>
-
-            {hasActiveFilters && (
-              <div className="mt-6 pt-4 border-t border-slate-200">
-                <Link
-                  href="/san-pham"
-                  scroll={false}
-                  className="inline-flex items-center gap-1.5 text-xs text-ink-muted hover:text-accent-orange font-semibold transition-colors"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  {ui("Xóa tất cả bộ lọc", "Clear all filters")}
-                </Link>
-              </div>
-            )}
-          </aside>
-
-          {/* Catalog listing area */}
-          <div>
-            <section id="thuong-hieu" className="solar-category-brands" aria-labelledby="thuong-hieu-heading">
-              <h2 id="thuong-hieu-heading">{ui('Thương hiệu', 'Brands')}</h2>
-              {visibleBrands.length ? <ul>{visibleBrands.map(brand => {
-                const params = new URLSearchParams({ brand: brand.slug });
-                if (resolvedSearchParams.category) params.set('category', resolvedSearchParams.category);
-                if (visuals.page.locale === 'en-US') params.set('lang', 'en');
-                return <li key={brand.id}><Link href={'/san-pham?' + params + '#danh-sach-san-pham'}
-                  aria-current={resolvedSearchParams.brand === brand.slug ? 'true' : undefined}>
-                  <img src={brand.logoUrl} alt="" width={110} height={40} loading="lazy" />
-                  <span>{brand.name}</span>
-                </Link></li>;
-              })}</ul> : <p>{ui('Nhóm này chưa có sản phẩm theo thương hiệu. Hãy liên hệ BM SOLAR để được tư vấn.', 'Contact BM SOLAR for advice on this product group.')}</p>}
-            </section>
-            <div id="danh-sach-san-pham" className="solar-catalog-toolbar solar-catalog-toolbar-minimal">
-              <CatalogPendingIndicator />
-
-              <form action="/san-pham" className="flex items-center gap-2 shrink-0 ml-auto">
-                {Object.entries(resolvedSearchParams)
-                  .filter(([name]) => name !== 'sort' && name !== 'page')
-                  .map(([name, value]) => (
-                    <input key={name} type="hidden" name={name} value={value} />
+                </div>
+                <ul>
+                  {visibleBrands.map((brand) => (
+                    <li key={brand.id}>
+                      <Link
+                        href={href('brand', brand.slug)}
+                        scroll={false}
+                        aria-current={resolvedSearchParams.brand === brand.slug ? 'true' : undefined}
+                      >
+                        <img src={brand.logoUrl} alt="" width={104} height={36} loading="lazy" />
+                        <span>{brand.name}</span>
+                      </Link>
+                    </li>
                   ))}
-                <AutoSubmitSelect
-                  name="sort"
-                  value={resolvedSearchParams.sort || ''}
-                  label={ui("Sắp xếp", "Sort by")}
-                  options={[
-                    { value: '', label: ui("Mới nhất", "Newest") },
-                    { value: 'name_asc', label: ui("Tên A–Z", "Name A–Z") },
-                    { value: 'name_desc', label: ui("Tên Z–A", "Name Z–A") },
-                  ]}
-                />
-              </form>
-            </div>
+                </ul>
+              </section>
+            )}
 
-            {/* Products grid */}
-            <div className="solar-listing-products">
-              {listing.data.map((product) => (
-                <Link
-                  key={product.id}
-                  href={`/san-pham/${product.slug}`}
-                  className="solar-listing-product group transition-all duration-200 hover:-translate-y-1 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-brand-primary"
-                >
-                  <div className="solar-listing-product-photo">
-                    <VisualImage
-                      src={product.coverMediaUrl}
-                      alt={product.name}
-                      fill
-                      sizes="(max-width:767px) 50vw, 24vw"
-                      className="object-contain transition-transform duration-300 group-hover:scale-105"
-                    />
-                  </div>
-                  <div>
-                    <h3>{product.name}</h3>
-                    <p>{product.summary}</p>
-                    <span className="transition-transform group-hover:translate-x-1">
-                      {copy.detailLink}
-                      <ArrowRight size={14} />
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-
-            {/* Recoverable empty state */}
-            {!listing.data.length && (
-              <div className="solar-empty flex flex-col items-center justify-center py-12 px-4 rounded-xl bg-surface border border-slate-200 text-center my-6" role="status">
-                <p className="text-base font-semibold text-ink mb-1">
-                  {ui("Chưa có sản phẩm phù hợp với bộ lọc đã chọn.", "No products match the selected filters.")}
-                </p>
-                <p className="text-xs text-ink-muted mb-4 max-w-sm">
-                  {ui("Quý khách vui lòng thử tìm kiếm với từ khóa khác hoặc xóa bộ lọc để xem toàn bộ danh mục sản phẩm.", "Try another search or clear the filters to browse the full catalog.")}
-                </p>
-                <Link
-                  href="/san-pham"
-                  scroll={false}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-brand-primary hover:bg-brand-dark text-white text-xs font-semibold shadow-sm transition-colors"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  {ui("Xem tất cả sản phẩm", "View all products")}
-                </Link>
+            {/* Row 2: Categories with bespoke Lucide icons (empty categories omitted) */}
+            {allCategories.length > 0 && (
+              <div className="solar-top-filter-group">
+                <div className="solar-top-filter-label">{ui('Danh mục', 'Categories')}</div>
+                <div className="solar-top-category-chips" role="navigation" aria-label={ui('Danh mục thiết bị', 'Equipment categories')}>
+                  <Link
+                    href={href('category')}
+                    scroll={false}
+                    aria-current={!resolvedSearchParams.category ? 'page' : undefined}
+                    className={`solar-cat-chip${!resolvedSearchParams.category ? ' is-active' : ''}`}
+                  >
+                    <LayoutGrid size={16} aria-hidden="true" />
+                    <span>{ui('Tất cả', 'All')}</span>
+                    <em className="tabular-nums">{allCatalogSample.meta.total || allCatalogSample.data.length}</em>
+                  </Link>
+                  {allCategories.map((category) => {
+                    const isActive = resolvedSearchParams.category === category.slug;
+                    return (
+                      <Link
+                        key={category.id}
+                        href={href('category', category.slug)}
+                        scroll={false}
+                        aria-current={isActive ? 'page' : undefined}
+                        className={`solar-cat-chip${isActive ? ' is-active' : ''}`}
+                      >
+                        {renderCategoryIcon(category.slug, category.name)}
+                        <span>{category.name}</span>
+                        {category.count > 0 && <em className="tabular-nums">{category.count}</em>}
+                      </Link>
+                    );
+                  })}
+                </div>
               </div>
             )}
-            {searchShell && <SearchBrandSuggestions brands={equipmentBrandSuggestions(searchShell.navigation)}
-              term={resolvedSearchParams.q} products={listing.data} english={visuals.page.locale === 'en-US'}
-              id="catalog-suggested-brands" />}
 
-            <Pagination
-              path="/san-pham"
-              page={page}
-              totalPages={listing.meta.totalPages}
-              params={resolvedSearchParams}
-              hash="danh-sach-san-pham"
-            />
+            {/* Row 3: Applications + Clear Filters + Sort */}
+            <div id="danh-sach-san-pham" className="solar-top-utility-row">
+              <div className="solar-top-audience-group">
+                <span className="solar-top-filter-label">{ui('Ứng dụng', 'Applications')}</span>
+                <div className="solar-top-audience-chips">
+                  <Link
+                    href={href('audience')}
+                    scroll={false}
+                    aria-current={!resolvedSearchParams.audience ? 'page' : undefined}
+                    className={`solar-aud-chip${!resolvedSearchParams.audience ? ' is-active' : ''}`}
+                  >
+                    {ui('Tất cả', 'All')}
+                  </Link>
+                  {audiences.map((audience) => {
+                    const isActive = resolvedSearchParams.audience === audience.code;
+                    return (
+                      <Link
+                        key={audience.id}
+                        href={href('audience', audience.code)}
+                        scroll={false}
+                        aria-current={isActive ? 'page' : undefined}
+                        className={`solar-aud-chip${isActive ? ' is-active' : ''}`}
+                      >
+                        {renderAudienceIcon(audience.code)}
+                        <span>{audience.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="solar-top-sort-group">
+                <CatalogPendingIndicator />
+                {hasActiveFilters && (
+                  <Link
+                    href="/san-pham#danh-sach-san-pham"
+                    scroll={false}
+                    className="solar-clear-filters-btn"
+                  >
+                    <RotateCcw size={13} aria-hidden="true" />
+                    <span>{ui('Xóa bộ lọc', 'Clear filters')}</span>
+                  </Link>
+                )}
+                <form action="/san-pham" className="flex items-center gap-2 shrink-0">
+                  {Object.entries(resolvedSearchParams)
+                    .filter(([name]) => name !== 'sort' && name !== 'page')
+                    .map(([name, value]) => (
+                      <input key={name} type="hidden" name={name} value={value} />
+                    ))}
+                  <AutoSubmitSelect
+                    name="sort"
+                    value={resolvedSearchParams.sort || ''}
+                    label={ui('Sắp xếp', 'Sort by')}
+                    options={[
+                      { value: '', label: ui('Mới nhất', 'Newest') },
+                      { value: 'name_asc', label: ui('Tên A–Z', 'Name A–Z') },
+                      { value: 'name_desc', label: ui('Tên Z–A', 'Name Z–A') },
+                    ]}
+                  />
+                </form>
+              </div>
+            </div>
           </div>
+
+          {/* 5-Column Products Grid */}
+          <div className="solar-listing-products solar-listing-products-5col">
+            {listing.data.map((product) => (
+              <Link
+                key={product.id}
+                href={`/san-pham/${product.slug}`}
+                className="solar-listing-product group transition-all duration-200 hover:-translate-y-1 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-brand-primary"
+              >
+                <div className="solar-listing-product-photo">
+                  <VisualImage
+                    src={product.coverMediaUrl}
+                    alt={product.name}
+                    fill
+                    sizes="(max-width:640px) 50vw, (max-width:980px) 33vw, (max-width:1280px) 25vw, 20vw"
+                    className="object-contain transition-transform duration-300 group-hover:scale-105"
+                  />
+                </div>
+                <div>
+                  <h3>{product.name}</h3>
+                  <p>{product.summary}</p>
+                  <span className="transition-transform group-hover:translate-x-1">
+                    {copy.detailLink}
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+
+          {/* Recoverable empty state */}
+          {!listing.data.length && (
+            <div className="solar-empty flex flex-col items-center justify-center py-12 px-4 rounded-xl bg-surface border border-slate-200 text-center my-6" role="status">
+              <p className="text-base font-semibold text-ink mb-1">
+                {ui('Chưa có sản phẩm phù hợp với bộ lọc đã chọn.', 'No products match the selected filters.')}
+              </p>
+              <p className="text-xs text-ink-muted mb-4 max-w-sm">
+                {ui('Quý khách vui lòng chọn danh mục hoặc thương hiệu khác để xem thiết bị hiện có.', 'Try selecting another category or brand to browse available equipment.')}
+              </p>
+              <Link
+                href="/san-pham"
+                scroll={false}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-brand-primary hover:bg-brand-dark text-white text-xs font-semibold shadow-sm transition-colors"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                {ui('Xem tất cả sản phẩm', 'View all products')}
+              </Link>
+            </div>
+          )}
+
+          {searchShell && (
+            <SearchBrandSuggestions
+              brands={equipmentBrandSuggestions(searchShell.navigation)}
+              term={resolvedSearchParams.q}
+              products={listing.data}
+              english={visuals.page.locale === 'en-US'}
+              id="catalog-suggested-brands"
+            />
+          )}
+
+          <Pagination
+            path="/san-pham"
+            page={page}
+            totalPages={listing.meta.totalPages}
+            params={resolvedSearchParams}
+            hash="danh-sach-san-pham"
+          />
         </div>
       </section>
     </div>
