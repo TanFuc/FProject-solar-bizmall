@@ -314,6 +314,7 @@ func (h *Handler) GetPublicProductDetail(w http.ResponseWriter, r *http.Request)
 		Category       any        `json:"category,omitempty"`
 		Brand          any        `json:"brand,omitempty"`
 		Specifications any        `json:"specifications,omitempty"`
+		TabsJSON       *string    `json:"tabsJson,omitempty"`
 		Audiences      []string   `json:"audiences"`
 		Gallery        []string   `json:"gallery"`
 		PublishedAt    *time.Time `json:"publishedAt,omitempty"`
@@ -366,6 +367,7 @@ func (h *Handler) GetPublicProductDetail(w http.ResponseWriter, r *http.Request)
 		Category:       prod.Category,
 		Brand:          prod.Brand,
 		Specifications: specs,
+		TabsJSON:       prod.TabsJSON,
 		Audiences:      audCodes,
 		Gallery:        gallery,
 		PublishedAt:    prod.PublishedAt,
@@ -580,6 +582,7 @@ type AdminCreateProductRequest struct {
 	Description       string                 `json:"description"`
 	CoverMediaID      *string                `json:"coverMediaId"`
 	SpecificationJSON *string                `json:"specificationJson"`
+	TabsJSON          *string                `json:"tabsJson"`
 	AudienceCodes     []string               `json:"audienceCodes"`
 	MediaIDs          []string               `json:"mediaIds"`
 }
@@ -619,6 +622,7 @@ func (h *Handler) AdminCreateProduct(w http.ResponseWriter, r *http.Request) {
 		Description:       req.Description,
 		CoverMediaID:      req.CoverMediaID,
 		SpecificationJSON: req.SpecificationJSON,
+		TabsJSON:          req.TabsJSON,
 		Status:            "draft",
 	}
 
@@ -911,17 +915,20 @@ func (h *Handler) AdminUnpublishProduct(w http.ResponseWriter, r *http.Request) 
 }
 
 type BrandPublicDTO struct {
-	ID           string `json:"id"`
-	Slug         string `json:"slug"`
-	Name         string `json:"name"`
-	LogoURL      string `json:"logoUrl,omitempty"`
-	Origin       string `json:"origin,omitempty"`
-	FoundedYear  string `json:"foundedYear,omitempty"`
-	Revenue      string `json:"revenue,omitempty"`
-	Markets      string `json:"markets,omitempty"`
-	IsEuropean   bool   `json:"isEuropean,omitempty"`
-	Description  string `json:"description,omitempty"`
-	ProductCount int64  `json:"productCount,omitempty"`
+	ID               string `json:"id"`
+	Slug             string `json:"slug"`
+	Name             string `json:"name"`
+	LogoURL          string `json:"logoUrl,omitempty"`
+	Origin           string `json:"origin,omitempty"`
+	FoundedYear      string `json:"foundedYear,omitempty"`
+	Revenue          string `json:"revenue,omitempty"`
+	Markets          string `json:"markets,omitempty"`
+	IsEuropean       bool   `json:"isEuropean,omitempty"`
+	ShowOnHome       bool   `json:"showOnHome,omitempty"`
+	HomePriority     int    `json:"homePriority,omitempty"`
+	HomeProductLimit int    `json:"homeProductLimit,omitempty"`
+	Description      string `json:"description,omitempty"`
+	ProductCount     int64  `json:"productCount,omitempty"`
 }
 
 func (h *Handler) GetPublicBrands(w http.ResponseWriter, r *http.Request) {
@@ -964,18 +971,25 @@ func (h *Handler) GetPublicBrands(w http.ResponseWriter, r *http.Request) {
 		if row.Description != nil {
 			desc = *row.Description
 		}
+		homeLimit := row.HomeProductLimit
+		if homeLimit <= 0 {
+			homeLimit = 4
+		}
 		result = append(result, BrandPublicDTO{
-			ID:           row.ID,
-			Slug:         row.Slug,
-			Name:         row.Name,
-			LogoURL:      logoURL,
-			Origin:       row.Origin,
-			FoundedYear:  row.FoundedYear,
-			Revenue:      row.Revenue,
-			Markets:      row.Markets,
-			IsEuropean:   row.IsEuropean,
-			Description:  desc,
-			ProductCount: count,
+			ID:               row.ID,
+			Slug:             row.Slug,
+			Name:             row.Name,
+			LogoURL:          logoURL,
+			Origin:           row.Origin,
+			FoundedYear:      row.FoundedYear,
+			Revenue:          row.Revenue,
+			Markets:          row.Markets,
+			IsEuropean:       row.IsEuropean,
+			ShowOnHome:       row.ShowOnHome,
+			HomePriority:     row.HomePriority,
+			HomeProductLimit: homeLimit,
+			Description:      desc,
+			ProductCount:     count,
 		})
 	}
 	w.Header().Set("Content-Type", "application/json")

@@ -190,9 +190,12 @@ type Brand struct {
 	Origin      string    `gorm:"size:80;not null;default:''" json:"origin"`
 	FoundedYear string    `gorm:"size:32;not null;default:''" json:"foundedYear"`
 	Revenue     string    `gorm:"size:80;not null;default:''" json:"revenue"`
-	Markets     string    `gorm:"size:100;not null;default:''" json:"markets"`
-	IsEuropean  bool      `gorm:"not null;default:false" json:"isEuropean"`
-	Description *string   `gorm:"type:text" json:"description"`
+	Markets          string    `gorm:"size:100;not null;default:''" json:"markets"`
+	IsEuropean       bool      `gorm:"not null;default:false" json:"isEuropean"`
+	ShowOnHome       bool      `gorm:"not null;default:false" json:"showOnHome"`
+	HomePriority     int       `gorm:"not null;default:100" json:"homePriority"`
+	HomeProductLimit int       `gorm:"not null;default:4" json:"homeProductLimit"`
+	Description      *string   `gorm:"type:text" json:"description"`
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 }
@@ -214,6 +217,7 @@ type Product struct {
 	Status            string            `gorm:"size:20;not null;default:'draft';index:idx_product_filter" json:"status"`
 	CoverMediaID      *string           `gorm:"size:26" json:"coverMediaId"`
 	SpecificationJSON *string           `gorm:"type:text" json:"specificationJson"`
+	TabsJSON          *string           `gorm:"type:text" json:"tabsJson,omitempty"`
 	SeoID             *string           `gorm:"size:26" json:"seoId"`
 	PublishedAt       *time.Time        `gorm:"index:idx_product_filter" json:"publishedAt"`
 	CreatedAt         time.Time         `json:"createdAt"`

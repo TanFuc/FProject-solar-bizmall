@@ -318,8 +318,8 @@ func TestInlineBrandQuickCreateAndAssignToProduct(t *testing.T) {
 	handler, db, _ := setupTestApp(t)
 	token := getAdminToken(t, handler)
 
-	// Step 1: Inline create Brand from Product modal
-	brandBody := `{"name":"GoodWe Solar","origin":"Trung Quốc","logoUrl":"/images/brands/solis.webp"}`
+	// Step 1: Inline create Brand from Product modal with Homepage priority settings
+	brandBody := `{"name":"GoodWe Solar","origin":"Trung Quốc","logoUrl":"/images/brands/solis.webp","showOnHome":true,"homePriority":2,"homeProductLimit":6}`
 	reqBrand := httptest.NewRequest(http.MethodPost, "/api/v1/admin/brands", strings.NewReader(brandBody))
 	reqBrand.Header.Set("Authorization", "Bearer "+token)
 	reqBrand.Header.Set("Content-Type", "application/json")
@@ -330,19 +330,23 @@ func TestInlineBrandQuickCreateAndAssignToProduct(t *testing.T) {
 	}
 	var brandResp struct {
 		Data struct {
-			ID   string `json:"id"`
-			Slug string `json:"slug"`
-			Name string `json:"name"`
+			ID               string `json:"id"`
+			Slug             string `json:"slug"`
+			Name             string `json:"name"`
+			ShowOnHome       bool   `json:"showOnHome"`
+			HomePriority     int    `json:"homePriority"`
+			HomeProductLimit int    `json:"homeProductLimit"`
 		} `json:"data"`
 	}
 	_ = json.Unmarshal(recBrand.Body.Bytes(), &brandResp)
-	if brandResp.Data.ID == "" || brandResp.Data.Name != "GoodWe Solar" {
+	if brandResp.Data.ID == "" || brandResp.Data.Name != "GoodWe Solar" || !brandResp.Data.ShowOnHome || brandResp.Data.HomePriority != 2 || brandResp.Data.HomeProductLimit != 6 {
 		t.Fatalf("unexpected brand response: %+v", brandResp.Data)
 	}
 
-	// Step 2: Create Product referencing the newly created Brand
+	// Step 2: Create Product referencing the newly created Brand + 4 Admin CRUD Tabs
 	var cat models.ProductCategory
 	_ = db.First(&cat).Error
+	tabsJSON := `{"overview":"Tổng quan GoodWe ET 10kW","certificates":"IEC 62109 · TUV · CO/CQ","policy":"Bảo hành 10 năm chính hãng","documents":"Datasheet & Hướng dẫn lắp đặt"}`
 	prodPayload, _ := json.Marshal(map[string]any{
 		"sku":         "GOODWE-ET-10KW",
 		"slug":        "bien-tan-goodwe-et-10kw",
@@ -351,6 +355,7 @@ func TestInlineBrandQuickCreateAndAssignToProduct(t *testing.T) {
 		"brandId":     brandResp.Data.ID,
 		"summary":     "Biến tần Hybrid 3 pha GoodWe chuyển mạch UPS < 10ms.",
 		"description": "Biến tần Hybrid 3 pha GoodWe ET 10kW chính hãng.",
+		"tabsJson":    tabsJSON,
 		"status":      "published",
 	})
 	reqProd := httptest.NewRequest(http.MethodPost, "/api/v1/admin/products", bytes.NewReader(prodPayload))
@@ -368,5 +373,8 @@ func TestInlineBrandQuickCreateAndAssignToProduct(t *testing.T) {
 	}
 	if stored.Brand == nil || stored.Brand.ID != brandResp.Data.ID {
 		t.Fatalf("expected product brand=%s, got %+v", brandResp.Data.ID, stored.Brand)
+	}
+	if stored.TabsJSON == nil || *stored.TabsJSON != tabsJSON {
+		t.Fatalf("expected tabsJson persisted, got %v", stored.TabsJSON)
 	}
 }

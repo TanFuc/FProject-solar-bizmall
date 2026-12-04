@@ -132,6 +132,28 @@ func SeedFullBrandCatalog(db *gorm.DB) error {
 		brandIDBySlug[b.slug] = row.ID
 	}
 
+	// Default homepage brand rows (only when none have been curated in Admin yet)
+	var homeCount int64
+	db.Model(&models.Brand{}).Where("show_on_home = ?", true).Count(&homeCount)
+	if homeCount == 0 {
+		defaults := []struct {
+			slug     string
+			priority int
+			limit    int
+		}{
+			{"aiko", 1, 4},
+			{"byd", 2, 4},
+			{"deye", 3, 4},
+		}
+		for _, d := range defaults {
+			db.Model(&models.Brand{}).Where("slug = ?", d.slug).Updates(map[string]any{
+				"show_on_home":       true,
+				"home_priority":      d.priority,
+				"home_product_limit": d.limit,
+			})
+		}
+	}
+
 	// Ensure reusable local MediaAssets for product covers
 	ensureMedia := func(storageKey, alt string) *string {
 		var asset models.MediaAsset
