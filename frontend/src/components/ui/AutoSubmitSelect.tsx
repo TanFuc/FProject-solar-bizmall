@@ -2,6 +2,7 @@
 
 import React, { useTransition, useState, useEffect } from 'react';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
+import { ArrowUpDown, ChevronDown } from 'lucide-react';
 import { startNavigation, useNavigationPending } from './navigationState';
 
 interface Option {
@@ -68,24 +69,31 @@ export function AutoSubmitSelect({
   };
 
   return (
-    <div className={`relative inline-block ${className || ''}`}>
-      <select
-        aria-label={label}
-        name={name}
-        value={currentValue}
-        onChange={handleChange}
-        aria-busy={isGlobalPending}
-        disabled={isGlobalPending}
-        className={`transition-opacity duration-150 ${
-          isGlobalPending ? 'opacity-70 cursor-wait' : 'cursor-pointer'
-        }`}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+    <div className={`solar-sort-select-wrap ${className || ''}`}>
+      <span className="solar-sort-select-label" aria-hidden="true">
+        <ArrowUpDown size={14} />
+        <span>{label}:</span>
+      </span>
+      <div className="solar-sort-select-field">
+        <select
+          aria-label={label}
+          name={name}
+          value={currentValue}
+          onChange={handleChange}
+          aria-busy={isGlobalPending}
+          disabled={isGlobalPending}
+          className={`solar-sort-select transition-opacity duration-150 ${
+            isGlobalPending ? 'opacity-70 cursor-wait' : 'cursor-pointer'
+          }`}
+        >
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown size={15} className="solar-sort-select-caret" aria-hidden="true" />
+      </div>
       {isGlobalPending && (
         <span
           className="sr-only"

@@ -204,6 +204,7 @@ export interface AudienceItem {
 export interface ProductCard {
   mediaIds?: string[];
   specificationJson?: string;
+  tabsJson?: string;
   description?: string;
   english?: EnglishContent | null;
   hasEnglish?: boolean;

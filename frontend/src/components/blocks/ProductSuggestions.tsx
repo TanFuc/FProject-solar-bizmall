@@ -13,17 +13,17 @@ async function ProductSuggestionsInner({
   locale: ContentLocale;
 }) {
   const english = locale === 'en-US';
-  let items = initialProducts && initialProducts.length > 0 ? initialProducts : [];
-  if (!items.length) {
+  let items = initialProducts && initialProducts.length >= 5 ? initialProducts : [];
+  if (items.length < 5) {
     try {
-      const res = await getProducts({ pageSize: 8, locale });
+      const res = await getProducts({ pageSize: 10, locale });
       items = res.data;
     } catch {
-      return null;
+      if (!items.length) return null;
     }
   }
 
-  const featured = items.slice(0, 4);
+  const featured = items.slice(0, 5);
   if (!featured.length) return null;
 
   return (

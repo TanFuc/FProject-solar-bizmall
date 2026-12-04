@@ -1,23 +1,36 @@
 import { aboutImages, aboutImageKey } from '@/lib/api/about-images';
-import { safeLink } from '@/lib/api/content-body';
+import { getBrands } from '@/lib/api/client';
+import { resolveBrandLogo } from '@/lib/utils/brand-logos';
 import { RichDocument } from '@/components/ui/RichDocument';
 import { CmsLongContent } from '@/components/blocks/CmsLongContent';
-import { CmsJourney, CmsProcess } from '@/components/blocks/CmsSections';
 import { getPageVisuals } from '@/lib/api/visuals';
 import { visualMetadata } from '@/lib/api/visual-metadata';
-import { PageHero } from '@/components/layout/PageHero';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { getBreadcrumbSchema, getWebPageSchema } from '@/lib/seo/structuredData';
 import { VisualImage as Image } from '@/components/ui/VisualImage';
 import Link from 'next/link';
-import { Target, Compass, Award, Check, ArrowRight, ShieldCheck, MapPin, Activity, Clock } from 'lucide-react';
+import {
+  Activity,
+  ArrowRight,
+  Award,
+  BatteryCharging,
+  Building2,
+  CheckCircle2,
+  Clock,
+  Compass,
+  Factory,
+  Home,
+  MapPin,
+  ShieldCheck,
+  Target,
+} from 'lucide-react';
 
 export async function generateMetadata() {
   return visualMetadata('about', '/gioi-thieu');
 }
 
 export default async function AboutPage() {
-  const visuals = await getPageVisuals('about');
+  const [visuals, brands] = await Promise.all([getPageVisuals('about'), getBrands()]);
   const copy = visuals.copy;
   const english = visuals.page.locale === 'en-US';
   const ui = (vi: string, en: string) => (english ? en : vi);
@@ -29,20 +42,84 @@ export default async function AboutPage() {
       alt: visuals.mediaAlt[key] ?? visuals.mediaAlt[aboutImages[slot].fallback] ?? alt,
     };
   };
-  const target = (key: string, fallback: string) => safeLink(copy[key]) || fallback;
 
-  const sections = [
-    { id: 'cau-chuyen-thuong-hieu', label: copy.content002 || ui('Câu chuyện thương hiệu', 'Brand story') },
-    { id: 'tam-nhin', label: copy.content018 || ui('Tầm nhìn & Giá trị', 'Vision & Values') },
-    { id: 'ung-dung', label: copy.content031 || ui('Giải pháp ứng dụng', 'Applications') },
-    { id: 'hinh-anh', label: copy.content038 || ui('Hình ảnh dự án', 'Project gallery') },
-  ].filter((section) => section.label);
+  const partnerLogos = (brands || [])
+    .flatMap((brand) => {
+      const logo = resolveBrandLogo(brand.name, brand.logoUrl) || resolveBrandLogo(brand.slug, brand.logoUrl);
+      return logo ? [{ id: brand.id, name: brand.name, slug: brand.slug, logo }] : [];
+    })
+    .slice(0, 12);
 
-  const highlights = [
+  const kpis = [
     { icon: ShieldCheck, metric: '100% Tier-1', label: ui('Thiết bị chính hãng đầy đủ CO/CQ', 'Certified Tier-1 equipment with CO/CQ') },
-    { icon: Clock, metric: '25–30 năm', label: ui('Bảo hành hiệu suất tấm pin tuyến tính', 'Linear solar performance warranty') },
+    { icon: Clock, metric: '25–30 năm', label: ui('Bảo hành hiệu suất tuyến tính', 'Linear performance warranty') },
     { icon: MapPin, metric: '4 Chi nhánh', label: ui('TP.HCM · Gia Lai · Đà Nẵng · Hà Nội', 'HCMC · Gia Lai · Da Nang · Hanoi') },
-    { icon: Activity, metric: '24/7 O&M', label: ui('Giám sát sản lượng & hỗ trợ kỹ thuật', '24/7 yield monitoring & engineering support') },
+    { icon: Activity, metric: '24/7 O&M', label: ui('Giám sát sản lượng & kỹ thuật toàn quốc', '24/7 yield monitoring & support') },
+  ];
+
+  const pillars = [
+    {
+      icon: Target,
+      tone: 'is-blue',
+      title: copy.content022 || copy.content021 || ui('Tầm nhìn', 'Vision'),
+      text:
+        copy.content023 ||
+        ui(
+          'Trở thành tổng thầu EPC và nhà phân phối thiết bị điện mặt trời, lưu trữ năng lượng uy tín hàng đầu Việt Nam, đồng hành cùng lộ trình chuyển đổi xanh của gia đình và doanh nghiệp.',
+          'To become Vietnam’s trusted EPC contractor and distributor of Tier-1 solar and energy storage systems.'
+        ),
+    },
+    {
+      icon: Compass,
+      tone: 'is-orange',
+      title: copy.content025 || copy.content024 || ui('Sứ mệnh', 'Mission'),
+      text:
+        copy.content026 ||
+        ui(
+          'Cung cấp giải pháp năng lượng sạch minh bạch về công suất, chuẩn mực về an toàn điện và tối ưu thời gian hoàn vốn cho từng mái nhà, nhà xưởng.',
+          'Deliver transparent, safe, and high-ROI solar systems engineered for long-term reliability.'
+        ),
+    },
+    {
+      icon: Award,
+      tone: 'is-green',
+      title: copy.content028 || copy.content027 || ui('Giá trị cốt lõi', 'Core Values'),
+      text:
+        copy.content029 ||
+        ui(
+          'Chính hãng 100% — Thi công chuẩn kỹ thuật — Minh bạch dự toán — Đồng hành vận hành & bảo trì dài hạn suốt vòng đời dự án.',
+          '100% genuine hardware, certified EPC engineering, transparent pricing, and lifecycle O&M support.'
+        ),
+    },
+  ];
+
+  const capabilities = [
+    {
+      icon: Home,
+      title: ui('Điện mặt trời Hộ gia đình', 'Residential Rooftop Solar'),
+      desc: ui('Hệ Hòa lưới & Hybrid lưu trữ 3–20 kWp giúp giảm 70–90% hóa đơn điện và dự phòng khi mất điện.', 'On-grid and Hybrid 3–20 kWp systems cutting bills by 70–90% with automatic backup.'),
+    },
+    {
+      icon: Building2,
+      title: ui('Doanh nghiệp & Thương mại', 'Commercial & Hospitality'),
+      desc: ui('Hệ bám tải cắt giờ cao điểm 20–100 kWp cho văn phòng, khách sạn, showroom, trung tâm dịch vụ.', 'Peak-shaving 20–100 kWp installations for offices, hotels, and commercial venues.'),
+    },
+    {
+      icon: Factory,
+      title: ui('Nhà xưởng & Chuẩn xanh ESG', 'Industrial & ESG Compliance'),
+      desc: ui('Tổng thầu EPC quy mô 100 kWp – 5 MWp+, mô phỏng PVsyst, đảm bảo tiêu chuẩn PCCC và chứng chỉ xanh.', 'Turnkey EPC from 100 kWp to 5 MWp+ with PVsyst modeling and full safety compliance.'),
+    },
+    {
+      icon: BatteryCharging,
+      title: ui('Lưu trữ BESS & Vận hành O&M', 'BESS Storage & 24/7 O&M'),
+      desc: ui('Phân phối chính ngạch thiết bị Tier-1, hệ thống lưu trữ công nghiệp BESS và bảo trì định kỳ toàn quốc.', 'Authorized Tier-1 distribution, utility-scale BESS, and nationwide preventive O&M.'),
+    },
+  ];
+
+  const commitments = [
+    copy.content009 || ui('Phân phối thiết bị chính hãng từ các tập đoàn Tier-1 toàn cầu, đầy đủ CO/CQ và hóa đơn VAT.', '100% certified Tier-1 equipment with full CO/CQ documentation.'),
+    copy.content010 || ui('Đội ngũ kỹ sư thiết kế 3D, mô phỏng sản lượng thực tế bằng phần mềm PVsyst trước khi thi công.', '3D roof design and PVsyst yield simulation prior to installation.'),
+    copy.content011 || ui('Hỗ trợ trọn gói thủ tục thông báo theo Nghị định 58/2025 và bảo hành hiệu suất 25–30 năm.', 'Full regulatory compliance support and 25–30 year performance warranty.'),
   ];
 
   const jsonLd = [
@@ -60,32 +137,31 @@ export default async function AboutPage() {
   ];
 
   return (
-    <div className="solar-page solar-page-gioi-thieu w-full flex flex-col bg-white">
+    <div className="solar-page solar-page-gioi-thieu solar-about-v2">
       <JsonLd data={jsonLd} />
-      {/* 1. Hero (hideLongContent prevents duplicating Admin rich-text body) */}
-      <PageHero visuals={visuals} hideLongContent />
 
-      {/* 2. Quick Section Anchor Bar + Executive KPI Strip */}
-      <section className="solar-about-metrics-band">
+      {/* 1. Clean Corporate Intro Hero */}
+      <section className="solar-about-v2-hero">
         <div className="solar-container">
-          {sections.length > 0 && (
-            <nav className="solar-about-nav" aria-label={visuals.page.title}>
-              {sections.map((section) => (
-                <a key={section.id} href={`#${section.id}`}>
-                  {section.label}
-                  <ArrowRight size={15} aria-hidden="true" />
-                </a>
-              ))}
-            </nav>
-          )}
-          <div className="solar-about-kpis">
-            {highlights.map(({ icon: Icon, metric, label }) => (
-              <div key={metric} className="solar-about-kpi-card">
-                <span className="solar-about-kpi-icon" aria-hidden="true">
+          <div className="solar-about-v2-hero-inner">
+            <h1>{visuals.hero?.title || ui('Giới thiệu BM SOLAR', 'About BM SOLAR')}</h1>
+            <p>
+              {visuals.hero?.subtitle ||
+                ui(
+                  'Tổng thầu EPC điện mặt trời và nhà phân phối thiết bị năng lượng tái tạo chuẩn Tier-1 — kiến tạo giải pháp điện sạch bền vững cho hộ gia đình, doanh nghiệp và nhà xưởng tại Việt Nam.',
+                  'Certified Tier-1 solar EPC contractor and renewable energy equipment distributor across Vietnam.'
+                )}
+            </p>
+          </div>
+
+          <div className="solar-about-v2-kpis">
+            {kpis.map(({ icon: Icon, metric, label }) => (
+              <div key={metric} className="solar-about-v2-kpi">
+                <span className="solar-about-v2-kpi-icon" aria-hidden="true">
                   <Icon size={20} />
                 </span>
                 <div>
-                  <strong>{metric}</strong>
+                  <strong className="tabular-nums">{metric}</strong>
                   <span>{label}</span>
                 </div>
               </div>
@@ -94,215 +170,145 @@ export default async function AboutPage() {
         </div>
       </section>
 
-      {/* 3. Brand Story (renders Admin RichDocument if authored) */}
-      <section id="cau-chuyen-thuong-hieu" className="py-12 lg:py-16">
-        <div className="solar-container space-y-8">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0d2e63] tracking-tight">
-              {copy.content002 || ui('BM SOLAR — Nơi công nghệ gặp nhu cầu thực tế', 'BM SOLAR — Where technology meets real needs')}
-            </h2>
-            <Link
-              href={target('storyTopLink', '/dia-diem')}
-              className="text-xs sm:text-sm font-bold text-[#0d4ea6] hover:text-[#ff6b19] inline-flex items-center gap-1.5 shrink-0 transition-colors"
-            >
-              <span>{copy.content003 || ui('Xem các dự án thực tế', 'Explore projects')}</span>
-              <ArrowRight size={15} aria-hidden="true" />
-            </Link>
-          </div>
-
-          <div className="solar-about-story grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12 items-center">
-            <div className="space-y-4">
-              {copy.content006 && (
-                <h3 className="text-xl font-bold text-[#0d2e63] leading-snug">{copy.content006}</h3>
-              )}
+      {/* 2. Company Story & EPC Profile */}
+      <section className="solar-about-v2-section">
+        <div className="solar-container">
+          <div className="solar-about-v2-story">
+            <div className="solar-about-v2-story-copy">
+              <h2>
+                {copy.content002 ||
+                  ui('BM SOLAR — Năng lượng xanh bền vững chuẩn kỹ thuật', 'BM SOLAR — Engineered Clean Energy')}
+              </h2>
               {copy.brandStoryDocument ? (
                 <RichDocument value={copy.brandStoryDocument} />
               ) : (
                 <>
-                  {copy.content007 && <p className="text-sm sm:text-[15px] leading-relaxed text-slate-600">{copy.content007}</p>}
-                  {copy.content008 && <p className="text-sm sm:text-[15px] leading-relaxed text-slate-600">{copy.content008}</p>}
+                  <p>
+                    {copy.content007 ||
+                      ui(
+                        'Trực thuộc hệ sinh thái BizMall Group, BM SOLAR tập trung vào thiết kế, cung cấp vật tư chính hãng và thi công trọn gói các hệ thống điện mặt trời áp mái hòa lưới, hybrid có lưu trữ và hệ thống BESS công nghiệp.',
+                        'Part of the BizMall Group ecosystem, BM SOLAR engineers, supplies, and builds turnkey rooftop solar, hybrid storage, and industrial BESS projects.'
+                      )}
+                  </p>
+                  {copy.content008 && <p>{copy.content008}</p>}
                 </>
               )}
 
-              <ul className="space-y-2.5 pt-2 text-sm text-slate-700 font-medium">
-                {[copy.content009, copy.content010, copy.content011].filter(Boolean).map((item, idx) => (
-                  <li key={idx} className="flex items-start gap-2.5">
-                    <span className="w-5 h-5 mt-0.5 rounded-full bg-blue-50 text-[#0d4ea6] flex items-center justify-center shrink-0">
-                      <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                    </span>
+              <ul className="solar-about-v2-checks">
+                {commitments.map((item, idx) => (
+                  <li key={idx}>
+                    <CheckCircle2 size={17} aria-hidden="true" />
                     <span>{item}</span>
                   </li>
                 ))}
               </ul>
-
-              <div className="pt-3 flex flex-wrap items-center gap-3">
-                <Link
-                  href={target('storyBottomLink', '/lien-he#tu-van')}
-                  className="solar-orange-button"
-                >
-                  <span>{copy.content012 || ui('Nhận tư vấn kỹ thuật', 'Request consultation')}</span>
-                  <ArrowRight size={16} aria-hidden="true" />
-                </Link>
-                <a
-                  href="https://bizmallgroup.com/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full border border-slate-300 text-xs font-bold text-[#0d2e63] hover:border-[#0d4ea6] hover:text-[#0d4ea6] transition-colors"
-                >
-                  <span>{ui('Hệ sinh thái BizMall Group', 'BizMall Group Ecosystem')}</span>
-                  <ArrowRight size={14} aria-hidden="true" />
-                </a>
-              </div>
             </div>
 
-            <div className="relative rounded-3xl overflow-hidden aspect-[600/420] bg-slate-100 shadow-md group">
+            <div className="solar-about-v2-story-media">
               <Image
-                {...image('story', copy.content014)}
+                {...image('story', ui('Hệ thống điện mặt trời BM SOLAR', 'BM SOLAR installation'))}
                 fill
-                sizes="(max-width: 1024px) 100vw, 50vw"
-                className="object-cover transition-transform duration-700 group-hover:scale-105"
+                sizes="(max-width: 1024px) 100vw, 48vw"
+                className="object-cover"
               />
-              {(copy.content014 || copy.content015) && (
-                <div className="absolute bottom-4 left-4 right-4 bg-white/95 backdrop-blur-md p-4 rounded-2xl shadow-lg border border-slate-100 flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-extrabold text-[#0d2e63]">{copy.content014}</p>
-                    <p className="text-xs text-slate-500">{copy.content015}</p>
-                  </div>
-                  {copy.content016 && (
-                    <div className="w-9 h-9 rounded-full bg-[#ff6b19] text-white flex items-center justify-center font-bold shrink-0">
-                      {copy.content016}
-                    </div>
-                  )}
-                </div>
-              )}
             </div>
           </div>
         </div>
       </section>
 
-      {/* 4. Vision · Mission · Core Values */}
-      <section id="tam-nhin" className="py-12 lg:py-16 bg-[#f4f8fd] border-y border-slate-200/70">
-        <div className="solar-container space-y-7">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0d2e63] tracking-tight">
-              {copy.content018 || ui('Tầm nhìn · Sứ mệnh · Giá trị cốt lõi', 'Vision · Mission · Core Values')}
-            </h2>
-            <Link
-              href="/gia-lap-tron-goi"
-              className="text-xs sm:text-sm font-bold text-[#0d4ea6] hover:text-[#ff6b19] inline-flex items-center gap-1.5 shrink-0 transition-colors"
-            >
-              <span>{ui('Xem bảng giá lắp trọn gói', 'View turnkey pricing')}</span>
-              <ArrowRight size={15} aria-hidden="true" />
-            </Link>
+      {/* 3. Vision · Mission · Core Values */}
+      <section className="solar-about-v2-section is-tinted">
+        <div className="solar-container">
+          <div className="solar-about-v2-head">
+            <h2>{ui('Tầm nhìn · Sứ mệnh · Giá trị cốt lõi', 'Vision · Mission · Core Values')}</h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-6">
-            <div className="solar-about-value-card">
-              <div className="w-11 h-11 rounded-xl bg-blue-50 text-[#0d4ea6] flex items-center justify-center">
-                <Target className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <h3 className="text-lg font-bold text-[#0d2e63]">{copy.content022 || copy.content021}</h3>
-              <p className="text-sm text-slate-600 leading-relaxed">{copy.content023}</p>
-            </div>
-
-            <div className="solar-about-value-card">
-              <div className="w-11 h-11 rounded-xl bg-orange-50 text-[#ff6b19] flex items-center justify-center">
-                <Compass className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <h3 className="text-lg font-bold text-[#0d2e63]">{copy.content025 || copy.content024}</h3>
-              <p className="text-sm text-slate-600 leading-relaxed">{copy.content026}</p>
-            </div>
-
-            <div className="solar-about-value-card">
-              <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                <Award className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <h3 className="text-lg font-bold text-[#0d2e63]">{copy.content028 || copy.content027}</h3>
-              <p className="text-sm text-slate-600 leading-relaxed">{copy.content029}</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 5. One System — Multiple Values */}
-      <section id="ung-dung" className="py-12 lg:py-16 bg-white">
-        <div className="solar-container space-y-7">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0d2e63] tracking-tight">
-              {copy.content031 || ui('Một hệ thống — Nhiều giá trị', 'One system — Multiple values')}
-            </h2>
-            <Link
-              href={target('benefitsLink', '/giai-phap')}
-              className="text-xs sm:text-sm font-bold text-[#0d4ea6] hover:text-[#ff6b19] inline-flex items-center gap-1.5 shrink-0 transition-colors"
-            >
-              <span>{copy.content032 || ui('Khám phá giải pháp', 'Explore solutions')}</span>
-              <ArrowRight size={15} aria-hidden="true" />
-            </Link>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5 lg:gap-6">
-            {[
-              { href: target('benefitHomeLink', '/gia-lap-tron-goi/ho-gia-dinh'), slot: 'benefitHome' as const, caption: copy.content034 },
-              { href: target('benefitFactoryLink', '/gia-lap-tron-goi/nha-xuong'), slot: 'benefitFactory' as const, caption: copy.content035 },
-              { href: target('benefitEvLink', '/gia-lap-tron-goi/doanh-nghiep'), slot: 'benefitEv' as const, caption: copy.content036 },
-            ].map((card) => (
-              <Link
-                key={card.slot}
-                href={card.href}
-                className="group relative rounded-2xl overflow-hidden shadow-xs hover:shadow-xl transition-all duration-300 block bg-slate-900 aspect-[408/260]"
-              >
-                <Image
-                  {...image(card.slot, card.caption)}
-                  fill
-                  sizes="(max-width: 768px) 100vw, 33vw"
-                  className="object-cover group-hover:scale-105 transition-transform duration-500"
-                />
-                <span className="solar-photo-caption">{card.caption}</span>
-              </Link>
+          <div className="solar-about-v2-pillars">
+            {pillars.map(({ icon: Icon, tone, title, text }) => (
+              <article key={title} className="solar-about-v2-pillar">
+                <span className={`solar-about-v2-pillar-icon ${tone}`} aria-hidden="true">
+                  <Icon size={22} />
+                </span>
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </article>
             ))}
           </div>
         </div>
       </section>
 
-      {/* 6. Transparent 4-Step EPC Process */}
-      <CmsProcess copy={copy} count={4} link={target('processTarget', '/giai-phap')} />
-
-      {/* 7. Project Photography Gallery */}
-      <section id="hinh-anh" className="py-12 lg:py-16 bg-white">
-        <div className="solar-container space-y-7">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#0d2e63] tracking-tight">
-              {copy.content038 || ui('Khám phá BM SOLAR qua hình ảnh', 'BM SOLAR in action')}
-            </h2>
-            <Link
-              href={target('galleryLink', '/dia-diem')}
-              className="text-xs sm:text-sm font-bold text-[#0d4ea6] hover:text-[#ff6b19] inline-flex items-center gap-1.5 shrink-0 transition-colors"
-            >
-              <span>{copy.content039 || ui('Xem tất cả dự án', 'View all projects')}</span>
-              <ArrowRight size={15} aria-hidden="true" />
-            </Link>
+      {/* 4. Core Capabilities & Tier-1 Partners */}
+      <section className="solar-about-v2-section">
+        <div className="solar-container space-y-10">
+          <div className="solar-about-v2-head">
+            <h2>{ui('Lĩnh vực hoạt động & Đối tác Tier-1', 'Core Capabilities & Tier-1 Partners')}</h2>
           </div>
 
-          <div className="solar-about-gallery">
-            <div><Image {...image('galleryEv', '')} fill sizes="(max-width:767px) 100vw,40vw" className="object-cover" /></div>
-            <div><Image {...image('galleryHome', '')} fill sizes="(max-width:767px) 50vw,30vw" className="object-cover" /></div>
-            <div><Image {...image('galleryFactory', '')} fill sizes="(max-width:767px) 50vw,30vw" className="object-cover" /></div>
+          <div className="solar-about-v2-caps">
+            {capabilities.map(({ icon: Icon, title, desc }) => (
+              <article key={title} className="solar-about-v2-cap">
+                <span className="solar-about-v2-cap-icon" aria-hidden="true">
+                  <Icon size={20} />
+                </span>
+                <h3>{title}</h3>
+                <p>{desc}</p>
+              </article>
+            ))}
           </div>
+
+          {partnerLogos.length > 0 && (
+            <div className="solar-about-v2-partners">
+              <p className="solar-about-v2-partners-title">
+                {ui('Đối tác thiết bị chiến lược chính hãng', 'Authorized Tier-1 Equipment Partners')}
+              </p>
+              <div className="solar-about-v2-partners-grid">
+                {partnerLogos.map((partner) => (
+                  <Link
+                    key={partner.id}
+                    href={`/san-pham?brand=${encodeURIComponent(partner.slug)}#danh-sach-san-pham`}
+                    className="solar-about-v2-partner-tile"
+                    title={partner.name}
+                  >
+                    <img src={partner.logo} alt={partner.name} width={112} height={36} loading="lazy" />
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
-      {/* 8. Single Editorial Rich-Text Document Section (managed via Admin Word-like CRUD) */}
-      <div id="ho-so-chi-tiet" className="solar-about-editorial">
+      {/* 5. Admin-managed Editorial Profile (renders only if Admin added rich blocks) */}
+      <div className="solar-about-editorial">
         <CmsLongContent blocks={visuals.page.blocks} />
       </div>
 
-      {/* 9. Bottom CTA Banner */}
-      <CmsJourney
-        copy={copy}
-        mediaUrl={image('journey').src}
-        primaryHref={target('journeyPrimaryTarget', '/lien-he#tu-van')}
-        secondaryHref={target('journeySecondaryTarget', '/dia-diem')}
-      />
+      {/* 6. Clean Contact CTA Band */}
+      <section className="solar-about-v2-cta">
+        <div className="solar-container">
+          <div className="solar-about-v2-cta-box">
+            <div>
+              <h2>{ui('Đồng hành cùng BM SOLAR cho công trình năng lượng xanh', 'Partner with BM SOLAR for your solar project')}</h2>
+              <p>
+                {ui(
+                  'Liên hệ đội ngũ kỹ sư để nhận khảo sát mái 3D, mô phỏng sản lượng và dự toán chi tiết miễn phí.',
+                  'Contact our engineers for a free 3D roof survey, yield simulation, and detailed quotation.'
+                )}
+              </p>
+            </div>
+            <div className="solar-about-v2-cta-actions">
+              <Link href="/lien-he#tu-van" className="solar-orange-button">
+                <span>{ui('Nhận tư vấn kỹ thuật', 'Request consultation')}</span>
+                <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+              <Link href="/du-an" className="solar-about-v2-cta-secondary">
+                <span>{ui('Xem dự án thực tế', 'View projects')}</span>
+                <ArrowRight size={15} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

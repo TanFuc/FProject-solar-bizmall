@@ -33,6 +33,9 @@ interface AdminBrand {
   revenue: string;
   markets: string;
   isEuropean: boolean;
+  showOnHome?: boolean;
+  homePriority?: number;
+  homeProductLimit?: number;
   description?: string | null;
 }
 
@@ -151,6 +154,9 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
       revenue: '',
       markets: 'Toàn cầu',
       isEuropean: false,
+      showOnHome: false,
+      homePriority: 10,
+      homeProductLimit: 4,
       description: '',
     });
   };
@@ -439,7 +445,14 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-bold text-[#0d2e63] truncate">{brand.name}</p>
+                    <div className="flex items-center gap-1.5">
+                      <p className="text-xs font-bold text-[#0d2e63] truncate">{brand.name}</p>
+                      {brand.showOnHome && (
+                        <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-orange-100 text-[#d94e07] text-[10px] font-extrabold tabular-nums">
+                          Trang chủ #{brand.homePriority ?? 1} · {brand.homeProductLimit || 4} SP
+                        </span>
+                      )}
+                    </div>
                     <p className="text-[11px] text-slate-500 truncate">
                       {[brand.origin, brand.foundedYear, brand.revenue].filter(Boolean).join(' · ') || brand.slug}
                     </p>
@@ -539,6 +552,62 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                   />
                   Hiển thị trong nhóm Thương hiệu Châu Âu (gắn nhãn xuất xứ màu cam)
                 </label>
+
+                <div className="p-3.5 rounded-xl border border-orange-200 bg-orange-50/50 space-y-3">
+                  <label className="flex items-center gap-2 text-xs font-extrabold text-[#0d2e63] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(editingBrand.showOnHome)}
+                      onChange={(e) =>
+                        setEditingBrand({
+                          ...editingBrand,
+                          showOnHome: e.target.checked,
+                          homePriority: editingBrand.homePriority ?? 10,
+                          homeProductLimit: editingBrand.homeProductLimit || 4,
+                        })
+                      }
+                      className="w-4 h-4 accent-[#ff6b19]"
+                    />
+                    Ưu tiên hiển thị dãy sản phẩm của thương hiệu này trên Trang Chủ
+                  </label>
+                  {editingBrand.showOnHome && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                          Thứ tự ưu tiên (số nhỏ hiển thị trước)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={999}
+                          value={editingBrand.homePriority ?? 10}
+                          onChange={(e) =>
+                            setEditingBrand({ ...editingBrand, homePriority: Number(e.target.value) || 1 })
+                          }
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                          Số sản phẩm hiển thị tối đa (thoải mái)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={50}
+                          value={editingBrand.homeProductLimit || 4}
+                          onChange={(e) =>
+                            setEditingBrand({
+                              ...editingBrand,
+                              homeProductLimit: Math.max(1, Number(e.target.value) || 4),
+                            })
+                          }
+                          className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold tabular-nums"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
 
                 <ImageUploadField
                   label="Logo thương hiệu (tải ảnh lên hoặc dán đường dẫn /images/brands/...)"

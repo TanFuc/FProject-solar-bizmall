@@ -9,6 +9,10 @@ interface BrandOption {
   slug: string;
   name: string;
   logoUrl?: string;
+  origin?: string;
+  showOnHome?: boolean;
+  homePriority?: number;
+  homeProductLimit?: number;
 }
 
 interface Props {
@@ -18,13 +22,15 @@ interface Props {
   maxRows?: number;
 }
 
-export function BrandProductRows({ brands, products, english = false, maxRows = 3 }: Props) {
+export function BrandProductRows({ brands, products, english = false, maxRows }: Props) {
   if (!brands.length || !products.length) return null;
 
   const ui = (vi: string, en: string) => (english ? en : vi);
+  const hasCuratedHomeBrands = brands.some((b) => b.showOnHome);
 
   // Match products to each verified brand that has a real logo
-  const brandRows = brands
+  const candidateRows = brands
+    .filter((b) => !hasCuratedHomeBrands || b.showOnHome)
     .flatMap((brand) => {
       const logo = resolveBrandLogo(brand.name, brand.logoUrl) || resolveBrandLogo(brand.slug, brand.logoUrl);
       if (!logo) return [];
@@ -44,10 +50,13 @@ export function BrandProductRows({ brands, products, english = false, maxRows = 
 
       if (!matched.length) return [];
       const meta = findVerifiedBrand(brand.name) ?? findVerifiedBrand(brand.slug);
-      return [{ brand, logo, meta, products: matched.slice(0, 4), total: matched.length }];
+      const limit = brand.homeProductLimit && brand.homeProductLimit > 0 ? brand.homeProductLimit : 4;
+      const priority = typeof brand.homePriority === 'number' ? brand.homePriority : 100;
+      return [{ brand, logo, meta, priority, products: matched.slice(0, limit), total: matched.length }];
     })
-    .sort((a, b) => b.total - a.total)
-    .slice(0, maxRows);
+    .sort((a, b) => (hasCuratedHomeBrands ? a.priority - b.priority || b.total - a.total : b.total - a.total));
+
+  const brandRows = maxRows ? candidateRows.slice(0, maxRows) : candidateRows;
 
   if (!brandRows.length) return null;
 

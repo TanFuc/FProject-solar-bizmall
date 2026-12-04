@@ -210,7 +210,7 @@ export async function getProductBySlug(slug: string, locale: ContentLocale = "vi
     const raw=json.data;const card=productFromApi(raw);if(!card)return null;
     const gallery=Array.isArray(raw.gallery)?raw.gallery.filter((url):url is string=>typeof url==='string'):[];
     const specifications:Record<string,string>={};if(object(raw.specifications))for(const [key,value]of Object.entries(raw.specifications)){if(typeof value==='string'||typeof value==='number')specifications[key]=String(value);}
-    return {...card,documentJson:typeof raw.documentJson==='string'?raw.documentJson:undefined,description:typeof raw.description==='string'?raw.description:'',media:gallery.map((url,index)=>({id:url,mediaUrl:url,sortOrder:index})),audiences:[],specsParsed:specifications};
+    return {...card,documentJson:typeof raw.documentJson==='string'?raw.documentJson:undefined,tabsJson:typeof raw.tabsJson==='string'?raw.tabsJson:undefined,description:typeof raw.description==='string'?raw.description:'',media:gallery.map((url,index)=>({id:url,mediaUrl:url,sortOrder:index})),audiences:[],specsParsed:specifications};
   } catch {
     return fallback;
   }
@@ -841,6 +841,9 @@ export interface RichBrandSummary extends BrandSummary {
   revenue?: string;
   markets?: string;
   isEuropean?: boolean;
+  showOnHome?: boolean;
+  homePriority?: number;
+  homeProductLimit?: number;
   description?: string;
   productCount?: number;
 }
@@ -870,6 +873,9 @@ export async function getBrands(category?: string): Promise<RichBrandSummary[]> 
           revenue: typeof row.revenue === 'string' ? row.revenue : undefined,
           markets: typeof row.markets === 'string' ? row.markets : undefined,
           isEuropean: typeof row.isEuropean === 'boolean' ? row.isEuropean : undefined,
+          showOnHome: typeof row.showOnHome === 'boolean' ? row.showOnHome : undefined,
+          homePriority: typeof row.homePriority === 'number' ? row.homePriority : undefined,
+          homeProductLimit: typeof row.homeProductLimit === 'number' ? row.homeProductLimit : undefined,
           description: typeof row.description === 'string' ? row.description : undefined,
           productCount: typeof row.productCount === 'number' ? row.productCount : undefined,
         }]

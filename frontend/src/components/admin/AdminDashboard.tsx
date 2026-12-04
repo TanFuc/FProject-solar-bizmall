@@ -4822,21 +4822,77 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 />
               </div>
 
-              <div>
-                <ImageUploadField label="Ảnh đại diện sản phẩm" value={editingProduct.coverMediaUrl} assetId={editingProduct.coverMediaId}
-  getToken={ensureValidToken}
-  onUpload={({ id, url }) => setEditingProduct(current => current && ({ ...current, coverMediaUrl: url, coverMediaId: id }))} />
-                <fieldset className="mt-4 grid gap-3">
-                  <legend className="text-sm font-bold text-slate-800">Thư viện ảnh sản phẩm</legend>
-                  {(editingProduct.mediaIds ?? []).map((assetId, index) => <div key={assetId} className="flex items-start gap-2">
-                    <div className="min-w-0 flex-1"><ImageUploadField label={`Ảnh ${index + 1}`} assetId={assetId} getToken={ensureValidToken}
-                      onUpload={({ id }) => setEditingProduct(current => current && ({ ...current, mediaIds: [...new Set(current.mediaIds?.map(item => item === assetId ? id : item))] }))} /></div>
-                    <button type="button" className="min-h-11 px-2 text-sm font-semibold text-red-700" onClick={() =>
-                      setEditingProduct(current => current && ({ ...current, mediaIds: current.mediaIds?.filter(item => item !== assetId) }))}>Gỡ ảnh</button>
-                  </div>)}
-                  {(editingProduct.mediaIds?.length ?? 0) < 12 && <ImageUploadField key={editingProduct.mediaIds?.length ?? 0}
-                    label="Thêm ảnh vào thư viện" getToken={ensureValidToken}
-                    onUpload={({ id }) => setEditingProduct(current => current && ({ ...current, mediaIds: [...new Set([...(current.mediaIds ?? []), id])] }))} />}
+              <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
+                <ImageUploadField
+                  label="Ảnh đại diện chính sản phẩm"
+                  value={editingProduct.coverMediaUrl}
+                  assetId={editingProduct.coverMediaId}
+                  getToken={ensureValidToken}
+                  storefrontPreview
+                  recommendedHint="Khuyến nghị 1200×900px (4:3) · tự động tối ưu WebP"
+                  onUpload={({ id, url }) =>
+                    setEditingProduct((current) => current && ({ ...current, coverMediaUrl: url, coverMediaId: id }))
+                  }
+                  onUrlChange={(url) =>
+                    setEditingProduct((current) => current && ({ ...current, coverMediaUrl: url }))
+                  }
+                />
+                <fieldset className="mt-3 grid gap-3 pt-3 border-t border-slate-200">
+                  <legend className="text-xs font-extrabold uppercase text-slate-700">
+                    Thư viện ảnh kèm theo (hiển thị dưới ảnh chính để khách click xem & phóng to)
+                  </legend>
+                  {(editingProduct.mediaIds ?? []).map((assetId, index) => (
+                    <div key={assetId} className="flex items-start gap-2 rounded-xl bg-white border border-slate-200 p-2.5">
+                      <div className="min-w-0 flex-1">
+                        <ImageUploadField
+                          label={`Ảnh thư viện #${index + 1}`}
+                          assetId={assetId}
+                          getToken={ensureValidToken}
+                          onUpload={({ id }) =>
+                            setEditingProduct(
+                              (current) =>
+                                current && {
+                                  ...current,
+                                  mediaIds: [...new Set(current.mediaIds?.map((item) => (item === assetId ? id : item)))],
+                                }
+                            )
+                          }
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        className="min-h-10 px-2.5 rounded-lg text-xs font-bold text-red-700 hover:bg-red-50"
+                        onClick={() =>
+                          setEditingProduct(
+                            (current) =>
+                              current && {
+                                ...current,
+                                mediaIds: current.mediaIds?.filter((item) => item !== assetId),
+                              }
+                          )
+                        }
+                      >
+                        Gỡ ảnh
+                      </button>
+                    </div>
+                  ))}
+                  {(editingProduct.mediaIds?.length ?? 0) < 12 && (
+                    <ImageUploadField
+                      key={editingProduct.mediaIds?.length ?? 0}
+                      label="Thêm ảnh mới vào thư viện sản phẩm"
+                      getToken={ensureValidToken}
+                      recommendedHint="Tối đa 12 ảnh · tự chuẩn hóa kích thước"
+                      onUpload={({ id }) =>
+                        setEditingProduct(
+                          (current) =>
+                            current && {
+                              ...current,
+                              mediaIds: [...new Set([...(current.mediaIds ?? []), id])],
+                            }
+                        )
+                      }
+                    />
+                  )}
                 </fieldset>
               </div>
 
@@ -4850,6 +4906,72 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
                 />
               </div>
+
+              {/* 4 Admin-CRUDable Product Detail Tabs: Tổng quan | Chứng chỉ | Chính sách | Tài liệu */}
+              {(() => {
+                let parsedTabs: { overview?: string; certificates?: string; policy?: string; documents?: string } = {};
+                try {
+                  if (editingProduct.tabsJson) parsedTabs = JSON.parse(editingProduct.tabsJson);
+                } catch {}
+                const updateTab = (field: 'overview' | 'certificates' | 'policy' | 'documents', val: string) => {
+                  const next = { ...parsedTabs, [field]: val };
+                  setEditingProduct((current) => current && ({ ...current, tabsJson: JSON.stringify(next) }));
+                };
+                return (
+                  <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 space-y-3">
+                    <div>
+                      <h4 className="text-xs font-extrabold uppercase text-[#0D2E63]">
+                        4 Ô Nội Dung Chi Tiết Thiết Bị (Tổng quan · Chứng chỉ · Chính sách · Tài liệu)
+                      </h4>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Mỗi dòng sẽ hiển thị thành một ý gạch đầu dòng rõ ràng ngoài trang chi tiết sản phẩm. Để trống sẽ dùng chuẩn mặc định BM SOLAR.
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">1. Tổng quan</label>
+                        <textarea
+                          rows={3}
+                          value={parsedTabs.overview || ''}
+                          onChange={(e) => updateTab('overview', e.target.value)}
+                          placeholder="Điểm nổi bật về hiệu suất, công nghệ, ứng dụng thực tế..."
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">2. Chứng chỉ</label>
+                        <textarea
+                          rows={3}
+                          value={parsedTabs.certificates || ''}
+                          onChange={(e) => updateTab('certificates', e.target.value)}
+                          placeholder="VD: Đạt chuẩn IEC 61215, IEC 61730, TUV Rheinland, CE, đầy đủ CO/CQ..."
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">3. Chính sách</label>
+                        <textarea
+                          rows={3}
+                          value={parsedTabs.policy || ''}
+                          onChange={(e) => updateTab('policy', e.target.value)}
+                          placeholder="VD: Bảo hành 15 năm vật lý, 30 năm hiệu suất, đổi mới lỗi NSX..."
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 mb-1">4. Tài liệu</label>
+                        <textarea
+                          rows={3}
+                          value={parsedTabs.documents || ''}
+                          onChange={(e) => updateTab('documents', e.target.value)}
+                          placeholder="Ghi chú tài liệu Datasheet, hướng dẫn lắp đặt, sơ đồ đấu nối..."
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
               <ProductSpecifications key={editingProduct.id} value={editingProduct.specificationJson}
                 onChange={specificationJson => setEditingProduct(current => current && ({ ...current, specificationJson }))} />
               <RichContentEditor label="Mô tả chi tiết sản phẩm" value={editingProduct.description} getToken={ensureValidToken} documentLayout

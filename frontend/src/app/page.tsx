@@ -82,7 +82,7 @@ export default async function HomePage() {
       <CategoryStrip english={page.locale === "en-US"} categories={productGroups.map(item => ({ ...item, name: translate(item.name) }))} />
       <SolutionShowcase audiences={audiences.map(item => ({ ...item, label: translate(item.label), description: item.description && translate(item.description) }))} title={copy.solutions} />
       <FeaturedProducts title={copy.products} products={curatedFirst(items(prodBlock?.data.products, product), products)} />
-      <BrandProductRows brands={brands} products={products} english={page.locale === 'en-US'} maxRows={3} />
+      <BrandProductRows brands={brands} products={products} english={page.locale === 'en-US'} />
       <FeatureHighlights items={highlights} headline={copy.features} />
       <NewsSection title={copy.news} eyebrow={copy.newsEyebrow} description={copy.newsDescription} linkLabel={copy.newsLink} articles={curatedFirst(items(newsBlock?.data.articles, article), articles)} />
       <BrandStrip english={page.locale === "en-US"} brands={brands} headline={typeof page.blocks.find(b=>b.type==='socialGrid')?.data.headline==='string' ? String(page.blocks.find(b=>b.type==='socialGrid')?.data.headline) : undefined} />

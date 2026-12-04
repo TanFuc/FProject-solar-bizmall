@@ -40,9 +40,9 @@ export function Footer({ brand, footerData, branches }: Props) {
                 <Image
                   src={logoUrl}
                   alt={logoAlt}
-                  width={136}
-                  height={40}
-                  className="h-9 w-auto object-contain transition-opacity group-hover:opacity-90"
+                  width={210}
+                  height={64}
+                  className="h-14 sm:h-16 w-auto object-contain drop-shadow-[0_2px_12px_rgba(255,255,255,0.18)] transition-transform duration-200 group-hover:scale-[1.03]"
                 />
                 <span className="sr-only">{brand?.name || 'BM SOLAR'}</span>
               </Link>
