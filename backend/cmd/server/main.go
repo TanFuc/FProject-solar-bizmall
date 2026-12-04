@@ -17,6 +17,7 @@ import (
 	"bmsolar-backend/internal/config"
 	"bmsolar-backend/internal/database"
 	"bmsolar-backend/internal/database/seed"
+	"bmsolar-backend/internal/modules/adminops"
 	"bmsolar-backend/internal/modules/assistant"
 	"bmsolar-backend/internal/modules/catalog"
 	"bmsolar-backend/internal/modules/cms"
@@ -265,6 +266,10 @@ func main() {
 		// BM SOLAR Assistant (Guided FAQ & Contextual Intro)
 		assistantHandler := assistant.NewHandler(db, cfg)
 		assistantHandler.RegisterRoutes(api)
+
+		// Unified Admin Bulk, Template, Export & Import Operations
+		adminOpsHandler := adminops.NewHandler(db, cfg)
+		adminOpsHandler.RegisterRoutes(api)
 	})
 
 	// Server instance

@@ -21,6 +21,8 @@ import (
 	"bmsolar-backend/internal/database"
 	"bmsolar-backend/internal/database/models"
 	"bmsolar-backend/internal/database/seed"
+	"bmsolar-backend/internal/modules/adminops"
+	"bmsolar-backend/internal/modules/assistant"
 	"bmsolar-backend/internal/modules/catalog"
 	"bmsolar-backend/internal/modules/cms"
 	"bmsolar-backend/internal/modules/editorial"
@@ -83,6 +85,8 @@ func setupTestApp(t *testing.T) (http.Handler, *gorm.DB, *config.Config) {
 		editorial.NewHandler(db, cfg).RegisterRoutes(api)
 		leads.NewHandler(db, cfg).RegisterRoutes(api)
 		seo.NewHandler(db, cfg).RegisterRoutes(api)
+		assistant.NewHandler(db, cfg).RegisterRoutes(api)
+		adminops.NewHandler(db, cfg).RegisterRoutes(api)
 	})
 
 	return r, db, cfg
