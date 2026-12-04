@@ -14,11 +14,12 @@ export function AdminContentNavigation({ current, showDashboard = false }: { cur
     { key: 'account', href: '/admin/tai-khoan', label: 'Tài khoản của tôi', Icon: UserRound },
     { key: 'seo', href: '/admin/seo', label: 'Từ khóa & hashtag', Icon: FileText },
   ];
-  return <div className="mb-2 space-y-1">
-    <p className="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">Nội dung website</p>
+  return <div className="mb-3 space-y-1 border-b border-slate-100 pb-3">
+    <p className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Nội dung website</p>
     {items.map(({ key, href, label, Icon }) => <Link key={key} href={href} aria-current={current === key ? 'page' : undefined}
-      className="flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 aria-[current=page]:bg-brand-primary aria-[current=page]:text-white">
-      <Icon size={16} aria-hidden="true" />{label}
+      className="flex min-h-[40px] items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 aria-[current=page]:bg-brand-primary aria-[current=page]:text-white aria-[current=page]:shadow-sm">
+      <Icon size={16} className="shrink-0" aria-hidden="true" />
+      <span className="min-w-0 flex-1 truncate">{label}</span>
     </Link>)}
   </div>;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Award,
   CheckCircle2,
@@ -9,10 +9,12 @@ import {
   Plus,
   RefreshCw,
   Save,
+  Search,
   Trash2,
   Zap,
 } from 'lucide-react';
 import { ImageUploadField } from './ImageUploadField';
+import { AdminDataToolbar } from './AdminDataToolbar';
 import type { TurnkeyPackageItem } from '@/components/blocks/BillSuggestionCatalog';
 
 interface Props {
@@ -52,11 +54,48 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
   // Brands state
   const [brands, setBrands] = useState<AdminBrand[]>([]);
   const [editingBrand, setEditingBrand] = useState<AdminBrand | null>(null);
+  const [brandSearch, setBrandSearch] = useState('');
+  const [brandEuroFilter, setBrandEuroFilter] = useState<'all' | 'eu' | 'other'>('all');
+  const [selectedBrandIds, setSelectedBrandIds] = useState<string[]>([]);
 
   // Turnkey packages state
   const [packages, setPackages] = useState<TurnkeyPackageItem[]>([]);
   const [editingPkg, setEditingPkg] = useState<TurnkeyPackageItem | null>(null);
   const [configLines, setConfigLines] = useState('');
+  const [pkgSearch, setPkgSearch] = useState('');
+  const [pkgTierFilter, setPkgTierFilter] = useState('all');
+  const [pkgTypeFilter, setPkgTypeFilter] = useState('all');
+  const [selectedPkgIds, setSelectedPkgIds] = useState<string[]>([]);
+
+  const filteredBrands = useMemo(() => {
+    const q = brandSearch.trim().toLowerCase();
+    return brands.filter((b) => {
+      const matchSearch =
+        !q ||
+        b.name.toLowerCase().includes(q) ||
+        b.slug.toLowerCase().includes(q) ||
+        (b.origin || '').toLowerCase().includes(q);
+      const matchEuro =
+        brandEuroFilter === 'all' ||
+        (brandEuroFilter === 'eu' && b.isEuropean) ||
+        (brandEuroFilter === 'other' && !b.isEuropean);
+      return matchSearch && matchEuro;
+    });
+  }, [brands, brandSearch, brandEuroFilter]);
+
+  const filteredPackages = useMemo(() => {
+    const q = pkgSearch.trim().toLowerCase();
+    return packages.filter((p) => {
+      const matchSearch =
+        !q ||
+        p.title.toLowerCase().includes(q) ||
+        p.billLabel.toLowerCase().includes(q) ||
+        p.capacityLabel.toLowerCase().includes(q);
+      const matchTier = pkgTierFilter === 'all' || p.billTier === pkgTierFilter;
+      const matchType = pkgTypeFilter === 'all' || p.systemType === pkgTypeFilter;
+      return matchSearch && matchTier && matchType;
+    });
+  }, [packages, pkgSearch, pkgTierFilter, pkgTypeFilter]);
 
   const requireToken = useCallback(async () => {
     const token = await getToken();
@@ -317,10 +356,57 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
       )}
 
       {mode === 'brands' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="space-y-4">
+          <AdminDataToolbar
+            entity="brands"
+            entityLabel="Thương hiệu"
+            getToken={requireToken}
+            allIds={filteredBrands.map((b) => b.id)}
+            selectedIds={selectedBrandIds}
+            onSelectionChange={setSelectedBrandIds}
+            bulkActions={[
+              { action: 'set_european', label: 'Đặt Châu Âu', tone: 'primary' },
+              { action: 'unset_european', label: 'Bỏ nhãn Châu Âu', tone: 'neutral' },
+              {
+                action: 'delete',
+                label: 'Xóa đã chọn',
+                tone: 'danger',
+                confirmMessage: 'Bạn có chắc muốn xóa {count} thương hiệu đã chọn?',
+              },
+            ]}
+            onCompleted={async (msg) => {
+              if (msg) setNotice({ type: 'ok', text: msg });
+              await loadAll();
+            }}
+          />
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Brand List */}
-          <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 divide-y divide-slate-100 max-h-[680px] overflow-y-auto">
-            {brands.map((brand) => (
+          <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 min-w-[160px]">
+                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  value={brandSearch}
+                  onChange={(e) => setBrandSearch(e.target.value)}
+                  placeholder="Tìm tên hãng, xuất xứ..."
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#0d4ea6]/30"
+                />
+              </div>
+              <select
+                value={brandEuroFilter}
+                onChange={(e) => setBrandEuroFilter(e.target.value as 'all' | 'eu' | 'other')}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white"
+              >
+                <option value="all">Tất cả khu vực</option>
+                <option value="eu">Thương hiệu Châu Âu</option>
+                <option value="other">Khu vực khác</option>
+              </select>
+            </div>
+
+            <div className="divide-y divide-slate-100 max-h-[620px] overflow-y-auto">
+            {filteredBrands.map((brand) => (
               <div
                 key={brand.id}
                 className={`flex items-center justify-between gap-3 p-2.5 rounded-xl cursor-pointer ${
@@ -331,7 +417,20 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                   setNotice(null);
                 }}
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <input
+                    type="checkbox"
+                    aria-label={`Chọn thương hiệu ${brand.name}`}
+                    checked={selectedBrandIds.includes(brand.id)}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setSelectedBrandIds((prev) =>
+                        checked ? [...new Set([...prev, brand.id])] : prev.filter((id) => id !== brand.id)
+                      );
+                    }}
+                    className="w-4 h-4 accent-[#0d4ea6] shrink-0"
+                  />
                   <div className="w-16 h-10 rounded-lg border border-slate-200 bg-white flex items-center justify-center p-1 shrink-0">
                     {brand.logoUrl ? (
                       <img src={brand.logoUrl} alt={brand.name} className="max-h-7 max-w-14 object-contain" />
@@ -359,6 +458,7 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                 </button>
               </div>
             ))}
+            </div>
           </div>
 
           {/* Brand Form */}
@@ -475,12 +575,72 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
               </>
             )}
           </div>
+          </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <div className="space-y-4">
+          <AdminDataToolbar
+            entity="turnkey_packages"
+            entityLabel="Gói Trọn Gói"
+            getToken={requireToken}
+            allIds={filteredPackages.map((p) => p.id)}
+            selectedIds={selectedPkgIds}
+            onSelectionChange={setSelectedPkgIds}
+            bulkActions={[
+              { action: 'publish', label: 'Xuất bản', tone: 'success' },
+              { action: 'draft', label: 'Chuyển nháp', tone: 'warning' },
+              {
+                action: 'delete',
+                label: 'Xóa đã chọn',
+                tone: 'danger',
+                confirmMessage: 'Bạn có chắc muốn xóa {count} gói trọn gói đã chọn?',
+              },
+            ]}
+            onCompleted={async (msg) => {
+              if (msg) setNotice({ type: 'ok', text: msg });
+              await loadAll();
+            }}
+          />
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Turnkey Packages List */}
-          <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 divide-y divide-slate-100 max-h-[700px] overflow-y-auto">
-            {packages.map((pkg) => (
+          <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
+            <div className="space-y-2">
+              <div className="relative">
+                <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="search"
+                  value={pkgSearch}
+                  onChange={(e) => setPkgSearch(e.target.value)}
+                  placeholder="Tìm tên gói, công suất..."
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#0d4ea6]/30"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={pkgTierFilter}
+                  onChange={(e) => setPkgTierFilter(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white"
+                >
+                  <option value="all">Tất cả mức hóa đơn</option>
+                  {BILL_TIER_OPTIONS.map((t) => (
+                    <option key={t.key} value={t.key}>{t.label}</option>
+                  ))}
+                </select>
+                <select
+                  value={pkgTypeFilter}
+                  onChange={(e) => setPkgTypeFilter(e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white"
+                >
+                  <option value="all">Mọi loại hệ</option>
+                  <option value="on_grid">Hệ Hòa lưới</option>
+                  <option value="hybrid">Hệ Có lưu trữ</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="divide-y divide-slate-100 max-h-[620px] overflow-y-auto">
+            {filteredPackages.map((pkg) => (
               <div
                 key={pkg.id}
                 onClick={() => openPkg(pkg)}
@@ -488,6 +648,20 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                   editingPkg?.id === pkg.id ? 'bg-[#fff4ec] border border-[#ffd4b3]' : 'hover:bg-slate-50'
                 }`}
               >
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <input
+                    type="checkbox"
+                    aria-label={`Chọn gói ${pkg.title}`}
+                    checked={selectedPkgIds.includes(pkg.id)}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setSelectedPkgIds((prev) =>
+                        checked ? [...new Set([...prev, pkg.id])] : prev.filter((id) => id !== pkg.id)
+                      );
+                    }}
+                    className="w-4 h-4 mt-1 accent-[#ff6b19] shrink-0"
+                  />
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 mb-0.5">
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-[#0d4ea6]/10 text-[#0d4ea6]">
@@ -506,6 +680,7 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                     {new Intl.NumberFormat('vi-VN').format(pkg.priceVnd)}đ · {pkg.dailyYield}/ngày
                   </p>
                 </div>
+                </div>
                 <button
                   type="button"
                   onClick={(e) => {
@@ -518,6 +693,7 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                 </button>
               </div>
             ))}
+            </div>
           </div>
 
           {/* Turnkey Package Form */}
@@ -660,6 +836,7 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                 </div>
               </>
             )}
+          </div>
           </div>
         </div>
       )}

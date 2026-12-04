@@ -20,6 +20,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { SolarAiOrbIcon } from '@/components/layout/SolarAiOrbIcon';
+import { AdminDataToolbar } from './AdminDataToolbar';
 import type {
   AdminAssistantConfig,
   AssistantActionType,
@@ -89,6 +90,8 @@ export function AssistantConfigManager({ getToken }: Props) {
   const [search, setSearch] = useState('');
   const [kindFilter, setKindFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [selectedConfigIds, setSelectedConfigIds] = useState<string[]>([]);
+  const requireToken = useCallback(async () => (await getToken()) || '', [getToken]);
 
   // Editor state
   const [selectedId, setSelectedId] = useState<string | 'new' | null>(null);
@@ -438,6 +441,30 @@ export function AssistantConfigManager({ getToken }: Props) {
         </div>
       </div>
 
+      {/* Bulk, Template, Export & File Import Toolbar */}
+      <AdminDataToolbar
+        entity="assistant_configs"
+        entityLabel="Cấu hình Trợ lý AI"
+        getToken={requireToken}
+        allIds={configs.map((c) => c.id)}
+        selectedIds={selectedConfigIds}
+        onSelectionChange={setSelectedConfigIds}
+        bulkActions={[
+          { action: 'publish', label: 'Xuất bản', tone: 'success' },
+          { action: 'unpublish', label: 'Gỡ xuất bản', tone: 'warning' },
+          {
+            action: 'delete',
+            label: 'Xóa đã chọn',
+            tone: 'danger',
+            confirmMessage: 'Bạn có chắc muốn xóa {count} cấu hình Trợ lý đã chọn?',
+          },
+        ]}
+        onCompleted={async (msg) => {
+          if (msg) setNotice({ type: 'ok', text: msg });
+          await loadList();
+        }}
+      />
+
       {/* Main Split: Config List (left) + Editor & Live Preview (right) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Left: List & Filters */}
@@ -486,14 +513,32 @@ export function AssistantConfigManager({ getToken }: Props) {
               configs.map((cfg) => {
                 const isSelected = selectedId === cfg.id;
                 return (
-                  <button
+                  <div
                     key={cfg.id}
-                    type="button"
                     onClick={() => openConfig(cfg.id)}
-                    className={`w-full text-left p-3 rounded-xl transition-colors ${
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') openConfig(cfg.id);
+                    }}
+                    className={`w-full text-left p-3 rounded-xl transition-colors cursor-pointer flex items-start gap-2.5 ${
                       isSelected ? 'bg-[#edf4ff] border border-[#bfd4f2]' : 'hover:bg-slate-50'
                     }`}
                   >
+                    <input
+                      type="checkbox"
+                      aria-label={`Chọn cấu hình ${cfg.targetLabel}`}
+                      checked={selectedConfigIds.includes(cfg.id)}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setSelectedConfigIds((prev) =>
+                          checked ? [...new Set([...prev, cfg.id])] : prev.filter((id) => id !== cfg.id)
+                        );
+                      }}
+                      className="w-4 h-4 mt-0.5 accent-[#0d4ea6] shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-[#0d2e63] truncate">
                         {cfg.targetLabel}
@@ -522,7 +567,8 @@ export function AssistantConfigManager({ getToken }: Props) {
                       <span>{cfg.updatedByEmail || 'Hệ thống'}</span>
                       <span>{new Date(cfg.updatedAt).toLocaleDateString('vi-VN')}</span>
                     </div>
-                  </button>
+                    </div>
+                  </div>
                 );
               })
             )}

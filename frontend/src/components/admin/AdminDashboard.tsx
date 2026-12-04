@@ -12,6 +12,7 @@ import { NavigationEditor } from '@/components/admin/NavigationEditor';
 import { KeywordResearch } from '@/components/admin/KeywordResearch';
 import { AssistantConfigManager } from '@/components/admin/AssistantConfigManager';
 import { BrandAndPackageManager } from '@/components/admin/BrandAndPackageManager';
+import { AdminDataToolbar } from '@/components/admin/AdminDataToolbar';
 import Image from 'next/image';
 import { replaceDocument } from '@/lib/api/content-body';
 import { RichContentEditor } from '@/components/admin/RichContentEditor';
@@ -336,6 +337,21 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const [products, setProducts] = useState<ProductCard[]>(fallbackProducts);
   const [catalogCategories, setCatalogCategories] = useState<Array<{ id: string; slug: string; name: string }>>([]);
   const [catalogBrands, setCatalogBrands] = useState<Array<{ id: string; slug: string; name: string }>>([]);
+  const [productBrandFilter, setProductBrandFilter] = useState('all');
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
+  const [selectedSolutionIds, setSelectedSolutionIds] = useState<string[]>([]);
+  const [searchSolution, setSearchSolution] = useState('');
+  const [solutionAudienceFilter, setSolutionAudienceFilter] = useState('all');
+  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
+  const [selectedArticleIds, setSelectedArticleIds] = useState<string[]>([]);
+  const [showQuickBrand, setShowQuickBrand] = useState(false);
+  const [quickBrandName, setQuickBrandName] = useState('');
+  const [quickBrandOrigin, setQuickBrandOrigin] = useState('');
+  const [quickBrandLogoUrl, setQuickBrandLogoUrl] = useState('');
+  const [quickBrandLogoId, setQuickBrandLogoId] = useState<string | undefined>(undefined);
+  const [savingQuickBrand, setSavingQuickBrand] = useState(false);
+  const [quickBrandError, setQuickBrandError] = useState('');
   const [searchProduct, setSearchProduct] = useState('');
   const [productCategoryFilter, setProductCategoryFilter] = useState('all');
   const [productStatusFilter, setProductStatusFilter] = useState('all');
@@ -1396,6 +1412,70 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
     });
   };
 
+  const handleCreateQuickBrand = async () => {
+    const trimmedName = quickBrandName.trim();
+    if (!trimmedName) {
+      setQuickBrandError('Vui lòng nhập tên hãng sản xuất.');
+      return;
+    }
+    setSavingQuickBrand(true);
+    setQuickBrandError('');
+    try {
+      let authToken = await ensureValidToken();
+      const sendReq = (tok: string) =>
+        fetch('/api/v1/admin/brands', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${tok}`,
+          },
+          body: JSON.stringify({
+            name: trimmedName,
+            origin: quickBrandOrigin.trim(),
+            logoUrl: quickBrandLogoUrl.trim() || undefined,
+            logoMediaId: quickBrandLogoId || undefined,
+          }),
+        });
+      let res = await sendReq(authToken);
+      if (res.status === 401) {
+        authToken = await forceReLogin();
+        res = await sendReq(authToken);
+      }
+      const json = await res.json();
+      if (!res.ok || !json?.data?.id) {
+        setQuickBrandError(json?.error?.message || 'Không thể tạo hãng mới.');
+        return;
+      }
+      const created = {
+        id: String(json.data.id),
+        slug: String(json.data.slug || ''),
+        name: String(json.data.name || trimmedName),
+      };
+      setCatalogBrands((prev) =>
+        [...prev.filter((b) => b.id !== created.id), created].sort((a, b) => a.name.localeCompare(b.name))
+      );
+      setEditingProduct((curr) =>
+        curr
+          ? {
+              ...curr,
+              brand: created,
+              brandName: created.name,
+            }
+          : curr
+      );
+      setQuickBrandName('');
+      setQuickBrandOrigin('');
+      setQuickBrandLogoUrl('');
+      setQuickBrandLogoId(undefined);
+      setShowQuickBrand(false);
+      setRevalidateStatus(`Đã thêm thương hiệu "${created.name}" và gán vào thiết bị.`);
+    } catch {
+      setQuickBrandError('Lỗi kết nối máy chủ khi tạo hãng.');
+    } finally {
+      setSavingQuickBrand(false);
+    }
+  };
+
   const handleOpenEditProduct = (prod: ProductCard) => {
     setIsNewProduct(false);
     const rows: unknown = 'media' in prod ? prod.media : undefined;
@@ -1733,6 +1813,19 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
     });
   }, [branches, searchBranch, branchStatusFilter, branchTypeFilter]);
 
+  const filteredSolutions = useMemo(() => {
+    const q = searchSolution.trim().toLowerCase();
+    return solutions.filter((s) => {
+      const matchSearch =
+        !q ||
+        s.title.toLowerCase().includes(q) ||
+        (s.subtitle || '').toLowerCase().includes(q) ||
+        (s.capacityRange || '').toLowerCase().includes(q);
+      const matchAud = solutionAudienceFilter === 'all' || s.audienceCode === solutionAudienceFilter;
+      return matchSearch && matchAud;
+    });
+  }, [solutions, searchSolution, solutionAudienceFilter]);
+
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
       const matchSearch =
@@ -1741,11 +1834,14 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
         (p.brand?.name && p.brand.name.toLowerCase().includes(searchProduct.toLowerCase()));
       const matchCat =
         productCategoryFilter === 'all' || (p.category && p.category.slug === productCategoryFilter);
+      const matchBrand =
+        productBrandFilter === 'all' ||
+        (p.brand && (p.brand.id === productBrandFilter || p.brand.slug === productBrandFilter));
       const matchStatus =
         productStatusFilter === 'all' || (p.status || 'published') === productStatusFilter;
-      return matchSearch && matchCat && matchStatus;
+      return matchSearch && matchCat && matchBrand && matchStatus;
     });
-  }, [products, searchProduct, productCategoryFilter, productStatusFilter]);
+  }, [products, searchProduct, productCategoryFilter, productBrandFilter, productStatusFilter]);
 
   const filteredProjects = useMemo(() => {
     return projects.filter((p) => {
@@ -1958,7 +2054,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       {/* ==================== 2. MAIN LAYOUT CONTAINER ==================== */}
       <div className="flex-1 flex min-h-0 flex-col overflow-hidden md:flex-row">
         {/* SIDEBAR NAVIGATION */}
-        <aside className="max-h-44 w-full bg-white border-r border-slate-200 flex flex-col shrink-0 select-none shadow-xs md:max-h-none md:w-64">
+        <aside className="max-h-48 w-full bg-white border-r border-slate-200 flex flex-col shrink-0 select-none shadow-xs md:max-h-none md:w-[272px]">
           <div className="p-4 border-b border-slate-100">
             <p className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Bảng Điều Hành</p>
             <p className="text-sm font-extrabold text-slate-900 mt-0.5">BMSOLAR Admin Console</p>
@@ -1966,42 +2062,43 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
 
           <nav className="p-3 space-y-1 flex-1 overflow-y-auto">
             <AdminContentNavigation current={section} />
+            <p className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Quản trị vận hành</p>
             {/* Dashboard */}
             <button
               onClick={() => selectTab("dashboard")}
               aria-current={!section && activeTab === "dashboard" ? "page" : undefined}
-              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+              className={`w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition-all text-left ${
                 !section && activeTab === 'dashboard'
                   ? 'bg-brand-primary text-white shadow-sm'
                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
-              <TrendingUp className="w-4 h-4" />
-              <span>Tổng Quan & KPIs</span>
+              <TrendingUp className="w-4 h-4 shrink-0" />
+              <span className="min-w-0 flex-1 truncate">Tổng Quan & KPIs</span>
             </button>
 
             {/* Leads */}
             <button
               onClick={() => selectTab("leads")}
               aria-current={!section && activeTab === "leads" ? "page" : undefined}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+              className={`w-full min-h-[40px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all text-left ${
                 !section && activeTab === 'leads'
                   ? 'bg-brand-primary text-white shadow-sm'
                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <Users className="w-4 h-4" />
-                <span>Quản Lý Leads Tư Vấn</span>
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <Users className="w-4 h-4 shrink-0" />
+                <span className="truncate">Leads Tư Vấn</span>
               </div>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                className={`shrink-0 whitespace-nowrap tabular-nums px-2 py-0.5 rounded-full text-[11px] font-extrabold leading-none ${
                   !section && activeTab === 'leads'
                     ? 'bg-white text-brand-primary'
                     : 'bg-[#FF6B19] text-white shadow-xs'
                 }`}
               >
-                {leads.filter((l) => l.status === 'new').length} Mới
+                {leads.filter((l) => l.status === 'new').length} mới
               </span>
             </button>
 
@@ -2009,18 +2106,18 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
             <button
               onClick={() => selectTab("solutions")}
               aria-current={!section && activeTab === "solutions" ? "page" : undefined}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+              className={`w-full min-h-[40px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all text-left ${
                 !section && activeTab === 'solutions'
                   ? 'bg-brand-primary text-white shadow-sm'
                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <Compass className="w-4 h-4" />
-                <span>Quản Lý Giải Pháp</span>
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <Compass className="w-4 h-4 shrink-0" />
+                <span className="truncate">Quản Lý Giải Pháp</span>
               </div>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                className={`shrink-0 whitespace-nowrap tabular-nums px-2 py-0.5 rounded-full text-[11px] font-bold leading-none ${
                   !section && activeTab === 'solutions'
                     ? 'bg-white text-brand-primary'
                     : 'bg-blue-100 text-blue-800'
@@ -2034,18 +2131,18 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
             <button
               onClick={() => selectTab("branches")}
               aria-current={!section && activeTab === "branches" ? "page" : undefined}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+              className={`w-full min-h-[40px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all text-left ${
                 !section && activeTab === 'branches'
                   ? 'bg-brand-primary text-white shadow-sm'
                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <Building2 className="w-4 h-4" />
-                <span>Quản Lý Chi Nhánh</span>
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <Building2 className="w-4 h-4 shrink-0" />
+                <span className="truncate">Quản Lý Chi Nhánh</span>
               </div>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                className={`shrink-0 whitespace-nowrap tabular-nums px-2 py-0.5 rounded-full text-[11px] font-bold leading-none ${
                   !section && activeTab === 'branches'
                     ? 'bg-white text-brand-primary'
                     : 'bg-indigo-100 text-indigo-800'
@@ -2055,28 +2152,28 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
               </span>
             </button>
 
-            {/* Social Dock (FIXED BADGE TO GLOBAL DOCK COUNT: 6/6) */}
+            {/* Social Dock */}
             <button
               onClick={() => selectTab("social")}
               aria-current={!section && activeTab === "social" ? "page" : undefined}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+              className={`w-full min-h-[40px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all text-left ${
                 !section && activeTab === 'social'
                   ? 'bg-brand-primary text-white shadow-sm'
                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <PhoneCall className="w-4 h-4" />
-                <span>Dãy Social & Hotline</span>
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <PhoneCall className="w-4 h-4 shrink-0" />
+                <span className="truncate">Social & Hotline</span>
               </div>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                className={`shrink-0 whitespace-nowrap tabular-nums px-2 py-0.5 rounded-full text-[11px] font-bold leading-none ${
                   !section && activeTab === 'social'
                     ? 'bg-white text-brand-primary'
                     : 'bg-emerald-100 text-emerald-800'
                 }`}
               >
-                {enabledGlobalCount}/{globalChannels.length} Nổi
+                {enabledGlobalCount}/{globalChannels.length}
               </span>
             </button>
 
@@ -2084,18 +2181,18 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
             <button
               onClick={() => selectTab("products")}
               aria-current={!section && activeTab === "products" ? "page" : undefined}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+              className={`w-full min-h-[40px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all text-left ${
                 !section && activeTab === 'products'
                   ? 'bg-brand-primary text-white shadow-sm'
                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <Package className="w-4 h-4" />
-                <span>Danh Mục Thiết Bị</span>
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <Package className="w-4 h-4 shrink-0" />
+                <span className="truncate">Danh Mục Thiết Bị</span>
               </div>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                className={`shrink-0 whitespace-nowrap tabular-nums px-2 py-0.5 rounded-full text-[11px] font-bold leading-none ${
                   !section && activeTab === 'products'
                     ? 'bg-white text-brand-primary'
                     : 'bg-slate-200 text-slate-800'
@@ -2109,18 +2206,18 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
             <button
               onClick={() => selectTab("projects")}
               aria-current={!section && activeTab === "projects" ? "page" : undefined}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+              className={`w-full min-h-[40px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all text-left ${
                 !section && activeTab === 'projects'
                   ? 'bg-brand-primary text-white shadow-sm'
                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <Layers className="w-4 h-4" />
-                <span>Dự Án Công Trình</span>
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <Layers className="w-4 h-4 shrink-0" />
+                <span className="truncate">Dự Án Công Trình</span>
               </div>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                className={`shrink-0 whitespace-nowrap tabular-nums px-2 py-0.5 rounded-full text-[11px] font-bold leading-none ${
                   !section && activeTab === 'projects'
                     ? 'bg-white text-brand-primary'
                     : 'bg-slate-200 text-slate-800'
@@ -2134,18 +2231,18 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
             <button
               onClick={() => selectTab("articles")}
               aria-current={!section && activeTab === "articles" ? "page" : undefined}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+              className={`w-full min-h-[40px] flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold transition-all text-left ${
                 !section && activeTab === 'articles'
                   ? 'bg-brand-primary text-white shadow-sm'
                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
-              <div className="flex items-center gap-3">
-                <FileText className="w-4 h-4" />
-                <span>Tin Tức & Cẩm Nang</span>
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                <FileText className="w-4 h-4 shrink-0" />
+                <span className="truncate">Tin Tức & Cẩm Nang</span>
               </div>
               <span
-                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                className={`shrink-0 whitespace-nowrap tabular-nums px-2 py-0.5 rounded-full text-[11px] font-bold leading-none ${
                   !section && activeTab === 'articles'
                     ? 'bg-white text-brand-primary'
                     : 'bg-slate-200 text-slate-800'
@@ -2159,14 +2256,14 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
             <button
               onClick={() => selectTab("settings")}
               aria-current={!section && activeTab === "settings" ? "page" : undefined}
-              className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all text-left ${
+              className={`w-full min-h-[40px] flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold transition-all text-left ${
                 !section && activeTab === 'settings'
                   ? 'bg-brand-primary text-white shadow-sm'
                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
               }`}
             >
-              <RefreshCw className="w-4 h-4" />
-              <span>CMS Cache & Trạng Thái</span>
+              <RefreshCw className="w-4 h-4 shrink-0" />
+              <span className="min-w-0 flex-1 truncate">CMS Cache & Trạng Thái</span>
             </button>
           </nav>
 
@@ -2471,12 +2568,45 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </div>
               </div>
 
+              {/* Bulk, Template, Export & Import Toolbar */}
+              <AdminDataToolbar
+                entity="leads"
+                entityLabel="Leads Tư Vấn"
+                getToken={ensureValidToken}
+                allIds={filteredLeads.map((l) => l.id)}
+                selectedIds={selectedLeadIds}
+                onSelectionChange={setSelectedLeadIds}
+                bulkActions={[
+                  { action: 'set_status', status: 'contacted', label: 'Đã gọi điện', tone: 'primary' },
+                  { action: 'set_status', status: 'won', label: 'Chốt hợp đồng', tone: 'success' },
+                  {
+                    action: 'delete',
+                    label: 'Xóa đã chọn',
+                    tone: 'danger',
+                    confirmMessage: 'Xóa {count} yêu cầu tư vấn đã chọn?',
+                  },
+                ]}
+                onCompleted={async (msg) => {
+                  if (msg) setRevalidateStatus(msg);
+                  await fetchLiveLeads();
+                }}
+              />
+
               {/* Table */}
               <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                        <th className="py-3 px-3 w-10">
+                          <input
+                            type="checkbox"
+                            aria-label="Chọn tất cả leads"
+                            checked={filteredLeads.length > 0 && selectedLeadIds.length === filteredLeads.length}
+                            onChange={(e) => setSelectedLeadIds(e.target.checked ? filteredLeads.map((l) => l.id) : [])}
+                            className="w-4 h-4 accent-[#0D4EA6]"
+                          />
+                        </th>
                         <th className="py-3 px-4">Khách Hàng</th>
                         <th className="py-3 px-4">Địa Chỉ & Mái</th>
                         <th className="py-3 px-4">Tiền Điện Tháng</th>
@@ -2488,6 +2618,19 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                     <tbody className="divide-y divide-slate-100 text-xs">
                       {filteredLeads.map((lead) => (
                         <tr key={lead.id} className="hover:bg-slate-50/80 transition-colors">
+                          <td className="py-3.5 px-3">
+                            <input
+                              type="checkbox"
+                              aria-label={`Chọn lead ${lead.fullName}`}
+                              checked={selectedLeadIds.includes(lead.id)}
+                              onChange={(e) =>
+                                setSelectedLeadIds((prev) =>
+                                  e.target.checked ? [...new Set([...prev, lead.id])] : prev.filter((id) => id !== lead.id)
+                                )
+                              }
+                              className="w-4 h-4 accent-[#0D4EA6]"
+                            />
+                          </td>
                           <td className="py-3.5 px-4">
                             <p className="font-bold text-slate-900">{lead.fullName}</p>
                             <a
@@ -2600,6 +2743,53 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </button>
               </div>
 
+              {/* Solutions Filter & Bulk/Import Toolbar */}
+              <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-center gap-3">
+                <div className="relative flex-1 w-full">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchSolution}
+                    onChange={(e) => setSearchSolution(e.target.value)}
+                    placeholder="Tìm theo tên giải pháp, công suất..."
+                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                  />
+                </div>
+                <select
+                  value={solutionAudienceFilter}
+                  onChange={(e) => setSolutionAudienceFilter(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700"
+                >
+                  <option value="all">Tất cả đối tượng</option>
+                  <option value="household">Hộ gia đình</option>
+                  <option value="business">Doanh nghiệp</option>
+                  <option value="industrial">Nhà xưởng</option>
+                </select>
+              </div>
+
+              <AdminDataToolbar
+                entity="solutions"
+                entityLabel="Giải Pháp"
+                getToken={ensureValidToken}
+                allIds={filteredSolutions.map((s) => s.id).filter((id): id is string => Boolean(id))}
+                selectedIds={selectedSolutionIds}
+                onSelectionChange={setSelectedSolutionIds}
+                bulkActions={[
+                  { action: 'publish', label: 'Xuất bản', tone: 'success' },
+                  { action: 'draft', label: 'Chuyển nháp', tone: 'warning' },
+                  {
+                    action: 'delete',
+                    label: 'Xóa đã chọn',
+                    tone: 'danger',
+                    confirmMessage: 'Xóa {count} giải pháp đã chọn?',
+                  },
+                ]}
+                onCompleted={async (msg) => {
+                  if (msg) setRevalidateStatus(msg);
+                  await fetchSolutionsList();
+                }}
+              />
+
               {loadingSolutions ? (
                 <div className="py-12 text-center text-slate-400 flex items-center justify-center gap-2">
                   <RefreshCw className="w-5 h-5 animate-spin text-brand-primary" />
@@ -2607,7 +2797,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {solutions.map((sol) => (
+                  {filteredSolutions.map((sol) => (
                     <div
                       key={sol.id || sol.slug}
                       className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col"
@@ -2623,6 +2813,21 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                         <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-black/20" />
 
                         <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                          {sol.id && (
+                            <input
+                              type="checkbox"
+                              aria-label={`Chọn giải pháp ${sol.title}`}
+                              checked={selectedSolutionIds.includes(sol.id)}
+                              onChange={(e) => {
+                                const sid = sol.id;
+                                if (!sid) return;
+                                setSelectedSolutionIds((prev) =>
+                                  e.target.checked ? [...new Set([...prev, sid])] : prev.filter((id) => id !== sid)
+                                );
+                              }}
+                              className="w-4 h-4 accent-[#FF6B19] rounded bg-white"
+                            />
+                          )}
                           <span
                             className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wide text-white shadow-sm ${
                               sol.audienceCode === 'household'
@@ -2758,6 +2963,29 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
               </div>
 
               {/* Filters & Bulk Bar */}
+              <AdminDataToolbar
+                entity="branches"
+                entityLabel="Chi Nhánh"
+                getToken={ensureValidToken}
+                allIds={filteredBranches.map((b) => b.id)}
+                selectedIds={selectedBranchIds}
+                onSelectionChange={setSelectedBranchIds}
+                bulkActions={[
+                  { action: 'activate', label: 'Mở hoạt động', tone: 'success' },
+                  { action: 'deactivate', label: 'Tạm dừng', tone: 'warning' },
+                  {
+                    action: 'delete',
+                    label: 'Xóa đã chọn',
+                    tone: 'danger',
+                    confirmMessage: 'Xóa {count} chi nhánh đã chọn?',
+                  },
+                ]}
+                onCompleted={async (msg) => {
+                  if (msg) setRevalidateStatus(msg);
+                  await fetchBranchesList();
+                }}
+              />
+
               <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-center justify-between gap-3">
                 <div className="relative flex-1 w-full">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -3041,6 +3269,31 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   </button>
                 </div>
               </div>
+
+              {/* Bulk, Template, Export & Import Toolbar for Contact Channels */}
+              <AdminDataToolbar
+                entity="contact_channels"
+                entityLabel="Kênh Liên Hệ"
+                getToken={ensureValidToken}
+                allIds={(channelViewScope === 'global' ? globalChannels : branchChannels).map((c) => c.id)}
+                selectedIds={selectedChannelIds}
+                onSelectionChange={setSelectedChannelIds}
+                bulkActions={[
+                  { action: 'activate', label: 'Bật hiển thị', tone: 'success' },
+                  { action: 'deactivate', label: 'Tạm ẩn', tone: 'warning' },
+                  {
+                    action: 'delete',
+                    label: 'Xóa đã chọn',
+                    tone: 'danger',
+                    confirmMessage: 'Xóa {count} kênh liên hệ đã chọn?',
+                  },
+                ]}
+                onCompleted={async (msg) => {
+                  if (msg) setRevalidateStatus(msg);
+                  await fetchChannelsList();
+                  notifyDockUpdated();
+                }}
+              />
 
               {/* View Scope Toggle (Clearly resolving 41/42) */}
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -3439,6 +3692,17 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   </select>
 
                   <select
+                    value={productBrandFilter}
+                    onChange={(e) => setProductBrandFilter(e.target.value)}
+                    className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                  >
+                    <option value="all">Tất cả thương hiệu</option>
+                    {catalogBrands.map((b) => (
+                      <option key={b.id} value={b.id}>{b.name}</option>
+                    ))}
+                  </select>
+
+                  <select
                     value={productStatusFilter}
                     onChange={(e) => setProductStatusFilter(e.target.value)}
                     className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-primary"
@@ -3449,6 +3713,29 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   </select>
                 </div>
               </div>
+
+              <AdminDataToolbar
+                entity="products"
+                entityLabel="Thiết Bị"
+                getToken={ensureValidToken}
+                allIds={filteredProducts.map((p) => p.id)}
+                selectedIds={selectedProductIds}
+                onSelectionChange={setSelectedProductIds}
+                bulkActions={[
+                  { action: 'publish', label: 'Xuất bản', tone: 'success' },
+                  { action: 'draft', label: 'Chuyển nháp', tone: 'warning' },
+                  {
+                    action: 'delete',
+                    label: 'Xóa đã chọn',
+                    tone: 'danger',
+                    confirmMessage: 'Bạn có chắc muốn xóa {count} thiết bị đã chọn?',
+                  },
+                ]}
+                onCompleted={async (msg) => {
+                  if (msg) setRevalidateStatus(msg);
+                  await fetchProductsList();
+                }}
+              />
 
               {/* Products Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -3468,7 +3755,18 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                           fill
                           className="object-cover"
                         />
-                        <div className="absolute top-2.5 left-2.5 flex items-center gap-1">
+                        <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            aria-label={`Chọn thiết bị ${p.name}`}
+                            checked={selectedProductIds.includes(p.id)}
+                            onChange={(e) =>
+                              setSelectedProductIds((prev) =>
+                                e.target.checked ? [...new Set([...prev, p.id])] : prev.filter((id) => id !== p.id)
+                              )
+                            }
+                            className="w-4 h-4 accent-[#0D4EA6] rounded bg-white shadow-xs"
+                          />
                           {p.category && (
                             <span className="px-2 py-0.5 rounded bg-brand-primary text-white text-[10px] font-bold shadow-xs">
                               {p.category.name}
@@ -3598,6 +3896,29 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </div>
               </div>
 
+              <AdminDataToolbar
+                entity="projects"
+                entityLabel="Dự Án"
+                getToken={ensureValidToken}
+                allIds={filteredProjects.map((p) => p.id)}
+                selectedIds={selectedProjectIds}
+                onSelectionChange={setSelectedProjectIds}
+                bulkActions={[
+                  { action: 'publish', label: 'Xuất bản', tone: 'success' },
+                  { action: 'draft', label: 'Chuyển nháp', tone: 'warning' },
+                  {
+                    action: 'delete',
+                    label: 'Xóa đã chọn',
+                    tone: 'danger',
+                    confirmMessage: 'Xóa {count} dự án đã chọn?',
+                  },
+                ]}
+                onCompleted={async (msg) => {
+                  if (msg) setRevalidateStatus(msg);
+                  await fetchProjectsList();
+                }}
+              />
+
               {/* Projects Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredProjects.map((proj) => (
@@ -3616,9 +3937,22 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                           fill
                           className="object-cover"
                         />
-                        <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-[#FF6B19] text-white text-[11px] font-extrabold shadow-sm">
-                          {proj.capacityKwp} kWp
-                        </span>
+                        <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            aria-label={`Chọn dự án ${proj.title}`}
+                            checked={selectedProjectIds.includes(proj.id)}
+                            onChange={(e) =>
+                              setSelectedProjectIds((prev) =>
+                                e.target.checked ? [...new Set([...prev, proj.id])] : prev.filter((id) => id !== proj.id)
+                              )
+                            }
+                            className="w-4 h-4 accent-[#FF6B19] rounded bg-white shadow-xs"
+                          />
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#FF6B19] text-white text-[11px] font-extrabold shadow-sm">
+                            {proj.capacityKwp} kWp
+                          </span>
+                        </div>
                       </div>
 
                       <div className="p-4 space-y-2">
@@ -3712,6 +4046,29 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </div>
               </div>
 
+              <AdminDataToolbar
+                entity="articles"
+                entityLabel="Bài Viết"
+                getToken={ensureValidToken}
+                allIds={filteredArticles.map((a) => a.id)}
+                selectedIds={selectedArticleIds}
+                onSelectionChange={setSelectedArticleIds}
+                bulkActions={[
+                  { action: 'publish', label: 'Xuất bản', tone: 'success' },
+                  { action: 'draft', label: 'Chuyển nháp', tone: 'warning' },
+                  {
+                    action: 'delete',
+                    label: 'Xóa đã chọn',
+                    tone: 'danger',
+                    confirmMessage: 'Xóa {count} bài viết đã chọn?',
+                  },
+                ]}
+                onCompleted={async (msg) => {
+                  if (msg) setRevalidateStatus(msg);
+                  await fetchArticlesList();
+                }}
+              />
+
               {/* Articles Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredArticles.map((art) => (
@@ -3730,11 +4087,24 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                           fill
                           className="object-cover"
                         />
-                        {art.category && (
-                          <span className="absolute top-3 left-3 text-[10px] font-bold text-brand-primary uppercase bg-white/90 backdrop-blur px-2.5 py-1 rounded-md shadow-xs">
-                            {art.category}
-                          </span>
-                        )}
+                        <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                          <input
+                            type="checkbox"
+                            aria-label={`Chọn bài viết ${art.title}`}
+                            checked={selectedArticleIds.includes(art.id)}
+                            onChange={(e) =>
+                              setSelectedArticleIds((prev) =>
+                                e.target.checked ? [...new Set([...prev, art.id])] : prev.filter((id) => id !== art.id)
+                              )
+                            }
+                            className="w-4 h-4 accent-[#0D4EA6] rounded bg-white shadow-xs"
+                          />
+                          {art.category && (
+                            <span className="text-[10px] font-bold text-brand-primary uppercase bg-white/90 backdrop-blur px-2.5 py-1 rounded-md shadow-xs">
+                              {art.category}
+                            </span>
+                          )}
+                        </div>
                       </div>
                       <div className="p-4 space-y-2">
                         <h4 className="text-sm font-bold text-slate-900 line-clamp-2 leading-snug">{art.title}</h4>
@@ -4311,44 +4681,101 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Hãng Sản Xuất (Brand)</label>
-                  {catalogBrands.length > 0 ? (
-                    <select
-                      value={editingProduct.brand?.id || ''}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        const found = catalogBrands.find((b) => b.id === val);
-                        setEditingProduct({
-                          ...editingProduct,
-                          brand: found ? { id: found.id, name: found.name, slug: found.slug } : undefined,
-                          brandName: found?.name || '',
-                        });
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block text-xs font-bold text-slate-700 uppercase">Hãng Sản Xuất (Brand)</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowQuickBrand((v) => !v);
+                        setQuickBrandError('');
                       }}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary bg-white"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-orange-50 hover:bg-orange-100 text-[#FF6B19] text-[11px] font-bold transition-colors"
                     >
-                      <option value="">-- Chọn thương hiệu chính hãng --</option>
-                      {catalogBrands.map((b) => (
-                        <option key={b.id} value={b.id}>
-                          {b.name}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      type="text"
-                      value={editingProduct.brand?.name || 'BM SOLAR'}
-                      onChange={(e) =>
-                        setEditingProduct({
-                          ...editingProduct,
-                          brand: { id: `brand_${Date.now()}`, name: e.target.value, slug: e.target.value.toLowerCase().replace(/\s+/g, '-') },
-                        })
-                      }
-                      placeholder="Canadian Solar, Deye, Dyness..."
-                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                    />
-                  )}
+                      <Plus className="w-3 h-3" />
+                      <span>{showQuickBrand ? 'Đóng' : 'Thêm hãng mới'}</span>
+                    </button>
+                  </div>
+                  <select
+                    value={editingProduct.brand?.id || ''}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const found = catalogBrands.find((b) => b.id === val);
+                      setEditingProduct({
+                        ...editingProduct,
+                        brand: found ? { id: found.id, name: found.name, slug: found.slug } : undefined,
+                        brandName: found?.name || '',
+                      });
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary bg-white"
+                  >
+                    <option value="">-- Chọn thương hiệu chính hãng --</option>
+                    {catalogBrands.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
+
+              {showQuickBrand && (
+                <div className="p-3.5 rounded-xl border border-orange-200 bg-orange-50/50 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-extrabold text-slate-800">Thêm nhanh Hãng Sản Xuất (Brand)</p>
+                    <span className="text-[11px] text-slate-500">Lưu trực tiếp vào DB & tự động chọn</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Tên thương hiệu *</label>
+                      <input
+                        type="text"
+                        value={quickBrandName}
+                        onChange={(e) => setQuickBrandName(e.target.value)}
+                        placeholder="VD: SMA Solar, Fronius, GoodWe..."
+                        className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Xuất xứ</label>
+                      <input
+                        type="text"
+                        value={quickBrandOrigin}
+                        onChange={(e) => setQuickBrandOrigin(e.target.value)}
+                        placeholder="VD: Đức, Nhật Bản, Hà Lan..."
+                        className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                      />
+                    </div>
+                  </div>
+                  <ImageUploadField
+                    label="Logo hãng (tùy chọn)"
+                    value={quickBrandLogoUrl}
+                    assetId={quickBrandLogoId}
+                    getToken={ensureValidToken}
+                    onUpload={({ id, url }) => {
+                      setQuickBrandLogoId(id);
+                      setQuickBrandLogoUrl(url);
+                    }}
+                  />
+                  {quickBrandError && <p className="text-xs font-semibold text-red-600">{quickBrandError}</p>}
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowQuickBrand(false)}
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-600 hover:bg-slate-50"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingQuickBrand}
+                      onClick={handleCreateQuickBrand}
+                      className="px-3.5 py-1.5 rounded-lg bg-[#FF6B19] hover:bg-[#e55a0c] text-white text-xs font-bold disabled:opacity-60"
+                    >
+                      {savingQuickBrand ? 'Đang lưu...' : 'Tạo & Chọn Hãng'}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
