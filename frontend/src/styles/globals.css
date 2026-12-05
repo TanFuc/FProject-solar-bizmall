@@ -14828,6 +14828,36 @@ select {
   }
 }
 
+/* Smooth Draggable Horizontal Rail for SolutionShowcase ("Chọn giải pháp phù hợp với bạn") */
+.solar-site .solar-audience-grid.solar-audience-rail {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 16px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: none;
+  padding: 4px 2px 8px;
+}
+
+.solar-site .solar-audience-grid.solar-audience-rail .solar-audience-card {
+  flex: 1 0 320px;
+  min-width: 320px;
+  height: 220px;
+}
+
+@media (max-width: 767px) {
+  .solar-site .solar-audience-grid.solar-audience-rail {
+    gap: 12px;
+  }
+
+  .solar-site .solar-audience-grid.solar-audience-rail .solar-audience-card {
+    flex: 0 0 82%;
+    min-width: 270px;
+    max-width: 340px;
+    height: 210px;
+  }
+}
+
 
 
 
