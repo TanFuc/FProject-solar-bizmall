@@ -26,10 +26,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!service) {
     return constructMetadata({ title: 'Không tìm thấy dịch vụ', noIndex: true });
   }
+  const locale = await getCurrentContentLocale();
+  let brandLogoUrl: string | undefined;
+  try {
+    brandLogoUrl = (await getSiteShell(locale))?.brand?.logo?.url || undefined;
+  } catch {}
   return constructMetadata({
     title: `${service.title} — BM SOLAR`,
     description: service.subtitle,
     canonicalPath: `/gia-lap-tron-goi/${service.slug}`,
+    contentLocale: locale,
+    brandLogoUrl,
     keywords: [service.title, service.shortLabel, 'lắp điện mặt trời trọn gói', 'báo giá điện mặt trời BM SOLAR'],
   });
 }

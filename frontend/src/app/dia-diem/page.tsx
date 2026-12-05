@@ -16,6 +16,10 @@ function regionKey(value: string) {
 export async function generateMetadata() {
   const locale = await getCurrentContentLocale();
   const english = locale === 'en-US';
+  let brandLogoUrl: string | undefined;
+  try {
+    brandLogoUrl = (await getSiteShell(locale))?.brand?.logo?.url || undefined;
+  } catch {}
   return constructMetadata({
     title: english
       ? 'BM SOLAR Branch Network & Nationwide Service Centers'
@@ -25,6 +29,7 @@ export async function generateMetadata() {
       : 'Tra cứu địa chỉ hệ thống chi nhánh, showroom và trung tâm bảo hành BM SOLAR tại TP.HCM, Gia Lai, Đà Nẵng, Hà Nội kèm hotline và chỉ đường Google Maps.',
     canonicalPath: '/dia-diem',
     contentLocale: locale,
+    brandLogoUrl,
     keywords: english
       ? ['BM SOLAR network', 'solar showroom Vietnam', 'BM SOLAR branches']
       : ['hệ thống BM SOLAR', 'chi nhánh BM SOLAR', 'địa chỉ BM SOLAR', 'trung tâm bảo hành điện mặt trời'],

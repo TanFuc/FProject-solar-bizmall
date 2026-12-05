@@ -85,9 +85,21 @@ export interface LocalBusinessSchema {
  * from live SiteShellData (brand, active branches, contact channels, social links).
  * Does NOT emit factual branch schema or invented addresses when no live shell is provided.
  */
+function resolveBrandLogoSchemaUrl(raw?: string | null): string {
+  const fallback = `${SITE_URL}/images/organization-bm-solar.png`;
+  const trimmed = (raw || '').trim();
+  if (!trimmed || trimmed === '/images/logo.png' || trimmed === `${SITE_URL}/images/logo.png`) {
+    return fallback;
+  }
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed;
+  }
+  return `${SITE_URL}${trimmed.startsWith('/') ? trimmed : `/${trimmed}`}`;
+}
+
 export function getOrganizationSchema(shell?: Partial<SiteShellData> | null): OrganizationSchema {
   const brandName = shell?.brand?.name || 'BM SOLAR';
-  const logoUrl = `${SITE_URL}/images/organization-bm-solar.png`;
+  const logoUrl = resolveBrandLogoSchemaUrl(shell?.brand?.logo?.url);
 
   // Dynamically derive social links from footer
   const sameAs: string[] = [];
@@ -201,7 +213,7 @@ export function getLocalBusinessSchema(
       '@id': `${SITE_URL}/#branch-${branch.slug}`,
       name: branch.name,
       url: `${SITE_URL}/lien-he`,
-      image: `${SITE_URL}/images/logo.png`,
+      image: `${SITE_URL}/images/organization-bm-solar.png`,
       priceRange: '$$$',
       parentOrganization: {
         '@id': `${SITE_URL}/#organization`,
@@ -232,7 +244,7 @@ export function getLocalBusinessSchema(
     '@id': `${SITE_URL}/#branch-${branchSlug}`,
     name: 'BM SOLAR',
     url: `${SITE_URL}/lien-he`,
-    image: `${SITE_URL}/images/logo.png`,
+    image: `${SITE_URL}/images/organization-bm-solar.png`,
     priceRange: '$$$',
     parentOrganization: {
       '@id': `${SITE_URL}/#organization`,
@@ -254,7 +266,7 @@ export function getProductSchema(product: ProductDetail | ProductCard) {
       ? product.coverMediaUrl.startsWith('http')
         ? product.coverMediaUrl
         : `${SITE_URL}${product.coverMediaUrl}`
-      : `${SITE_URL}/images/logo.png`,
+      : `${SITE_URL}/images/organization-bm-solar.png`,
     brand: {
       '@type': 'Brand',
       name: product.brand?.name || 'BM SOLAR',
@@ -308,7 +320,7 @@ export function getArticleSchema(article: ArticleItem) {
       ? article.coverMediaUrl.startsWith('http')
         ? article.coverMediaUrl
         : `${SITE_URL}${article.coverMediaUrl}`
-      : `${SITE_URL}/images/logo.png`,
+      : `${SITE_URL}/images/organization-bm-solar.png`,
     datePublished: article.publishedAt || undefined,
     dateModified: article.publishedAt || undefined,
     author: {

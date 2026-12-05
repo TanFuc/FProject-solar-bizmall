@@ -22,6 +22,7 @@ interface SEOProps {
   contentLocale?: "vi-VN" | "en-US";
   englishAvailable?: boolean;
   ogImage?: string;
+  brandLogoUrl?: string;
   keywords?: string[];
   noIndex?: boolean;
   ogType?: 'website' | 'article';
@@ -71,7 +72,8 @@ export function constructMetadata({
   canonicalPath = '/',
   contentLocale = 'vi-VN',
   englishAvailable = false,
-  ogImage = '/images/social-bm-solar.png',
+  ogImage,
+  brandLogoUrl,
   keywords,
   noIndex = false,
   ogType = 'website',
@@ -82,8 +84,17 @@ export function constructMetadata({
   const englishUrl = cleanPath === "/" ? vietnameseUrl + "/en" : vietnameseUrl + "?lang=en";
   const canonicalUrl = contentLocale === "en-US" && englishAvailable ? englishUrl : vietnameseUrl;
   const fallbackImage = '/images/social-bm-solar.png';
-  const image = ogImage === '/images/logo.png' || ogImage === SITE_URL + '/images/logo.png' ? fallbackImage : ogImage;
-  const imageUrl = new URL(image, SITE_URL).toString();
+  const isLegacyLogo = (src?: string) => {
+    const trimmed = (src || '').trim();
+    return !trimmed || trimmed === '/images/logo.png' || trimmed === `${SITE_URL}/images/logo.png`;
+  };
+  const resolvedOg = !isLegacyLogo(ogImage)
+    ? ogImage!.trim()
+    : !isLegacyLogo(brandLogoUrl)
+      ? brandLogoUrl!.trim()
+      : fallbackImage;
+  const imageUrl = new URL(resolvedOg, SITE_URL).toString();
+  const isDefaultSocialCard = resolvedOg === fallbackImage;
 
   // Prevent title/template duplication: remove trailing ' | BM SOLAR...' from child page titles
   const cleanTitle = title.replace(/\s*\|\s*BM\s+SOLAR(?:\s+Việt\s+Nam)?$/i, '').trim();
@@ -133,7 +144,7 @@ export function constructMetadata({
       images: [
         {
           url: imageUrl,
-          ...(image === fallbackImage ? { width: 1200, height: 630 } : {}),
+          ...(isDefaultSocialCard ? { width: 1200, height: 630 } : {}),
           alt: effectiveTitle,
         },
       ],

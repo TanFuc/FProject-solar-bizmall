@@ -146,10 +146,12 @@ const fixtureShellB: Partial<SiteShellData> = {
   },
 };
 
-// Verify fixture A outputs fixture A's specific data
+// Verify fixture A outputs fixture A's specific data (including dynamic brand logo)
 const schemaA = getOrganizationSchema(fixtureShellA);
 assert.strictEqual(schemaA['@context'], 'https://schema.org');
 assert.strictEqual(schemaA['@type'], 'Organization');
+assert.ok(schemaA.logo.endsWith('/images/custom-logo.png'), 'Organization logo must derive from live siteShell brand logo');
+assert.strictEqual(schemaA.image, schemaA.logo, 'Organization image must match resolved brand logo');
 const addrA = schemaA.address;
 assert.ok(addrA && addrA.length === 1);
 assert.strictEqual(addrA[0]?.streetAddress, '123 Đường Lê Duẩn, Hải Châu, Đà Nẵng');
@@ -214,6 +216,33 @@ assert.strictEqual(icons.apple[0]?.url, '/images/favicon-180.png', 'Must point t
 const alternates = standardMeta.alternates as { canonical: string; languages: Record<string, string> };
 assert.ok(alternates.languages['vi-VN'], 'Must declare vi-VN alternate');
 assert.ok(alternates.languages['x-default'], 'Must declare x-default alternate');
+
+// Dynamic brand logo OG fallback check
+const dynamicLogoMeta = constructMetadata({
+  title: 'Trang chủ BM SOLAR',
+  canonicalPath: '/',
+  brandLogoUrl: 'https://images.bizmallgroup.com/live-brand-logo.png',
+});
+const dynOgImages = (dynamicLogoMeta.openGraph as { images?: Array<{ url: string }> })?.images ?? [];
+assert.strictEqual(
+  dynOgImages[0]?.url,
+  'https://images.bizmallgroup.com/live-brand-logo.png',
+  'OpenGraph image must automatically inherit live Admin brandLogoUrl when no custom ogImage is set'
+);
+
+// Explicit ogImage still takes precedence over brandLogoUrl
+const explicitOgMeta = constructMetadata({
+  title: 'Bài viết mới',
+  canonicalPath: '/tin-tuc/bai-viet-moi',
+  ogImage: 'https://images.bizmallgroup.com/article-cover.jpg',
+  brandLogoUrl: 'https://images.bizmallgroup.com/live-brand-logo.png',
+});
+const expOgImages = (explicitOgMeta.openGraph as { images?: Array<{ url: string }> })?.images ?? [];
+assert.strictEqual(
+  expOgImages[0]?.url,
+  'https://images.bizmallgroup.com/article-cover.jpg',
+  'Explicit entity ogImage must take precedence over brandLogoUrl'
+);
 
 // Noindex check
 const noindexMeta = constructMetadata({

@@ -29,7 +29,20 @@ import type { SiteShellData } from '@/types/bmsolar-api';
 // loading progress bar is needed, inject it immediately inside the <body> tag below.
 
 
-export const metadata: Metadata = constructMetadata();
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getCurrentContentLocale();
+  let brandLogoUrl: string | undefined;
+  try {
+    const shell = await getSiteShell(locale);
+    brandLogoUrl = shell?.brand?.logo?.url || undefined;
+  } catch {
+    brandLogoUrl = undefined;
+  }
+  return constructMetadata({
+    contentLocale: locale,
+    brandLogoUrl,
+  });
+}
 
 export const viewport: Viewport = {
   themeColor: '#0D4EA6',

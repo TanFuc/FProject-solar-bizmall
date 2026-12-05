@@ -575,13 +575,45 @@ func (h *Handler) GetPublicPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var seo any
-	if revision.SeoJSON != nil && *revision.SeoJSON != "" {
-		_ = json.Unmarshal([]byte(*revision.SeoJSON), &seo)
+	seoMap := map[string]any{}
+	if revision.SeoJSON != nil && strings.TrimSpace(*revision.SeoJSON) != "" {
+		_ = json.Unmarshal([]byte(*revision.SeoJSON), &seoMap)
 	}
 
-	// Compute ETag based on revision ID
-	hydrated, err := json.Marshal(blocks)
+	// Ensure ogImageUrl is always hydrated from explicit SeoMetadata.OgMediaID or live SiteSetting.LogoMediaID
+	existingOg, _ := seoMap["ogImageUrl"].(string)
+	existingOgTrim := strings.TrimSpace(existingOg)
+	if existingOgTrim == "" || existingOgTrim == "/images/logo.png" || strings.HasSuffix(existingOgTrim, "/images/logo.png") {
+		var resolvedOg string
+		var seoMeta models.SeoMetadata
+		if err := h.db.Where("entity_kind = ? AND entity_id = ?", "page", page.ID).First(&seoMeta).Error; err == nil && seoMeta.OgMediaID != nil && strings.TrimSpace(*seoMeta.OgMediaID) != "" {
+			if url, err := media.ResolvePublicURL(h.db, h.cfg, *seoMeta.OgMediaID); err == nil && url != "" {
+				resolvedOg = url
+			}
+		}
+		if resolvedOg == "" {
+			var siteSetting models.SiteSetting
+			if err := h.db.First(&siteSetting).Error; err == nil && siteSetting.LogoMediaID != nil && strings.TrimSpace(*siteSetting.LogoMediaID) != "" {
+				if url, err := media.ResolvePublicURL(h.db, h.cfg, *siteSetting.LogoMediaID); err == nil && url != "" {
+					resolvedOg = url
+				}
+			}
+		}
+		if resolvedOg != "" {
+			seoMap["ogImageUrl"] = resolvedOg
+		}
+	}
+
+	var seo any
+	if len(seoMap) > 0 {
+		seo = seoMap
+	}
+
+	// Compute ETag based on revision ID + blocks + resolved SEO (including brand logo)
+	hydrated, err := json.Marshal(struct {
+		Blocks []Block `json:"blocks"`
+		Seo    any     `json:"seo"`
+	}{Blocks: blocks, Seo: seo})
 	if err != nil {
 		errors.WriteJSON(w, r, errors.Internal("Failed to encode published media"))
 		return
@@ -664,6 +696,14 @@ func (h *Handler) UpdateSiteSettings(w http.ResponseWriter, r *http.Request) {
 		settings.SettingsRevision++
 		h.db.Save(&settings)
 	}
+
+	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+		EventType:        "ContentUpdated",
+		ResourceType:     "page",
+		ResourceID:       settings.ID,
+		CanonicalPath:    "/",
+		PublicationState: "published",
+	})
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{

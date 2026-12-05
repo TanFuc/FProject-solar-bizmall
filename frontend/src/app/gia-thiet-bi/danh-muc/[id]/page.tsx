@@ -15,16 +15,18 @@ async function loadEntry({ params }: Props) {
   const shell = await getSiteShell(page.locale);
   const match = findEquipmentEntry(shell.navigation, id);
   if (!match) notFound();
-  return { ...match, id, page };
+  return { ...match, id, page, brandLogoUrl: shell?.brand?.logo?.url || undefined };
 }
 
 export async function generateMetadata(props: Props) {
-  const { entry, id, page } = await loadEntry(props);
+  const { entry, id, page, brandLogoUrl } = await loadEntry(props);
   return constructMetadata({
     title: entry.label,
     description: entry.description ?? undefined,
     canonicalPath: equipmentDirectoryPath + id,
     contentLocale: page.locale,
+    ogImage: entry.imageUrl || page.seo?.ogImageUrl,
+    brandLogoUrl,
   });
 }
 

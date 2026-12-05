@@ -1,5 +1,6 @@
 import { pageHasPublishedEnglish } from './localized-page';
 import { getPageVisuals } from './visuals';
+import { getSiteShell } from './client';
 import { constructMetadata } from '@/lib/seo/metadata';
 
 interface PageSeoPreset {
@@ -136,6 +137,11 @@ export async function visualMetadata(
     ...(preset?.keywords ?? []),
   ];
 
+  let brandLogoUrl: string | undefined;
+  try {
+    brandLogoUrl = (await getSiteShell(locale))?.brand?.logo?.url || undefined;
+  } catch {}
+
   return constructMetadata({
     title: resolvedTitle,
     description: resolvedDescription,
@@ -143,6 +149,7 @@ export async function visualMetadata(
     contentLocale: locale,
     englishAvailable: visual.page.hasEnglish ?? await pageHasPublishedEnglish(key),
     ogImage: visual.page.seo?.ogImageUrl || visual.hero?.desktopMediaUrl,
+    brandLogoUrl,
     keywords: resolvedKeywords,
     noIndex: options?.noIndex,
   });

@@ -6,7 +6,7 @@ import { pageCopy } from '@/lib/api/visuals';
 import { BrandStrip } from '@/components/blocks/BrandStrip';
 import React from 'react';
 import { Metadata } from 'next';
-import { getBrands, getProductCategories, getAudiences, getProducts, getArticles } from '@/lib/api/client';
+import { getBrands, getProductCategories, getAudiences, getProducts, getArticles, getSiteShell } from '@/lib/api/client';
 import { constructMetadata } from '@/lib/seo/metadata';
 import { HeroCarousel } from '@/components/blocks/HeroCarousel';
 import { CategoryStrip } from '@/components/blocks/CategoryStrip';
@@ -22,6 +22,10 @@ import { items, category, audience, product, article, heroSlides, featureItems }
 
 export async function generateMetadata(): Promise<Metadata> {
   const page = await getLocalizedPage('home');
+  let brandLogoUrl: string | undefined;
+  try {
+    brandLogoUrl = (await getSiteShell(page.locale))?.brand?.logo?.url || undefined;
+  } catch {}
   return constructMetadata({
     title: page.seo?.metaTitle || 'BM SOLAR — Tổng Thầu EPC Điện Mặt Trời & Lưu Trữ Năng Lượng',
     description:
@@ -31,6 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
     contentLocale: page.locale,
     englishAvailable: page.hasEnglish ?? await pageHasPublishedEnglish('home'),
     ogImage: page.seo?.ogImageUrl,
+    brandLogoUrl,
     keywords: page.seo?.keywords,
   });
 }
