@@ -1,4 +1,5 @@
 import { ContentSuggestions } from '@/components/blocks/ContentSuggestions';
+import { ProductSuggestions } from '@/components/blocks/ProductSuggestions';
 import { ProductDetailTabs, type ProductTabsData } from '@/components/blocks/ProductDetailTabs';
 import { getCurrentContentLocale } from '@/lib/api/localized-page';
 import React from 'react';
@@ -411,6 +412,8 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
           />
         </div>
       </div>
+
+      <ProductSuggestions locale={locale} />
     </div>
   );
 }

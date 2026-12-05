@@ -14,25 +14,30 @@ import (
 func SeedFullBrandCatalog(db *gorm.DB) error {
 	now := time.Now().UTC()
 
-	// 1. Ensure 6 equipment categories matching the full catalog showcase
+	// 1. Ensure all 6 core equipment categories requested for /san-pham (plus legacy showcase slugs)
 	categories := []struct {
 		slug      string
 		name      string
+		enName    string
 		desc      string
+		enDesc    string
 		sortOrder int
 	}{
-		{"tam-pin-nang-luong-mat-troi", "Tấm Pin NLMT", "Tấm pin năng lượng mặt trời N-type TOPCon & ABC hiệu suất cao Tier-1.", 10},
-		{"bien-tan-inverter", "Inverter - Biến Tần", "Biến tần hòa lưới, Hybrid và Microinverter chuẩn IP65/IP66.", 20},
-		{"pin-luu-tru-lithium", "Lithium - Lưu Trữ", "Pin lưu trữ LiFePO4 chu kỳ 6000+ lần cho hộ gia đình & doanh nghiệp.", 30},
-		{"all-in-one-dong-bo", "All In One - Đồng Bộ", "Hệ thống Inverter + Pin lưu trữ + BMS + EMS tích hợp đồng bộ nguyên khối.", 40},
-		{"bess-luu-tru-lon", "BESS - Lưu Trữ Lớn", "Hệ thống tủ pin lưu trữ năng lượng công nghiệp C&I 50kWh – nhiều MWh.", 50},
-		{"phu-kien-solar", "Phụ Kiện Solar", "Cáp DC Solar TÜV EN50618, khung nhôm AL6005-T5, tủ bảo vệ AC/DC & chống sét.", 60},
+		{"tam-pin-nang-luong-mat-troi", "Tấm pin năng lượng mặt trời", "Solar Panels", "Tấm pin năng lượng mặt trời N-type TOPCon & ABC hiệu suất cao Tier-1.", "High-efficiency Tier-1 N-type TOPCon & ABC solar modules.", 10},
+		{"bien-tan-inverter", "Biến tần Inverter", "Solar Inverters", "Biến tần hòa lưới, Hybrid và Microinverter chuẩn IP65/IP66.", "On-grid, Hybrid, and Microinverters rated IP65/IP66.", 20},
+		{"pin-luu-tru-lithium", "Pin lưu trữ Lithium (ESS)", "Lithium Energy Storage (ESS)", "Pin lưu trữ LiFePO4 chu kỳ 6000+ lần cho hộ gia đình & doanh nghiệp.", "LiFePO4 energy storage batteries with 6,000+ cycles for residential & C&I.", 30},
+		{"tram-sac-xe-dien", "Trạm sạc xe điện", "EV Chargers", "Bộ sạc xe điện AC/DC thông minh tích hợp đồng bộ với hệ thống điện mặt trời.", "Smart AC/DC EV chargers seamlessly integrated with rooftop solar.", 40},
+		{"phu-kien-he-thong-khung", "Phụ kiện & Khung giá đỡ", "Mounting & Accessories", "Cáp DC Solar TÜV EN50618, khung nhôm AL6005-T5, tủ bảo vệ AC/DC & chống sét.", "TÜV-certified DC solar cables, AL6005-T5 aluminum rails, AC/DC protection boxes.", 50},
+		{"den-nang-luong", "Đèn năng lượng", "Solar Lighting", "Đèn đường, đèn pha và đèn sân vườn năng lượng mặt trời dùng pin LiFePO4 chuẩn IP67.", "IP67 solar street lights, floodlights, and garden lights powered by LiFePO4.", 60},
+		{"all-in-one-dong-bo", "All In One - Đồng Bộ", "All-in-One Storage", "Hệ thống Inverter + Pin lưu trữ + BMS + EMS tích hợp đồng bộ nguyên khối.", "Integrated Inverter + Battery + BMS + EMS all-in-one storage.", 70},
+		{"bess-luu-tru-lon", "BESS - Lưu Trữ Lớn", "Commercial BESS", "Hệ thống tủ pin lưu trữ năng lượng công nghiệp C&I 50kWh – nhiều MWh.", "Commercial & industrial BESS cabinets from 50kWh to multi-MWh.", 80},
+		{"phu-kien-solar", "Phụ Kiện Solar", "Solar Accessories", "Cáp DC Solar TÜV EN50618, khung nhôm AL6005-T5, tủ bảo vệ AC/DC & chống sét.", "Certified solar balance-of-system components.", 90},
 	}
 
 	catIDBySlug := make(map[string]string, len(categories))
 	for _, c := range categories {
 		var row models.ProductCategory
-		if err := db.Where("slug = ? AND locale = ?", c.slug, "vi-VN").First(&row).Error; err != nil {
+		if err := db.Where("slug = ?", c.slug).First(&row).Error; err != nil {
 			row = models.ProductCategory{
 				ID:          id.New(),
 				Slug:        c.slug,
@@ -41,9 +46,29 @@ func SeedFullBrandCatalog(db *gorm.DB) error {
 				SortOrder:   c.sortOrder,
 				Status:      "published",
 				Locale:      "vi-VN",
+				English: &models.EnglishContent{
+					Title:   c.enName,
+					Summary: c.enDesc,
+				},
 			}
 			if err := db.Create(&row).Error; err != nil {
 				return err
+			}
+		} else {
+			changed := false
+			if row.Status != "published" {
+				row.Status = "published"
+				changed = true
+			}
+			if row.English == nil || row.English.Title == "" {
+				row.English = &models.EnglishContent{
+					Title:   c.enName,
+					Summary: c.enDesc,
+				}
+				changed = true
+			}
+			if changed {
+				_ = db.Save(&row).Error
 			}
 		}
 		catIDBySlug[c.slug] = row.ID
@@ -218,17 +243,54 @@ func SeedFullBrandCatalog(db *gorm.DB) error {
 		{"DYNESS-POWERBOX-10", "pin-luu-tru-dyness-powerbox-pro-10-24kwh", "Pin Lưu Trữ Dyness Powerbox Pro 10.24 kWh (IP65)", "dyness", "pin-luu-tru-lithium", "Thiết kế chuẩn chống nước bụi IP65 lắp được ngoài trời, kết nối song song tối đa 50 bộ, tương thích Deye/Solis/Luxpower.", `{"capacity":"10.24 kWh","protection":"IP65","cycles":"6.000+ chu kỳ","warranty":"10 năm chính hãng"}`, batteryImg, true},
 		{"HUAWEI-LUNA2000-15", "pin-luu-tru-huawei-luna2000-15-s0-15kwh", "Pin Lưu Trữ Huawei LUNA2000-15-S0 (15 kWh)", "huawei", "pin-luu-tru-lithium", "Tích hợp bộ tối ưu năng lượng từng mô-đun pin, xả sâu 100% DoD và bảo vệ an toàn 5 lớp thông minh.", `{"capacity":"15 kWh (3×5kWh)","dod":"100% DoD","protection":"IP66","warranty":"10 năm chính hãng"}`, batteryImg, false},
 
+		// Trạm sạc xe điện
+		{"SIGEN-EVAC-7KW", "tram-sac-xe-dien-sigenergy-sigen-ev-ac-7kw", "Trạm Sạc Xe Điện Sigenergy Sigen EV AC 7kW (1 Pha)", "sigenergy", "tram-sac-xe-dien", "Sạc thông minh ưu tiên điện mặt trời dư thừa, cân bằng tải động DLB, chuẩn chống nước IP65 và kết nối app mySigen.", `{"power":"7kW (1 Pha)","type":"Sạc AC thông minh","protection":"IP65","warranty":"5 năm chính hãng"}`, aioImg, true},
+		{"SIGEN-EVAC-22KW", "tram-sac-xe-dien-sigenergy-sigen-ev-ac-22kw", "Trạm Sạc Xe Điện Sigenergy Sigen EV AC 22kW (3 Pha)", "sigenergy", "tram-sac-xe-dien", "Trạm sạc AC 3 pha công suất 22kW tương thích mọi dòng xe điện VinFast/BYD/Tesla, tự động chuyển đổi 1P/3P theo nắng.", `{"power":"22kW (3 Pha)","type":"Sạc AC 3 Pha","protection":"IP65","warranty":"5 năm chính hãng"}`, aioImg, true},
+		{"HUAWEI-SCHARGER-22", "tram-sac-xe-dien-huawei-scharger-22kt-s0", "Trạm Sạc Xe Điện Huawei FusionCharge SCharger-22KT-S0 (22kW)", "huawei", "tram-sac-xe-dien", "Tích hợp liền mạch hệ sinh thái FusionSolar, ưu tiên 100% năng lượng xanh dư từ mái nhà, xác thực RFID & Bluetooth.", `{"power":"22kW (3 Pha)","type":"Sạc AC FusionSolar","protection":"IP54","warranty":"5 năm chính hãng"}`, aioImg, false},
+		{"SUNGROW-EVAC-11", "tram-sac-xe-dien-sungrow-ac011e-01-11kw", "Trạm Sạc Xe Điện Sungrow AC011E-01 (11kW 3 Pha)", "sungrow", "tram-sac-xe-dien", "Thiết kế nhỏ gọn đạt chuẩn IP65 ngoài trời, quản lý qua iSolarCloud cùng biến tần Hybrid Sungrow.", `{"power":"11kW (3 Pha)","type":"Sạc AC 3 Pha","protection":"IP65","warranty":"5 năm chính hãng"}`, aioImg, false},
+
+		// Phụ kiện & Khung giá đỡ
+		{"SUNKEAN-DC-6MM-ACC", "cap-dien-mat-troi-sunkean-dc-6mm2-chuan-tuv", "Cáp Điện Mặt Trời Sunkean DC 6.0mm² (TÜV EN50618)", "sunkean", "phu-kien-he-thong-khung", "Lõi đồng mạ thiếc nguyên chất, 2 lớp cách điện XLPO chống tia UV, chịu nhiệt -40°C đến +120°C, độ bền 25 năm.", `{"power":"1500V DC","type":"Cáp DC Solar","section":"6.0 mm²","warranty":"25 năm"}`, accImg, true},
+		{"BM-RAIL-AL6005", "bo-khung-nhom-al6005-t5-anodized-ap-mai", "Hệ Khung Rail Nhôm AL6005-T5 Anodized & Kẹp Inox 304", "sunkean", "phu-kien-he-thong-khung", "Thanh ray nhôm định hình AL6005-T5 mạ Anodized chống oxy hóa vùng biển, kèm kẹp biên/kẹp giữa Inox 304 đồng bộ.", `{"power":"Tải gió 60m/s","type":"Khung giá đỡ nhôm","material":"AL6005-T5 / SUS304","warranty":"15 năm"}`, accImg, false},
+		{"BM-ACDC-BOX-3P", "tu-dien-bao-ve-ac-dc-chong-set-3-pha", "Tủ Điện Bảo Vệ AC/DC & Chống Sét Lan Truyền Type II (3 Pha)", "sunkean", "phu-kien-he-thong-khung", "Tích hợp CB DC 1000V, chống sét SPD DC/AC Type II, cầu chì gPV và vỏ tủ IP65 lắp đặt sẵn đấu nối nhanh.", `{"power":"10kW – 30kW","type":"Tủ điện AC/DC","protection":"IP65","warranty":"5 năm"}`, accImg, false},
+		{"BM-MC4-IP68", "bo-dau-noi-mc4-chuan-ip68-1500v", "Bộ Đầu Nối MC4 Chống Nước IP68 (1500V DC / 45A)", "sunkean", "phu-kien-he-thong-khung", "Tiếp điểm đồng mạ bạc điện trở tiếp xúc < 0.25mΩ, chống tia UV, đảm bảo kết nối an toàn tuyệt đối ngoài trời.", `{"power":"1500V DC / 45A","type":"Đầu nối MC4","protection":"IP68","warranty":"10 năm"}`, accImg, false},
+
+		// Đèn năng lượng
+		{"BM-SOLAR-STREET-100W", "den-duong-nang-luong-mat-troi-100w-ip67", "Đèn Đường Năng Lượng Mặt Trời LED 100W (Pin LiFePO4 IP67)", "sunkean", "den-nang-luong", "Chip LED SMD hiệu suất 170 lm/W, pin lưu trữ LiFePO4 chiếu sáng liên tục 2–3 ngày mưa, vỏ nhôm đúc nguyên khối IP67.", `{"power":"100W","type":"Đèn đường Solar","protection":"IP67","warranty":"3 năm chính hãng"}`, accImg, true},
+		{"BM-SOLAR-FLOOD-200W", "den-pha-nang-luong-mat-troi-200w-lifepo4", "Đèn Pha Năng Lượng Mặt Trời 200W Tấm Pin Mono Rời", "sunkean", "den-nang-luong", "Kính cường lực chống va đập IK08, cảm biến ánh sáng tự bật/tắt thông minh và điều khiển hẹn giờ từ xa.", `{"power":"200W","type":"Đèn pha Solar","protection":"IP67","warranty":"3 năm chính hãng"}`, accImg, false},
+		{"BM-SOLAR-AIO-150W", "den-lien-the-all-in-one-nang-luong-mat-troi-150w", "Đèn Liền Thể All-in-One Năng Lượng Mặt Trời 150W Cảm Biến Radar", "sunkean", "den-nang-luong", "Thiết kế liền thể dễ lắp đặt cho khuôn viên nhà xưởng, đường nội khu và trang trại không cần kéo dây điện lưới.", `{"power":"150W","type":"Đèn liền thể All-in-One","protection":"IP66","warranty":"3 năm chính hãng"}`, accImg, false},
+		{"BM-SOLAR-GARDEN-60W", "den-san-vuon-biet-thu-nang-luong-mat-troi-60w", "Đèn Trụ Sân Vườn Biệt Thự Năng Lượng Mặt Trời 60W", "sunkean", "den-nang-luong", "Ánh sáng vàng/trắng thẩm mỹ cho sân vườn biệt thự & resort, sạc nhanh bằng tấm pin Mono hiệu suất cao.", `{"power":"60W","type":"Đèn sân vườn Solar","protection":"IP65","warranty":"2 năm chính hãng"}`, accImg, false},
+
 		// All In One - Đồng Bộ
-		{"SIGENSTOR-EC15-AIO", "sigenstor-ec-15kw-all-in-one-sigenergy", "SigenStor EC 15kW + 16kWh All-in-One Sigenergy (3 Pha)", "sigenergy", "all-in-one-dong-bo", "Hệ thống 5-trong-1 đột phá: Inverter Hybrid + Pin lưu trữ + BMS + Sạc xe điện DC 25kW + EMS tích hợp AI và bình chữa cháy tự động.", `{"power":"15kW 3 Pha + 16kWh","features":"5-in-1 + PCCC tự động","protection":"IP66","warranty":"10 năm đồng bộ"}`, aioImg, true},
-		{"ANKER-SOLIX-X1-10", "anker-solix-x1-hybrid-10kwh-all-in-one", "Anker SOLIX X1 All-in-One Hybrid 6kW + 10kWh", "anker-solix", "all-in-one-dong-bo", "Thiết kế siêu mỏng chỉ 15cm, vận hành êm ái < 30dB, chuyển mạch mất điện < 10ms, tối ưu thẩm mỹ cho biệt thự.", `{"power":"6kW + 10kWh","thickness":"Siêu mỏng 15cm","protection":"IP66 / C5","warranty":"10 năm chính hãng"}`, aioImg, true},
-		{"ALPHAESS-SMILE-G3", "alphaess-smile-g3-t10-all-in-one-10kw", "AlphaESS SMILE-G3-T10 All-in-One 10kW + 11.4kWh", "alphaess", "all-in-one-dong-bo", "Giải pháp lưu trữ đồng bộ tiêu chuẩn Đức, tích hợp điều khiển thông minh qua đám mây AlphaCloud.", `{"power":"10kW 3 Pha + 11.4kWh","protection":"IP65","warranty":"10 năm chính hãng"}`, aioImg, false},
+		{"SIGENSTOR-EC15-AIO", "sigenstor-ec-15kw-all-in-one-sigenergy", "SigenStor EC 15kW + 16kWh All-in-One Sigenergy (3 Pha)", "sigenergy", "pin-luu-tru-lithium", "Hệ thống 5-trong-1 đột phá: Inverter Hybrid + Pin lưu trữ + BMS + Sạc xe điện DC 25kW + EMS tích hợp AI và bình chữa cháy tự động.", `{"power":"15kW 3 Pha + 16kWh","type":"All-in-One 5-in-1","protection":"IP66","warranty":"10 năm đồng bộ"}`, aioImg, true},
+		{"ANKER-SOLIX-X1-10", "anker-solix-x1-hybrid-10kwh-all-in-one", "Anker SOLIX X1 All-in-One Hybrid 6kW + 10kWh", "anker-solix", "pin-luu-tru-lithium", "Thiết kế siêu mỏng chỉ 15cm, vận hành êm ái < 30dB, chuyển mạch mất điện < 10ms, tối ưu thẩm mỹ cho biệt thự.", `{"power":"6kW + 10kWh","type":"All-in-One Hybrid","protection":"IP66 / C5","warranty":"10 năm chính hãng"}`, aioImg, true},
+		{"ALPHAESS-SMILE-G3", "alphaess-smile-g3-t10-all-in-one-10kw", "AlphaESS SMILE-G3-T10 All-in-One 10kW + 11.4kWh", "alphaess", "pin-luu-tru-lithium", "Giải pháp lưu trữ đồng bộ tiêu chuẩn Đức, tích hợp điều khiển thông minh qua đám mây AlphaCloud.", `{"power":"10kW 3 Pha + 11.4kWh","type":"All-in-One 3 Pha","protection":"IP65","warranty":"10 năm chính hãng"}`, aioImg, false},
 
 		// BESS - Lưu Trữ Lớn
-		{"SIGENSTACK-215KWH", "tu-bess-sigenergy-sigenstack-215kwh-ci", "Tủ Lưu Trữ Công Nghiệp Sigenergy SigenStack 215 kWh", "sigenergy", "bess-luu-tru-lon", "Hệ thống BESS C&I làm mát thông minh, cắt công suất đỉnh giờ cao điểm và dự phòng nhà xưởng chuẩn PCCC NFPA.", `{"capacity":"215 kWh / 100 kW","application":"Nhà xưởng & Thương mại C&I","protection":"IP55 / NFPA 855","warranty":"10 năm"}`, batteryImg, false},
-		{"BYD-CHESS-PLUS-233", "tu-bess-byd-chess-plus-233kwh", "Tủ Lưu Trữ Công Nghiệp BYD Chess Plus 233 kWh", "byd", "bess-luu-tru-lon", "Sử dụng cell pin BYD Blade siêu an toàn, mật độ năng lượng cao, dễ dàng mở rộng lên quy mô MWh.", `{"capacity":"233 kWh","cell":"BYD Blade LiFePO4","application":"C&I / Microgrid","warranty":"10 năm"}`, batteryImg, false},
+		{"SIGENSTACK-215KWH", "tu-bess-sigenergy-sigenstack-215kwh-ci", "Tủ Lưu Trữ Công Nghiệp Sigenergy SigenStack 215 kWh", "sigenergy", "pin-luu-tru-lithium", "Hệ thống BESS C&I làm mát thông minh, cắt công suất đỉnh giờ cao điểm và dự phòng nhà xưởng chuẩn PCCC NFPA.", `{"power":"100kW / 215kWh","type":"Tủ BESS C&I","protection":"IP55 / NFPA 855","warranty":"10 năm"}`, batteryImg, false},
+		{"BYD-CHESS-PLUS-233", "tu-bess-byd-chess-plus-233kwh", "Tủ Lưu Trữ Công Nghiệp BYD Chess Plus 233 kWh", "byd", "pin-luu-tru-lithium", "Sử dụng cell pin BYD Blade siêu an toàn, mật độ năng lượng cao, dễ dàng mở rộng lên quy mô MWh.", `{"power":"233kWh","type":"Tủ BESS Blade","application":"C&I / Microgrid","warranty":"10 năm"}`, batteryImg, false},
 
-		// Phụ Kiện Solar
-		{"SUNKEAN-DC-6MM", "cap-dien-mat-troi-sunkean-dc-6mm2-tuv", "Cáp Điện Mặt Trời Sunkean DC 6.0mm² (TÜV EN50618)", "sunkean", "phu-kien-solar", "Lõi đồng mạ thiếc nguyên chất, 2 lớp cách điện XLPO chống tia UV, chịu nhiệt -40°C đến +120°C, độ bền 25 năm ngoài trời.", `{"section":"6.0 mm² (1500V DC)","standard":"TÜV EN50618 / IEC 62930","lifespan":"25+ năm ngoài trời"}`, accImg, false},
+		// Phụ Kiện Solar (legacy SKU kept)
+		{"SUNKEAN-DC-6MM", "cap-dien-mat-troi-sunkean-dc-6mm2-tuv", "Cáp Điện Mặt Trời Sunkean DC 6.0mm² (TÜV EN50618)", "sunkean", "phu-kien-he-thong-khung", "Lõi đồng mạ thiếc nguyên chất, 2 lớp cách điện XLPO chống tia UV, chịu nhiệt -40°C đến +120°C, độ bền 25 năm ngoài trời.", `{"power":"1500V DC","type":"Cáp DC Solar","section":"6.0 mm²","lifespan":"25+ năm ngoài trời"}`, accImg, false},
+	}
+
+	// Track which of the 6 core categories currently have zero published products
+	emptyCoreCat := make(map[string]bool)
+	for _, slug := range []string{
+		"tam-pin-nang-luong-mat-troi",
+		"bien-tan-inverter",
+		"pin-luu-tru-lithium",
+		"tram-sac-xe-dien",
+		"phu-kien-he-thong-khung",
+		"den-nang-luong",
+	} {
+		if cid := catIDBySlug[slug]; cid != "" {
+			var pubCount int64
+			db.Model(&models.Product{}).Where("category_id = ? AND status = 'published'", cid).Count(&pubCount)
+			if pubCount == 0 {
+				emptyCoreCat[slug] = true
+			}
+		}
 	}
 
 	for _, p := range products {
@@ -239,6 +301,15 @@ func SeedFullBrandCatalog(db *gorm.DB) error {
 		}
 		var existing models.Product
 		if err := db.Where("slug = ? OR sku = ?", p.slug, p.sku).First(&existing).Error; err == nil {
+			// If this core category has zero published products, restore seeded baseline products to published
+			if emptyCoreCat[p.category] && existing.Status != "published" {
+				existing.CategoryID = catID
+				existing.Status = "published"
+				if existing.PublishedAt == nil {
+					existing.PublishedAt = &now
+				}
+				_ = db.Save(&existing).Error
+			}
 			continue // Keep admin edits untouched
 		}
 		row := models.Product{

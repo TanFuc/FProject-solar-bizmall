@@ -5,12 +5,11 @@ import '@fontsource-variable/inter/wght.css';
 import '@/styles/globals.css';
 import { getCurrentContentLocale } from '@/lib/api/localized-page';
 import { localizeSiteShell } from '@/lib/i18n/site-shell';
-import { getProducts, getSiteShell } from '@/lib/api/client';
+import { getSiteShell } from '@/lib/api/client';
 import { BranchProvider } from '@/lib/contacts/branchContext';
 import { I18nProvider } from '@/lib/i18n';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
-import { ProductSuggestions } from '@/components/blocks/ProductSuggestions';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { ConsultationModal } from '@/components/layout/ConsultationModal';
 import { FloatingSocialDock } from '@/components/layout/FloatingSocialDock';
@@ -65,7 +64,6 @@ export default async function RootLayout({
   const language = locale === "en-US" ? "en" : "vi";
   let siteShell: SiteShellData | null = null;
   let shellUnavailable = false;
-  const searchPreview = getProducts({ pageSize: 8, locale });
 
   try {
     siteShell = await getSiteShell(locale);
@@ -122,11 +120,6 @@ export default async function RootLayout({
     );
   }
 
-  // Give suggestions a short head start without making the header wait on a slow catalog.
-  const preview = await Promise.race([
-    searchPreview,
-    new Promise<undefined>(resolve => setTimeout(resolve, 300)),
-  ]);
   return (
     <html lang={language}>
       <head>
@@ -144,9 +137,6 @@ export default async function RootLayout({
 
             {/* Main Content Area */}
             <main className="flex-1 w-full">{children}</main>
-
-            {/* Global Product Recommendations across all public pages */}
-            <ProductSuggestions initialProducts={preview?.data} locale={locale} />
 
             {/* Global Footer */}
             <Footer

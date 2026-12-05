@@ -1,6 +1,5 @@
 import { ContentSuggestions } from '@/components/blocks/ContentSuggestions';
 import { labelsForLocale } from '@/lib/api/localized-page';
-import { CmsJourney, CmsProcess } from '@/components/blocks/CmsSections';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { ArrowRight, CalendarDays } from 'lucide-react';
@@ -12,8 +11,6 @@ import { JsonLd } from '@/components/seo/JsonLd';
 import { getBreadcrumbSchema, getWebPageSchema } from '@/lib/seo/structuredData';
 import { VisualImage } from '@/components/ui/VisualImage';
 import { Pagination } from '@/components/ui/Pagination';
-import { NewsletterSignup } from '@/components/blocks/NewsletterSignup';
-import { JourneyCtaBanner } from '@/components/blocks/JourneyCtaBanner';
 
 interface Props {
   searchParams?: Promise<{
@@ -156,13 +153,6 @@ export default async function NewsPage({ searchParams }: Props) {
         totalPages={listing.meta.totalPages}
         params={resolvedSearchParams}
       />
-      <NewsletterSignup
-        title={copy.newsletterTitle}
-        subtitle={copy.newsletterSubtitle}
-        consent={copy.newsletterConsent}
-        message={copy.newsletterMessage}
-      />
-      <CmsJourney copy={copy} mediaUrl={visuals.media.factory} />
       <ContentSuggestions kind="news" />
     </div>
   );

@@ -27,18 +27,23 @@ export function Header({ navigation, brand }: HeaderProps) {
   const menu = navigation
     .filter(item => item.visibility !== 'hidden')
     .map(item => {
-      if (isEnglish) return item;
       const ref = item.targetRef ?? '';
-      if (ref === '/san-pham' && (item.label === 'Nhóm sản phẩm' || item.label === 'Sản phẩm')) {
-        return { ...item, label: 'Thiết bị' };
+      // Direct link for Turnkey Solutions — navigate straight to /gia-lap-tron-goi without mega-menu dropdown
+      const normalized =
+        ref === '/gia-lap-tron-goi' || ref === '/giai-phap'
+          ? { ...item, targetRef: '/gia-lap-tron-goi', children: [] }
+          : item;
+      if (isEnglish) return normalized;
+      if (ref === '/san-pham' && (normalized.label === 'Nhóm sản phẩm' || normalized.label === 'Sản phẩm')) {
+        return { ...normalized, label: 'Thiết bị' };
       }
-      if (ref === '/dia-diem' && item.label === 'Địa điểm') {
-        return { ...item, label: 'Hệ thống' };
+      if (ref === '/dia-diem' && normalized.label === 'Địa điểm') {
+        return { ...normalized, label: 'Hệ thống' };
       }
-      if (ref === '/tin-tuc' && item.label === 'Tin tức') {
-        return { ...item, label: 'Tin tức sự kiện' };
+      if (ref === '/tin-tuc' && normalized.label === 'Tin tức') {
+        return { ...normalized, label: 'Tin tức sự kiện' };
       }
-      return item;
+      return normalized;
     });
 
   return (

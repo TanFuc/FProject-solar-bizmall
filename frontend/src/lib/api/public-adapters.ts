@@ -20,7 +20,8 @@ export function productFromApi(v: unknown): ProductCard | undefined {
  const salePrice = num(v.salePrice);
  const discountPercent = num(v.discountPercent);
  const consultUrl = text(v.consultUrl);
- return {hasEnglish:v.hasEnglish===true,id:String(v.id),sku:String(v.sku),slug:String(v.slug),name:String(v.name),summary:text(v.summary)||'',status:'published',brandName,coverMediaUrl,category,priceMin,priceMax,originalPrice,salePrice,discountPercent,consultUrl};
+ const specificationJson = text(v.specificationJson);
+ return {hasEnglish:v.hasEnglish===true,id:String(v.id),sku:String(v.sku),slug:String(v.slug),name:String(v.name),summary:text(v.summary)||'',status:'published',brandName,coverMediaUrl,category,priceMin,priceMax,originalPrice,salePrice,discountPercent,consultUrl,specificationJson};
 }
 export function projectFromApi(v: unknown): ProjectItem | undefined {
  if (!object(v) || !text(v.id) || !text(v.slug) || !text(v.title)) return undefined;

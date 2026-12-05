@@ -28,6 +28,48 @@ export function SiteMotionOrchestrator() {
   const [progress, setProgress] = useState(0);
   const [showTop, setShowTop] = useState(false);
 
+  // Enforce scroll-to-top on every route change & browser Back/Forward navigation across all pages
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const prevRestoration = window.history.scrollRestoration;
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+
+    const forceTop = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    };
+
+    const onPopState = () => {
+      forceTop();
+      window.requestAnimationFrame(forceTop);
+    };
+
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      if ('scrollRestoration' in window.history) {
+        window.history.scrollRestoration = prevRestoration;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    // Always jump to top of page when changing routes (unless navigating directly to an explicit in-page hash)
+    if (window.location.hash) return;
+    const forceTop = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    };
+    forceTop();
+    const rafId = window.requestAnimationFrame(forceTop);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [pathname]);
+
   // Scroll progress bar & Back-to-Top visibility (rAF throttled)
   useEffect(() => {
     let rafId = 0;

@@ -32,6 +32,17 @@ import { AutoSubmitSelect } from '@/components/ui/AutoSubmitSelect';
 import { Pagination } from '@/components/ui/Pagination';
 import { CatalogPendingIndicator } from '@/components/ui/CatalogPendingIndicator';
 import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
+import { ProductCategoryCarousels } from '@/components/blocks/ProductCategoryCarousels';
+import { ProductSuggestions } from '@/components/blocks/ProductSuggestions';
+
+const CORE_CATEGORY_SLUGS = new Set([
+  'tam-pin-nang-luong-mat-troi',
+  'bien-tan-inverter',
+  'pin-luu-tru-lithium',
+  'tram-sac-xe-dien',
+  'phu-kien-he-thong-khung',
+  'den-nang-luong',
+]);
 
 import type { Metadata } from 'next';
 
@@ -141,7 +152,7 @@ export default async function ProductsPage({ searchParams }: Props) {
       name: translate(item.name),
       count: categoryCounts.get(item.slug) || 0,
     }))
-    .filter((item) => item.count > 0 || item.slug === resolvedSearchParams.category);
+    .filter((item) => CORE_CATEGORY_SLUGS.has(item.slug) || item.count > 0 || item.slug === resolvedSearchParams.category);
 
   const audiences = audienceRows.map((item) => ({
     ...item,
@@ -332,84 +343,97 @@ export default async function ProductsPage({ searchParams }: Props) {
             </div>
           </div>
 
-          {/* 5-Column Products Grid */}
-          <div className="solar-listing-products solar-listing-products-5col">
-            {listing.data.map((product) => (
-              <Link
-                key={product.id}
-                href={`/san-pham/${product.slug}`}
-                className="solar-listing-product group transition-all duration-200 hover:-translate-y-1 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-brand-primary"
-              >
-                <div className="solar-listing-product-photo">
-                  <VisualImage
-                    src={product.coverMediaUrl}
-                    alt={product.name}
-                    fill
-                    sizes="(max-width:640px) 50vw, (max-width:980px) 33vw, (max-width:1280px) 25vw, 20vw"
-                    className="object-contain transition-transform duration-300 group-hover:scale-105"
-                  />
-                </div>
-                <div>
-                  <h3>{product.name}</h3>
-                  <ProductPriceDisplay
-                    priceMin={product.priceMin}
-                    priceMax={product.priceMax}
-                    originalPrice={product.originalPrice}
-                    salePrice={product.salePrice}
-                    discountPercent={product.discountPercent}
-                    fallbackText={product.priceEstimate}
-                    variant="card"
-                    english={visuals.page.locale === 'en-US'}
-                  />
-                  <p>{product.summary}</p>
-                  <span className="transition-transform group-hover:translate-x-1">
-                    {copy.detailLink}
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
-
-          {/* Recoverable empty state */}
-          {!listing.data.length && (
-            <div className="solar-empty flex flex-col items-center justify-center py-12 px-4 rounded-xl bg-surface border border-slate-200 text-center my-6" role="status">
-              <p className="text-base font-semibold text-ink mb-1">
-                {ui('Chưa có sản phẩm phù hợp với bộ lọc đã chọn.', 'No products match the selected filters.')}
-              </p>
-              <p className="text-xs text-ink-muted mb-4 max-w-sm">
-                {ui('Quý khách vui lòng chọn danh mục hoặc thương hiệu khác để xem thiết bị hiện có.', 'Try selecting another category or brand to browse available equipment.')}
-              </p>
-              <Link
-                href="/san-pham"
-                scroll={false}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-brand-primary hover:bg-brand-dark text-white text-xs font-semibold shadow-sm transition-colors"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                {ui('Xem tất cả sản phẩm', 'View all products')}
-              </Link>
-            </div>
-          )}
-
-          {searchShell && (
-            <SearchBrandSuggestions
-              brands={equipmentBrandSuggestions(searchShell.navigation)}
-              term={resolvedSearchParams.q}
-              products={listing.data}
+          {/* Default view: Each category as a draggable horizontal carousel row (max 10 items + per-category filters + View All) */}
+          {!hasActiveFilters ? (
+            <ProductCategoryCarousels
+              categories={allCategories}
+              products={allCatalogSample.data}
               english={visuals.page.locale === 'en-US'}
-              id="catalog-suggested-brands"
             />
-          )}
+          ) : (
+            <>
+              {/* Filtered 5-Column Products Grid */}
+              <div className="solar-listing-products solar-listing-products-5col">
+                {listing.data.map((product) => (
+                  <Link
+                    key={product.id}
+                    href={`/san-pham/${product.slug}`}
+                    className="solar-listing-product group transition-all duration-200 hover:-translate-y-1 hover:shadow-lg focus-visible:ring-2 focus-visible:ring-brand-primary"
+                  >
+                    <div className="solar-listing-product-photo">
+                      <VisualImage
+                        src={product.coverMediaUrl}
+                        alt={product.name}
+                        fill
+                        sizes="(max-width:640px) 50vw, (max-width:980px) 33vw, (max-width:1280px) 25vw, 20vw"
+                        className="object-contain transition-transform duration-300 group-hover:scale-105"
+                      />
+                    </div>
+                    <div>
+                      <h3>{product.name}</h3>
+                      <ProductPriceDisplay
+                        priceMin={product.priceMin}
+                        priceMax={product.priceMax}
+                        originalPrice={product.originalPrice}
+                        salePrice={product.salePrice}
+                        discountPercent={product.discountPercent}
+                        fallbackText={product.priceEstimate}
+                        variant="card"
+                        english={visuals.page.locale === 'en-US'}
+                      />
+                      <p>{product.summary}</p>
+                      <span className="transition-transform group-hover:translate-x-1">
+                        {copy.detailLink}
+                        <ArrowRight size={14} aria-hidden="true" />
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
 
-          <Pagination
-            path="/san-pham"
-            page={page}
-            totalPages={listing.meta.totalPages}
-            params={resolvedSearchParams}
-            hash="danh-sach-san-pham"
-          />
+              {/* Recoverable empty state */}
+              {!listing.data.length && (
+                <div className="solar-empty flex flex-col items-center justify-center py-12 px-4 rounded-xl bg-surface border border-slate-200 text-center my-6" role="status">
+                  <p className="text-base font-semibold text-ink mb-1">
+                    {ui('Chưa có sản phẩm phù hợp với bộ lọc đã chọn.', 'No products match the selected filters.')}
+                  </p>
+                  <p className="text-xs text-ink-muted mb-4 max-w-sm">
+                    {ui('Quý khách vui lòng chọn danh mục hoặc thương hiệu khác để xem thiết bị hiện có.', 'Try selecting another category or brand to browse available equipment.')}
+                  </p>
+                  <Link
+                    href="/san-pham"
+                    scroll={false}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-brand-primary hover:bg-brand-dark text-white text-xs font-semibold shadow-sm transition-colors"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    {ui('Xem tất cả sản phẩm', 'View all products')}
+                  </Link>
+                </div>
+              )}
+
+              {searchShell && (
+                <SearchBrandSuggestions
+                  brands={equipmentBrandSuggestions(searchShell.navigation)}
+                  term={resolvedSearchParams.q}
+                  products={listing.data}
+                  english={visuals.page.locale === 'en-US'}
+                  id="catalog-suggested-brands"
+                />
+              )}
+
+              <Pagination
+                path="/san-pham"
+                page={page}
+                totalPages={listing.meta.totalPages}
+                params={resolvedSearchParams}
+                hash="danh-sach-san-pham"
+              />
+            </>
+          )}
         </div>
       </section>
+
+      <ProductSuggestions initialProducts={allCatalogSample.data} locale={visuals.page.locale} />
     </div>
   );
 }

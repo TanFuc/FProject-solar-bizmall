@@ -231,9 +231,10 @@ type ProductCardDTO struct {
 	PriceMax        *int64   `json:"priceMax,omitempty"`
 	OriginalPrice   *int64   `json:"originalPrice,omitempty"`
 	SalePrice       *int64   `json:"salePrice,omitempty"`
-	DiscountPercent int      `json:"discountPercent,omitempty"`
-	ConsultURL      *string  `json:"consultUrl,omitempty"`
-	Audiences       []string `json:"audiences"`
+	DiscountPercent   int      `json:"discountPercent,omitempty"`
+	ConsultURL        *string  `json:"consultUrl,omitempty"`
+	SpecificationJSON *string  `json:"specificationJson,omitempty"`
+	Audiences         []string `json:"audiences"`
 }
 
 func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
@@ -253,7 +254,14 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 		Where("status = 'published'")
 
 	if categorySlug != "" {
-		dbQuery = dbQuery.Where("category_id IN (SELECT id FROM product_categories WHERE slug = ?)", categorySlug)
+		catSlugs := []string{categorySlug}
+		switch categorySlug {
+		case "pin-luu-tru-lithium":
+			catSlugs = append(catSlugs, "all-in-one-dong-bo", "bess-luu-tru-lon")
+		case "phu-kien-he-thong-khung":
+			catSlugs = append(catSlugs, "phu-kien-solar")
+		}
+		dbQuery = dbQuery.Where("category_id IN (SELECT id FROM product_categories WHERE slug IN ?)", catSlugs)
 	}
 
 	if brandSlug != "" {
@@ -346,9 +354,10 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 			PriceMax:        prod.PriceMax,
 			OriginalPrice:   prod.OriginalPrice,
 			SalePrice:       prod.SalePrice,
-			DiscountPercent: computeProductDiscountPercent(prod.PriceMin, prod.PriceMax, prod.OriginalPrice, prod.SalePrice),
-			ConsultURL:      prod.ConsultURL,
-			Audiences:       audCodes,
+			DiscountPercent:   computeProductDiscountPercent(prod.PriceMin, prod.PriceMax, prod.OriginalPrice, prod.SalePrice),
+			ConsultURL:        prod.ConsultURL,
+			SpecificationJSON: prod.SpecificationJSON,
+			Audiences:         audCodes,
 		})
 	}
 

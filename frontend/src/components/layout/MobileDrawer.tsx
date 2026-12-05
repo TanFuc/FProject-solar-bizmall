@@ -171,7 +171,7 @@ export function MobileDrawer({ isOpen, onClose, navigation, equipment }: MobileD
             aria-label={brand?.name || 'BM SOLAR'}
           >
             <Image
-              src="/images/logo.png"
+              src={brand?.logo?.url || '/images/logo.png'}
               alt={brand?.logo.alt || brand?.name || 'BM SOLAR Logo'}
               width={140}
               height={44}
