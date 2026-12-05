@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronLeft, ChevronRight, Package, Sparkles } from 'lucide-react';
 import { mediaSource } from '@/lib/api/content-body';
@@ -30,37 +30,50 @@ export function ProductSuggestionsCarousel({
     el.scrollBy({ left: direction * distance, behavior: 'smooth' });
   };
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
-    const el = railRef.current;
-    if (!el) return;
+  useEffect(() => {
+    const onMouseMove = (e: MouseEvent) => {
+      if (!dragState.current.active || !railRef.current) return;
+      const delta = e.clientX - dragState.current.startX;
+      if (Math.abs(delta) > 5) {
+        dragState.current.moved = true;
+      }
+      railRef.current.scrollLeft = dragState.current.startScrollLeft - delta;
+    };
+
+    const onMouseUp = () => {
+      if (!dragState.current.active) return;
+      dragState.current.active = false;
+      setIsDragging(false);
+      window.setTimeout(() => {
+        dragState.current.moved = false;
+      }, 40);
+    };
+
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('mouseup', onMouseUp);
+    };
+  }, []);
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !railRef.current) return;
+    e.preventDefault();
     dragState.current = {
       active: true,
       startX: e.clientX,
-      startScrollLeft: el.scrollLeft,
+      startScrollLeft: railRef.current.scrollLeft,
       moved: false,
     };
     setIsDragging(true);
   };
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragState.current.active) return;
-    const el = railRef.current;
-    if (!el) return;
-    const delta = e.clientX - dragState.current.startX;
-    if (Math.abs(delta) > 6) {
-      dragState.current.moved = true;
+  const handleClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (dragState.current.moved) {
+      e.preventDefault();
+      e.stopPropagation();
     }
-    el.scrollLeft = dragState.current.startScrollLeft - delta;
-  };
-
-  const finishDrag = () => {
-    if (!dragState.current.active) return;
-    dragState.current.active = false;
-    setIsDragging(false);
-    window.setTimeout(() => {
-      dragState.current.moved = false;
-    }, 0);
   };
 
   return (
@@ -119,11 +132,9 @@ export function ProductSuggestionsCarousel({
 
         <div
           ref={railRef}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={finishDrag}
-          onPointerCancel={finishDrag}
-          onPointerLeave={finishDrag}
+          onMouseDown={handleMouseDown}
+          onDragStart={(e) => e.preventDefault()}
+          onClickCapture={handleClickCapture}
           className={`solar-gps-rail${isDragging ? ' is-dragging' : ''}`}
         >
           {products.map((product) => {

@@ -34,6 +34,7 @@ import { CatalogPendingIndicator } from '@/components/ui/CatalogPendingIndicator
 import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
 import { ProductCategoryCarousels } from '@/components/blocks/ProductCategoryCarousels';
 import { ProductSuggestions } from '@/components/blocks/ProductSuggestions';
+import { DraggableStrip } from '@/components/ui/DraggableStrip';
 import { CORE_CATEGORY_ORDER, LEGACY_CATEGORY_ALIAS } from '@/lib/utils/product-categories';
 
 const CORE_CATEGORY_SLUGS = new Set<string>(CORE_CATEGORY_ORDER);
@@ -251,20 +252,24 @@ export default async function ProductsPage({ searchParams }: Props) {
               </section>
             )}
 
-            {/* Row 2: Categories with bespoke Lucide icons (empty categories omitted) */}
+            {/* Row 2: Draggable Categories bar (no product count numbers) */}
             {allCategories.length > 0 && (
               <div className="solar-top-filter-group">
                 <div className="solar-top-filter-label">{ui('Danh mục', 'Categories')}</div>
-                <div className="solar-top-category-chips" role="navigation" aria-label={ui('Danh mục thiết bị', 'Equipment categories')}>
+                <DraggableStrip
+                  className="solar-top-category-chips"
+                  role="navigation"
+                  aria-label={ui('Danh mục thiết bị', 'Equipment categories')}
+                >
                   <Link
                     href={href('category')}
                     scroll={false}
+                    draggable={false}
                     aria-current={!resolvedSearchParams.category ? 'page' : undefined}
                     className={`solar-cat-chip${!resolvedSearchParams.category ? ' is-active' : ''}`}
                   >
                     <LayoutGrid size={16} aria-hidden="true" />
                     <span>{ui('Tất cả', 'All')}</span>
-                    <em className="tabular-nums">{allCatalogSample.meta.total || allCatalogSample.data.length}</em>
                   </Link>
                   {allCategories.map((category) => {
                     const isActive = resolvedSearchParams.category === category.slug;
@@ -273,27 +278,32 @@ export default async function ProductsPage({ searchParams }: Props) {
                         key={category.id}
                         href={href('category', category.slug)}
                         scroll={false}
+                        draggable={false}
                         aria-current={isActive ? 'page' : undefined}
                         className={`solar-cat-chip${isActive ? ' is-active' : ''}`}
                       >
                         {renderCategoryIcon(category.slug, category.name)}
                         <span>{category.name}</span>
-                        {category.count > 0 && <em className="tabular-nums">{category.count}</em>}
                       </Link>
                     );
                   })}
-                </div>
+                </DraggableStrip>
               </div>
             )}
 
-            {/* Row 3: Applications + Clear Filters + Sort */}
+            {/* Row 3: Draggable Applications + Clear Filters + Sort */}
             <div id="danh-sach-san-pham" className="solar-top-utility-row">
               <div className="solar-top-audience-group">
                 <span className="solar-top-filter-label">{ui('Ứng dụng', 'Applications')}</span>
-                <div className="solar-top-audience-chips">
+                <DraggableStrip
+                  className="solar-top-audience-chips"
+                  role="navigation"
+                  aria-label={ui('Ứng dụng thiết bị', 'Equipment applications')}
+                >
                   <Link
                     href={href('audience')}
                     scroll={false}
+                    draggable={false}
                     aria-current={!resolvedSearchParams.audience ? 'page' : undefined}
                     className={`solar-aud-chip${!resolvedSearchParams.audience ? ' is-active' : ''}`}
                   >
@@ -306,6 +316,7 @@ export default async function ProductsPage({ searchParams }: Props) {
                         key={audience.id}
                         href={href('audience', audience.code)}
                         scroll={false}
+                        draggable={false}
                         aria-current={isActive ? 'page' : undefined}
                         className={`solar-aud-chip${isActive ? ' is-active' : ''}`}
                       >
@@ -314,7 +325,7 @@ export default async function ProductsPage({ searchParams }: Props) {
                       </Link>
                     );
                   })}
-                </div>
+                </DraggableStrip>
               </div>
 
               <div className="solar-top-sort-group">
