@@ -9,6 +9,7 @@ function render(node: RichNode): ReactNode {
     case 'paragraph': return <p style={style}>{children?.length ? children : <br />}</p>;
     case 'heading': {
       const level = node.attrs?.level;
+      if (level === 1) return <h1 style={style}>{children}</h1>;
       if (level === 3) return <h3 style={style}>{children}</h3>;
       if (level === 4) return <h4 style={style}>{children}</h4>;
       return <h2 style={style}>{children}</h2>;

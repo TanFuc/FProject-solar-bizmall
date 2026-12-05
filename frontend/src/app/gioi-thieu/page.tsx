@@ -13,11 +13,12 @@ export default async function AboutPage() {
   const english = visuals.page.locale === 'en-US';
   const ui = (vi: string, en: string) => (english ? en : vi);
 
-  // Collect Admin-managed Word documents (richText blocks with document + optional brandStoryDocument)
+  // Render all Admin-managed Word content inside ONE continuous pure-white 100%-width page
   const docBlocks = visuals.page.blocks.filter(
     (block) => block.enabled && block.type === 'richText' && block.data?.document
   );
   const brandStoryDoc = visuals.copy.brandStoryDocument;
+  const hasAnyDoc = Boolean(brandStoryDoc) || docBlocks.length > 0;
 
   const jsonLd = [
     getWebPageSchema({
@@ -36,26 +37,21 @@ export default async function AboutPage() {
   return (
     <div className="solar-page solar-page-gioi-thieu solar-about-word-page">
       <JsonLd data={jsonLd} />
-      <article className="solar-about-word-shell" aria-label={visuals.page.title || ui('Giới thiệu BM SOLAR', 'About BM SOLAR')}>
-        {brandStoryDoc && (
-          <div className="solar-about-word-sheet">
-            <RichDocument value={brandStoryDoc} className="solar-word-fullwidth" />
-          </div>
-        )}
+      <article
+        className="solar-about-word-single"
+        aria-label={visuals.page.title || ui('Giới thiệu BM SOLAR', 'About BM SOLAR')}
+      >
+        {brandStoryDoc && <RichDocument value={brandStoryDoc} className="solar-word-fullwidth" />}
         {docBlocks.map((block) => (
-          <div key={block.id} className="solar-about-word-sheet">
-            <RichDocument value={block.data.document} className="solar-word-fullwidth" />
-          </div>
+          <RichDocument key={block.id} value={block.data.document} className="solar-word-fullwidth" />
         ))}
-        {!brandStoryDoc && docBlocks.length === 0 && (
-          <div className="solar-about-word-sheet">
-            <h1 className="text-2xl font-extrabold text-[#0d2e63]">
-              {visuals.page.title || ui('Giới thiệu BM SOLAR', 'About BM SOLAR')}
-            </h1>
-            <p className="mt-3 text-slate-600">
+        {!hasAnyDoc && (
+          <div className="solar-word-fullwidth">
+            <h1>{visuals.page.title || ui('Giới thiệu BM SOLAR', 'About BM SOLAR')}</h1>
+            <p>
               {ui(
-                'Nội dung giới thiệu đang được cập nhật từ hệ thống quản trị Admin (/admin/gioi-thieu).',
-                'About content is managed via Admin (/admin/gioi-thieu).'
+                'Nội dung giới thiệu được soạn thảo trực tiếp từ trang quản trị Admin (/admin/gioi-thieu).',
+                'About content is edited directly in Admin (/admin/gioi-thieu).'
               )}
             </p>
           </div>

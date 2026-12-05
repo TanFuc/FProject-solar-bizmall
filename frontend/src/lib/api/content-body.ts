@@ -17,6 +17,8 @@ const markTypes = new Set(['bold', 'italic', 'strike', 'underline', 'code', 'lin
 export const documentFonts = {
   inter: 'Inter Variable, sans-serif',
   arial: 'Arial, sans-serif',
+  tahoma: 'Tahoma, sans-serif',
+  verdana: 'Verdana, sans-serif',
   georgia: 'Georgia, serif',
   times: 'Times New Roman, serif',
   courier: 'Courier New, monospace',
@@ -26,12 +28,20 @@ export function textStyleAttributes(attrs: Record<string, unknown> = {}) {
   const font = typeof attrs.font === 'string' && Object.hasOwn(documentFonts, attrs.font) ? attrs.font as keyof typeof documentFonts : undefined;
   const size = typeof attrs.size === 'number' && Number.isInteger(attrs.size) && attrs.size >= 10 && attrs.size <= 72 ? attrs.size : undefined;
   const color = typeof attrs.color === 'string' && /^#[0-9a-f]{6}$/i.test(attrs.color) ? attrs.color : undefined;
-  return { font, size, color };
+  const bg = typeof attrs.bg === 'string' && /^#[0-9a-f]{6}$/i.test(attrs.bg) ? attrs.bg : undefined;
+  return { font, size, color, bg };
 }
 
 export function documentTextStyle(attrs: Record<string, unknown>) {
-  const { font, size, color } = textStyleAttributes(attrs);
-  return { fontFamily: font ? documentFonts[font] : undefined, fontSize: size ? size + 'px' : undefined, color };
+  const { font, size, color, bg } = textStyleAttributes(attrs);
+  return {
+    fontFamily: font ? documentFonts[font] : undefined,
+    fontSize: size ? size + 'px' : undefined,
+    color,
+    backgroundColor: bg,
+    padding: bg ? '0.06em 0.22em' : undefined,
+    borderRadius: bg ? '3px' : undefined,
+  };
 }
 
 export function mediaSource(value: unknown) {
@@ -52,7 +62,7 @@ export function imagePlacement(value: unknown) {
 }
 
 export function imageWidth(value: unknown) {
-  return typeof value === 'number' && Number.isFinite(value) ? Math.max(20, Math.min(100, value)) : 100;
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(10, Math.min(100, Math.round(value))) : 100;
 }
 
 function readNode(value: unknown, depth: number): RichNode | undefined {
@@ -85,7 +95,7 @@ function readNode(value: unknown, depth: number): RichNode | undefined {
   }
   const content = Array.isArray(value.content) ? value.content.flatMap(child => readNode(child, depth + 1) ?? []) : undefined;
   if (type === 'heading') return { type, attrs: {
-    level: attrs.level === 3 || attrs.level === 4 ? attrs.level : 2, textAlign: textAlign(attrs.textAlign),
+    level: attrs.level === 1 || attrs.level === 2 || attrs.level === 3 || attrs.level === 4 ? attrs.level : 2, textAlign: textAlign(attrs.textAlign),
   }, content };
   if (type === 'paragraph') return { type, attrs: { textAlign: textAlign(attrs.textAlign) }, content };
   if (type === 'orderedList') return { type, attrs: { start: typeof attrs.start === 'number' ? Math.max(1, Math.trunc(attrs.start)) : 1 }, content };

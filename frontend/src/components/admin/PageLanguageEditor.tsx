@@ -304,18 +304,30 @@ export function PageLanguageEditor({ pages, call, reload, getToken, initialPageK
       {message && <p role="status" className="media-success">{message}</p>}
       {editor && <form onSubmit={save} aria-busy={busy}>
         <label>Tiêu đề trang<input required value={title} onChange={event => { setTitle(event.target.value); setDirty(true); }} /></label>
-        <RichContentEditor key={pageKey + ":" + locale + ":" + documentReset} label="Nội dung dài của trang" value={longDocument} getToken={getToken}
+        <RichContentEditor key={pageKey + ":" + locale + ":" + documentReset}
+          label={pageKey === 'about' ? 'Nội dung trang Giới thiệu (Trình soạn thảo 100% như Word)' : 'Nội dung dài của trang'}
+          value={longDocument} getToken={getToken} documentLayout
           onChange={document => saveDocument('editor_long_content', 80, document)} />
-        {pageKey === 'about' && <RichContentEditor key={locale + ':service:' + documentReset}
-          label="Khảo sát, phương án và bàn giao" value={serviceDocument} getToken={getToken}
-          onChange={document => saveDocument('about_service_details', 85, document)} />}
-        {initialPageKey === "about" && Boolean(longBlock) && <div className="mb-5 flex"><button type="button" disabled={busy} className="!border !border-red-200 !bg-white !text-red-700 hover:!bg-red-50" onClick={() => {
-          if (!window.confirm("Xóa phần nội dung dài khỏi bản đang chỉnh sửa?")) return;
-          setDirty(true);
-          setDocumentReset(value => value + 1);
-          setEditor(current => current && { ...current, blocks: current.blocks.filter(block => !object(block) || block.id !== "editor_long_content") });
-        }}>Xóa nội dung dài</button></div>}
-        {pageKey === 'about' ? <div className="grid gap-2">
+        {pageKey === 'about' && Boolean(serviceDocument) && (
+          <details className="my-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
+            <summary className="cursor-pointer text-xs font-bold text-slate-600">Nội dung phụ bổ sung (tùy chọn — hiển thị liền mạch bên dưới)</summary>
+            <div className="mt-3">
+              <RichContentEditor key={locale + ':service:' + documentReset}
+                label="Nội dung phụ bổ sung" value={serviceDocument} getToken={getToken} documentLayout
+                onChange={document => saveDocument('about_service_details', 85, document)} />
+            </div>
+          </details>
+        )}
+        {initialPageKey === "about" ? (
+          <div className="grid gap-2 mt-3">
+            {groups.filter(group => group.title === 'SEO' && group.paths.length > 0).map(group => (
+              <details key={group.title} className="rounded-lg border border-slate-200 bg-white px-4 py-3">
+                <summary className="cursor-pointer font-semibold">{group.title}</summary>
+                <div className="mt-3 grid gap-2 md:grid-cols-2">{group.paths.map(path => renderField(path, group.names?.[String(path.at(-1))]))}</div>
+              </details>
+            ))}
+          </div>
+        ) : pageKey === 'about' ? <div className="grid gap-2">
           {groups.filter(group => group.paths.length || group.title === "Liên kết và nút").map(group => <details key={group.title} className="rounded-lg border border-slate-200 bg-white px-4 py-3">
             <summary className="cursor-pointer font-semibold">{group.title}</summary>
             <div className="mt-3 grid gap-2 md:grid-cols-2">{group.paths.map(path => renderField(path, group.names?.[String(path.at(-1))]))}</div>

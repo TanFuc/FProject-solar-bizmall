@@ -7,10 +7,70 @@ import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import TextAlign from '@tiptap/extension-text-align';
 import { NodeSelection } from '@tiptap/pm/state';
-import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowDown, ArrowUp, Bold, ImagePlus, Italic, Link2, List, ListOrdered, Quote, Redo2, RemoveFormatting, Underline, Undo2 } from 'lucide-react';
+import {
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
+  ArrowDown,
+  ArrowUp,
+  Bold,
+  Eraser,
+  Highlighter,
+  ImagePlus,
+  Italic,
+  Link2,
+  List,
+  ListOrdered,
+  Minus,
+  Quote,
+  Redo2,
+  RemoveFormatting,
+  Strikethrough,
+  Trash2,
+  Underline,
+  Undo2,
+} from 'lucide-react';
 import { RichDocument } from '@/components/ui/RichDocument';
 import { uploadAdminImage } from '@/lib/api/admin-image';
-import { documentFonts, documentTextStyle, textStyleAttributes, imagePlacement, imageWidth, readDocument, safeLink, type RichNode } from '@/lib/api/content-body';
+import {
+  documentFonts,
+  documentTextStyle,
+  textStyleAttributes,
+  imagePlacement,
+  imageWidth,
+  readDocument,
+  safeLink,
+  type RichNode,
+} from '@/lib/api/content-body';
+
+const QUICK_TEXT_COLORS = [
+  { label: 'Đen mặc định', hex: '#1e293b' },
+  { label: 'Xanh Navy BM SOLAR', hex: '#0d2e63' },
+  { label: 'Xanh BM SOLAR', hex: '#0d4ea6' },
+  { label: 'Cam BM SOLAR', hex: '#ff6b19' },
+  { label: 'Đỏ nổi bật', hex: '#dc2626' },
+  { label: 'Xanh lá', hex: '#15803d' },
+  { label: 'Xám trung tính', hex: '#64748b' },
+];
+
+const QUICK_HIGHLIGHT_COLORS = [
+  { label: 'Vàng sáng', hex: '#fef08a' },
+  { label: 'Xanh dương nhạt', hex: '#dbeafe' },
+  { label: 'Cam nhạt', hex: '#ffedd5' },
+  { label: 'Xanh lá nhạt', hex: '#dcfce7' },
+  { label: 'Hồng nhạt', hex: '#fce7f3' },
+];
+
+const FONT_LABELS: Record<string, string> = {
+  inter: 'Inter',
+  arial: 'Arial',
+  tahoma: 'Tahoma',
+  verdana: 'Verdana',
+  georgia: 'Georgia',
+  times: 'Times New Roman',
+  courier: 'Courier New',
+};
 
 const ArticleImage = Image.extend({
   addAttributes() {
@@ -23,30 +83,52 @@ const ArticleImage = Image.extend({
     };
   },
   parseHTML() {
-    return [{
-      tag: 'figure[data-placement]',
-      getAttrs: element => {
-        const img = element.querySelector('img');
-        return img ? {
-          src: img.getAttribute('src'),
-          alt: img.getAttribute('alt'),
-          mediaId: element.getAttribute('data-media-id'),
-          caption: element.querySelector('figcaption')?.textContent || '',
-          placement: imagePlacement(element.getAttribute('data-placement')),
-          widthPercent: imageWidth(parseFloat(element.style.width)),
-        } : false;
+    return [
+      {
+        tag: 'figure[data-placement]',
+        getAttrs: (element) => {
+          const img = element.querySelector('img');
+          return img
+            ? {
+                src: img.getAttribute('src'),
+                alt: img.getAttribute('alt'),
+                mediaId: element.getAttribute('data-media-id'),
+                caption: element.querySelector('figcaption')?.textContent || '',
+                placement: imagePlacement(element.getAttribute('data-placement')),
+                widthPercent: imageWidth(parseFloat(element.style.width)),
+              }
+            : false;
+        },
       },
-    }, ...(this.parent?.() ?? [])];
+      ...(this.parent?.() ?? []),
+    ];
   },
   renderHTML({ node }) {
     const { src, alt, title, mediaId, placement, widthPercent, caption } = node.attrs;
-    return ['figure', {
-      'data-placement': imagePlacement(placement),
-      'data-media-id': mediaId,
-      style: 'width:' + imageWidth(widthPercent) + '%',
-    }, ['img', { src, alt: alt || '', title }], ...(caption ? [['figcaption', {}, caption]] : [])];
+    return [
+      'figure',
+      {
+        'data-placement': imagePlacement(placement),
+        'data-media-id': mediaId,
+        style: 'width:' + imageWidth(widthPercent) + '%',
+      },
+      ['img', { src, alt: alt || '', title }],
+      ...(caption ? [['figcaption', {}, caption]] : []),
+    ];
   },
 });
+
+function rgbToHex(input: string): string {
+  const rgb = input.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
+  if (!rgb) return input;
+  return (
+    '#' +
+    rgb
+      .slice(1)
+      .map((channel) => Number(channel).toString(16).padStart(2, '0'))
+      .join('')
+  );
+}
 
 const TextFormat = Mark.create({
   name: 'textFormat',
@@ -55,48 +137,84 @@ const TextFormat = Mark.create({
       font: { default: null },
       size: { default: null },
       color: { default: null },
+      bg: { default: null },
     };
   },
   parseHTML() {
-    return [{ tag: 'span[data-text-format]', getAttrs: element => ({
-      font: element.getAttribute('data-font'),
-      size: Number(element.getAttribute('data-size')) || null,
-      color: element.getAttribute('data-color'),
-    }) }, { tag: 'span[style]', getAttrs: element => {
-      const family = element.style.fontFamily.toLowerCase().replace(/["']/g, '').split(',')[0]?.trim();
-      const font = Object.keys(documentFonts).find(key => key === family || documentFonts[key as keyof typeof documentFonts].toLowerCase().startsWith(family + ','));
-      const size = element.style.fontSize.endsWith('pt') ? Math.round(parseFloat(element.style.fontSize) * 4 / 3) : parseFloat(element.style.fontSize);
-      const rgb = element.style.color.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
-      const color = rgb ? '#' + rgb.slice(1).map(channel => Number(channel).toString(16).padStart(2, '0')).join('') : element.style.color;
-      const attrs = textStyleAttributes({ font, size, color });
-      return attrs.font || attrs.size || attrs.color ? attrs : false;
-    } }];
+    return [
+      {
+        tag: 'span[data-text-format]',
+        getAttrs: (element) => ({
+          font: element.getAttribute('data-font'),
+          size: Number(element.getAttribute('data-size')) || null,
+          color: element.getAttribute('data-color'),
+          bg: element.getAttribute('data-bg'),
+        }),
+      },
+      {
+        tag: 'span[style]',
+        getAttrs: (element) => {
+          const family = element.style.fontFamily.toLowerCase().replace(/["']/g, '').split(',')[0]?.trim();
+          const font = Object.keys(documentFonts).find(
+            (key) =>
+              key === family ||
+              documentFonts[key as keyof typeof documentFonts].toLowerCase().startsWith((family || '') + ',')
+          );
+          const size = element.style.fontSize.endsWith('pt')
+            ? Math.round((parseFloat(element.style.fontSize) * 4) / 3)
+            : parseFloat(element.style.fontSize);
+          const color = rgbToHex(element.style.color);
+          const bg = rgbToHex(element.style.backgroundColor);
+          const attrs = textStyleAttributes({ font, size, color, bg });
+          return attrs.font || attrs.size || attrs.color || attrs.bg ? attrs : false;
+        },
+      },
+    ];
   },
   renderHTML({ mark }) {
     const attrs = textStyleAttributes(mark.attrs);
     const style = documentTextStyle(mark.attrs);
-    return ['span', {
-      'data-text-format': '',
-      'data-font': attrs.font,
-      'data-size': attrs.size,
-      'data-color': attrs.color,
-      style: [style.fontFamily && 'font-family:' + style.fontFamily,
-        style.fontSize && 'font-size:' + style.fontSize, style.color && 'color:' + style.color].filter(Boolean).join(';'),
-    }, 0];
+    return [
+      'span',
+      {
+        'data-text-format': '',
+        'data-font': attrs.font,
+        'data-size': attrs.size,
+        'data-color': attrs.color,
+        'data-bg': attrs.bg,
+        style: [
+          style.fontFamily && 'font-family:' + style.fontFamily,
+          style.fontSize && 'font-size:' + style.fontSize,
+          style.color && 'color:' + style.color,
+          style.backgroundColor && 'background-color:' + style.backgroundColor,
+          style.padding && 'padding:' + style.padding,
+          style.borderRadius && 'border-radius:' + style.borderRadius,
+        ]
+          .filter(Boolean)
+          .join(';'),
+      },
+      0,
+    ];
   },
 });
 
 const extensions = [
   TextFormat,
   StarterKit.configure({
-    heading: { levels: [2, 3, 4] },
-    link: { openOnClick: false, isAllowedUri: value => Boolean(safeLink(value)) },
+    heading: { levels: [1, 2, 3, 4] },
+    link: { openOnClick: false, isAllowedUri: (value) => Boolean(safeLink(value)) },
   }),
   ArticleImage,
   TextAlign.configure({ types: ['heading', 'paragraph'] }),
 ];
 
-export function RichContentEditor({ label, value, onChange, getToken, documentLayout = false }: {
+export function RichContentEditor({
+  label,
+  value,
+  onChange,
+  getToken,
+  documentLayout = false,
+}: {
   label: string;
   value: unknown;
   onChange: (document: RichNode) => void;
@@ -110,20 +228,21 @@ export function RichContentEditor({ label, value, onChange, getToken, documentLa
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [mode, setMode] = useState<'edit' | 'desktop' | 'mobile'>('edit');
+
   const editor = useEditor({
     extensions,
     content: readDocument(value),
     immediatelyRender: false,
     editorProps: {
       handlePaste: (_view, event) => {
-        const file = Array.from(event.clipboardData?.files || []).find(item => item.type.startsWith('image/'));
+        const file = Array.from(event.clipboardData?.files || []).find((item) => item.type.startsWith('image/'));
         if (!file) return false;
         event.preventDefault();
         uploadFromEditor.current(file);
         return true;
       },
       handleDrop: (view, event, _slice, moved) => {
-        const file = !moved && Array.from(event.dataTransfer?.files || []).find(item => item.type.startsWith('image/'));
+        const file = !moved && Array.from(event.dataTransfer?.files || []).find((item) => item.type.startsWith('image/'));
         if (!file) return false;
         event.preventDefault();
         const position = view.posAtCoords({ left: event.clientX, top: event.clientY });
@@ -131,21 +250,39 @@ export function RichContentEditor({ label, value, onChange, getToken, documentLa
         uploadFromEditor.current(file);
         return true;
       },
-      attributes: { class: 'solar-document rich-editor-surface', 'aria-label': label, role: 'textbox', 'aria-multiline': 'true' },
+      attributes: {
+        class: 'solar-document rich-editor-surface',
+        'aria-label': label,
+        role: 'textbox',
+        'aria-multiline': 'true',
+      },
     },
     onUpdate: ({ editor }) => onChange(readDocument(editor.getJSON())),
   });
+
   const state = useEditorState({
     editor,
     selector: ({ editor }) => {
       if (!editor) return null;
       return {
-        format: textStyleAttributes(editor.getAttributes("textFormat")),
-        bold: editor.isActive('bold'), italic: editor.isActive('italic'), underline: editor.isActive('underline'),
-        bulletList: editor.isActive('bulletList'), orderedList: editor.isActive('orderedList'), quote: editor.isActive('blockquote'),
+        format: textStyleAttributes(editor.getAttributes('textFormat')),
+        bold: editor.isActive('bold'),
+        italic: editor.isActive('italic'),
+        underline: editor.isActive('underline'),
+        strike: editor.isActive('strike'),
+        alignLeft: editor.isActive({ textAlign: 'left' }),
+        alignCenter: editor.isActive({ textAlign: 'center' }),
+        alignRight: editor.isActive({ textAlign: 'right' }),
+        alignJustify: editor.isActive({ textAlign: 'justify' }),
+        bulletList: editor.isActive('bulletList'),
+        orderedList: editor.isActive('orderedList'),
+        quote: editor.isActive('blockquote'),
         heading: String(editor.getAttributes('heading').level || 'paragraph'),
         wordCount: editor.getText().trim().split(/\s+/).filter(Boolean).length,
-        image: editor.state.selection instanceof NodeSelection && editor.state.selection.node.type.name === 'image' ? editor.getAttributes('image') : null,
+        image:
+          editor.state.selection instanceof NodeSelection && editor.state.selection.node.type.name === 'image'
+            ? editor.getAttributes('image')
+            : null,
       };
     },
   });
@@ -161,9 +298,17 @@ export function RichContentEditor({ label, value, onChange, getToken, documentLa
       if (!editor.isDestroyed) {
         editor.setEditable(true);
         const selection = editor.state.selection;
-        const position = selection instanceof NodeSelection || selection.$to.depth === 0 ? selection.to : selection.$to.after(1);
-        editor.chain().insertContentAt(position, { type: 'image', attrs: { src: asset.url, mediaId: asset.id } })
-          .setNodeSelection(position).focus().run();
+        const position =
+          selection instanceof NodeSelection || selection.$to.depth === 0 ? selection.to : selection.$to.after(1);
+        editor
+          .chain()
+          .insertContentAt(position, {
+            type: 'image',
+            attrs: { src: asset.url, mediaId: asset.id, placement: 'center', widthPercent: 80 },
+          })
+          .setNodeSelection(position)
+          .focus()
+          .run();
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Không tải được ảnh.');
@@ -174,7 +319,9 @@ export function RichContentEditor({ label, value, onChange, getToken, documentLa
     }
   }
 
-  uploadFromEditor.current = file => { void insertImage(file); };
+  uploadFromEditor.current = (file) => {
+    void insertImage(file);
+  };
 
   function moveImage(direction: -1 | 1) {
     if (!editor) return;
@@ -191,12 +338,17 @@ export function RichContentEditor({ label, value, onChange, getToken, documentLa
     editor.view.focus();
   }
 
+  function deleteSelectedImage() {
+    if (!editor) return;
+    editor.chain().focus().deleteSelection().run();
+  }
+
   function setFormat(next: Record<string, unknown>) {
     if (!editor) return;
-    const attrs = textStyleAttributes({ ...editor.getAttributes("textFormat"), ...next });
+    const attrs = textStyleAttributes({ ...editor.getAttributes('textFormat'), ...next });
     const chain = editor.chain().focus();
-    if (attrs.font || attrs.size || attrs.color) chain.setMark("textFormat", attrs).run();
-    else chain.unsetMark("textFormat").run();
+    if (attrs.font || attrs.size || attrs.color || attrs.bg) chain.setMark('textFormat', attrs).run();
+    else chain.unsetMark('textFormat').run();
   }
 
   function editLink() {
@@ -219,87 +371,323 @@ export function RichContentEditor({ label, value, onChange, getToken, documentLa
   }
 
   const iconButton = (title: string, icon: React.ReactNode, action: () => void, active?: boolean) => (
-    <button type="button" className="rich-tool" title={title} aria-label={title} aria-pressed={active}
-      disabled={busy || !editor} onMouseDown={event => event.preventDefault()} onClick={action}>{icon}</button>
+    <button
+      type="button"
+      className="rich-tool"
+      title={title}
+      aria-label={title}
+      aria-pressed={active}
+      disabled={busy || !editor}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={action}
+    >
+      {icon}
+    </button>
   );
 
-  return <section className={documentLayout ? 'rich-editor rich-editor-document' : 'rich-editor'} aria-labelledby={id} aria-busy={busy} data-image-upload={busy ? 'pending' : 'idle'}>
-    <div className="rich-editor-header">
-      <h3 id={id}>{label}</h3>
-      <div role="group" aria-label="Chế độ hiển thị">
-        {([['edit', 'Soạn thảo'], ['desktop', 'Xem trước'], ['mobile', 'Điện thoại']] as const).map(([key, name]) =>
-          <button key={key} type="button" className="rich-tool" aria-pressed={mode === key}
-            disabled={busy} onClick={() => setMode(key)}>{name}</button>)}
-      </div>
-    </div>
-    <div hidden={mode !== 'edit'}>
-      <div className="rich-toolbar" role="group" aria-label="Định dạng văn bản">
-        <select aria-label="Kiểu đoạn" className="rich-tool" disabled={!editor || busy} value={state?.heading || 'paragraph'}
-          onChange={event => {
-            const value = event.target.value;
-            if (value === '2' || value === '3' || value === '4') editor?.chain().focus().setHeading({ level: Number(value) as 2 | 3 | 4 }).run();
-            else editor?.chain().focus().setParagraph().run();
-          }}>
-          <option value="paragraph">Đoạn văn</option><option value="2">Tiêu đề 2</option><option value="3">Tiêu đề 3</option><option value="4">Tiêu đề 4</option>
-        </select>
-        <select aria-label="Phông chữ" className="rich-tool" disabled={!editor || busy} value={state?.format.font ?? ''}
-          onChange={event => setFormat({ font: event.target.value })}>
-          <option value="">Phông mặc định</option>
-          {Object.keys(documentFonts).map(font => <option key={font} value={font}>{font === 'inter' ? 'Inter' : font === 'times' ? 'Times New Roman' : font === 'courier' ? 'Courier New' : font[0]?.toUpperCase() + font.slice(1)}</option>)}
-        </select>
-        <select aria-label="Cỡ chữ" className="rich-tool" disabled={!editor || busy} value={state?.format.size ?? ''}
-          onChange={event => setFormat({ size: Number(event.target.value) })}>
-          <option value="">Cỡ mặc định</option>
-          {Array.from({ length: 63 }, (_, index) => index + 10).map(size => <option key={size} value={size}>{size} px</option>)}
-        </select>
-        <input type="color" title="Màu chữ" aria-label="Màu chữ" className="rich-tool rich-color" disabled={!editor || busy}
-          value={state?.format.color ?? '#233952'} onChange={event => setFormat({ color: event.target.value })} />
-        {iconButton('Xóa định dạng chữ', <RemoveFormatting size={16} />, () => editor?.chain().focus().unsetAllMarks().run())}
-        {iconButton('Đậm', <Bold size={16} />, () => editor?.chain().focus().toggleBold().run(), state?.bold)}
-        {iconButton('Nghiêng', <Italic size={16} />, () => editor?.chain().focus().toggleItalic().run(), state?.italic)}
-        {iconButton('Gạch chân', <Underline size={16} />, () => editor?.chain().focus().toggleUnderline().run(), state?.underline)}
-        {iconButton('Căn trái', <AlignLeft size={16} />, () => editor?.chain().focus().setTextAlign('left').run())}
-        {iconButton('Căn giữa', <AlignCenter size={16} />, () => editor?.chain().focus().setTextAlign('center').run())}
-        {iconButton('Căn phải', <AlignRight size={16} />, () => editor?.chain().focus().setTextAlign('right').run())}
-        {iconButton('Căn đều', <AlignJustify size={16} />, () => editor?.chain().focus().setTextAlign('justify').run())}
-        {iconButton('Danh sách', <List size={16} />, () => editor?.chain().focus().toggleBulletList().run(), state?.bulletList)}
-        {iconButton('Danh sách số', <ListOrdered size={16} />, () => editor?.chain().focus().toggleOrderedList().run(), state?.orderedList)}
-        {iconButton('Trích dẫn', <Quote size={16} />, () => editor?.chain().focus().toggleBlockquote().run(), state?.quote)}
-        {iconButton('Liên kết', <Link2 size={16} />, editLink)}
-        {iconButton('Hoàn tác', <Undo2 size={16} />, () => editor?.chain().focus().undo().run())}
-        {iconButton('Làm lại', <Redo2 size={16} />, () => editor?.chain().focus().redo().run())}
-        {iconButton('Chèn ảnh từ máy', <ImagePlus size={16} />, () => filePicker.current?.click())}
-        <input ref={filePicker} type="file" aria-label="Chọn ảnh trong nội dung" accept="image/jpeg,image/png,image/webp" hidden
-          onChange={event => {
-            const file = event.currentTarget.files?.[0];
-            event.currentTarget.value = '';
-            if (file) void insertImage(file);
-          }} />
-      </div>
-      {state?.image && <div className="rich-image-tools">
-        <label>Vị trí ảnh<select value={imagePlacement(state.image.placement)} onChange={event => editor?.commands.updateAttributes('image', { placement: event.target.value })}>
-          <option value="left">Trái</option><option value="center">Giữa</option><option value="right">Phải</option>
-          <option value="float-left">Trái, chữ bao quanh</option><option value="float-right">Phải, chữ bao quanh</option>
-        </select></label>
-        <label>Chiều rộng<select value={imageWidth(state.image.widthPercent)} onChange={event => editor?.commands.updateAttributes('image', { widthPercent: Number(event.target.value) })}>
-          {[25, 40, 50, 60, 75, 100].map(width => <option key={width} value={width}>{width}%</option>)}
-        </select></label>
-        <label>Mô tả ảnh<input value={state.image.alt || ''} onChange={event => editor?.commands.updateAttributes('image', { alt: event.target.value })} /></label>
-        <label>Chú thích<input value={state.image.caption || ''} onChange={event => editor?.commands.updateAttributes('image', { caption: event.target.value })} /></label>
-        <div className="rich-toolbar">
-          {iconButton('Đưa ảnh lên', <ArrowUp size={16} />, () => moveImage(-1))}
-          {iconButton('Đưa ảnh xuống', <ArrowDown size={16} />, () => moveImage(1))}
+  const currentImgWidth = state?.image ? imageWidth(state.image.widthPercent) : 100;
+  const currentImgPlacement = state?.image ? imagePlacement(state.image.placement) : 'center';
+
+  return (
+    <section
+      className={documentLayout ? 'rich-editor rich-editor-document' : 'rich-editor'}
+      aria-labelledby={id}
+      aria-busy={busy}
+      data-image-upload={busy ? 'pending' : 'idle'}
+    >
+      <div className="rich-editor-header">
+        <h3 id={id}>{label}</h3>
+        <div role="group" aria-label="Chế độ hiển thị">
+          {([
+            ['edit', 'Soạn thảo Word'],
+            ['desktop', 'Xem trước 100%'],
+            ['mobile', 'Điện thoại'],
+          ] as const).map(([key, name]) => (
+            <button
+              key={key}
+              type="button"
+              className="rich-tool"
+              aria-pressed={mode === key}
+              disabled={busy}
+              onClick={() => setMode(key)}
+            >
+              {name}
+            </button>
+          ))}
         </div>
-      </div>}
-      {busy && <p role="status" className="rich-editor-status">Đang tải ảnh…</p>}
-      {error && <p role="alert" className="rich-editor-error">{error}</p>}
-      <EditorContent className="rich-editor-workspace" editor={editor} />
-      {documentLayout && <p className="rich-editor-word-count">{state?.wordCount ?? 0} từ</p>}
-    </div>
-    {mode !== 'edit' && <div className="rich-preview">
-      <div className={mode === 'mobile' ? 'rich-preview-mobile' : 'rich-preview-desktop'}>
-        <RichDocument value={value} />
       </div>
-    </div>}
-  </section>;
+
+      <div hidden={mode !== 'edit'}>
+        {/* Row 1: Typography, Font, Size, Colors, Highlight & Inline Marks */}
+        <div className="rich-toolbar" role="group" aria-label="Định dạng chữ như Word">
+          <select
+            aria-label="Kiểu đoạn"
+            className="rich-tool"
+            disabled={!editor || busy}
+            value={state?.heading || 'paragraph'}
+            onChange={(event) => {
+              const val = event.target.value;
+              if (val === '1' || val === '2' || val === '3' || val === '4') {
+                editor?.chain().focus().setHeading({ level: Number(val) as 1 | 2 | 3 | 4 }).run();
+              } else {
+                editor?.chain().focus().setParagraph().run();
+              }
+            }}
+          >
+            <option value="paragraph">Đoạn văn</option>
+            <option value="1">Tiêu đề 1 (H1)</option>
+            <option value="2">Tiêu đề 2 (H2)</option>
+            <option value="3">Tiêu đề 3 (H3)</option>
+            <option value="4">Tiêu đề 4 (H4)</option>
+          </select>
+
+          <select
+            aria-label="Phông chữ"
+            className="rich-tool"
+            disabled={!editor || busy}
+            value={state?.format.font ?? ''}
+            onChange={(event) => setFormat({ font: event.target.value || null })}
+          >
+            <option value="">Phông chữ</option>
+            {Object.keys(documentFonts).map((font) => (
+              <option key={font} value={font}>
+                {FONT_LABELS[font] || font}
+              </option>
+            ))}
+          </select>
+
+          <select
+            aria-label="Cỡ chữ"
+            className="rich-tool"
+            disabled={!editor || busy}
+            value={state?.format.size ?? ''}
+            onChange={(event) => setFormat({ size: event.target.value ? Number(event.target.value) : null })}
+          >
+            <option value="">Cỡ chữ</option>
+            {[12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32, 36, 42, 48, 56, 64, 72].map((size) => (
+              <option key={size} value={size}>
+                {size} px
+              </option>
+            ))}
+          </select>
+
+          {/* Text Color Picker + Quick Swatches */}
+          <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 py-0.5">
+            <input
+              type="color"
+              title="Chọn màu chữ tùy ý"
+              aria-label="Màu chữ"
+              className="rich-tool rich-color !border-0 !p-0"
+              disabled={!editor || busy}
+              value={state?.format.color ?? '#1e293b'}
+              onChange={(event) => setFormat({ color: event.target.value })}
+            />
+            {QUICK_TEXT_COLORS.map((swatch) => (
+              <button
+                key={swatch.hex}
+                type="button"
+                title={`Màu chữ: ${swatch.label}`}
+                aria-label={`Màu chữ ${swatch.label}`}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setFormat({ color: swatch.hex })}
+                className="w-4 h-4 rounded-full border border-slate-300 shrink-0 hover:scale-110 transition-transform"
+                style={{ backgroundColor: swatch.hex }}
+              />
+            ))}
+          </span>
+
+          {/* Highlight Background Color Picker + Quick Swatches */}
+          <span className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 py-0.5">
+            <Highlighter size={14} className="text-slate-500" aria-hidden="true" />
+            <input
+              type="color"
+              title="Màu tô nền chữ (Highlight)"
+              aria-label="Màu tô nền chữ"
+              className="rich-tool rich-color !border-0 !p-0"
+              disabled={!editor || busy}
+              value={state?.format.bg ?? '#fef08a'}
+              onChange={(event) => setFormat({ bg: event.target.value })}
+            />
+            {QUICK_HIGHLIGHT_COLORS.map((swatch) => (
+              <button
+                key={swatch.hex}
+                type="button"
+                title={`Tô nền: ${swatch.label}`}
+                aria-label={`Tô nền ${swatch.label}`}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setFormat({ bg: swatch.hex })}
+                className="w-4 h-4 rounded border border-slate-300 shrink-0 hover:scale-110 transition-transform"
+                style={{ backgroundColor: swatch.hex }}
+              />
+            ))}
+            <button
+              type="button"
+              title="Bỏ tô nền chữ"
+              aria-label="Bỏ tô nền chữ"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => setFormat({ bg: null })}
+              className="p-0.5 text-slate-500 hover:text-slate-800"
+            >
+              <Eraser size={13} />
+            </button>
+          </span>
+
+          {iconButton('Đậm (Ctrl+B)', <Bold size={16} />, () => editor?.chain().focus().toggleBold().run(), state?.bold)}
+          {iconButton('Nghiêng (Ctrl+I)', <Italic size={16} />, () => editor?.chain().focus().toggleItalic().run(), state?.italic)}
+          {iconButton('Gạch chân (Ctrl+U)', <Underline size={16} />, () => editor?.chain().focus().toggleUnderline().run(), state?.underline)}
+          {iconButton('Gạch ngang', <Strikethrough size={16} />, () => editor?.chain().focus().toggleStrike().run(), state?.strike)}
+          {iconButton('Xóa định dạng chữ', <RemoveFormatting size={16} />, () => editor?.chain().focus().unsetAllMarks().run())}
+
+          {iconButton('Căn trái', <AlignLeft size={16} />, () => editor?.chain().focus().setTextAlign('left').run(), state?.alignLeft)}
+          {iconButton('Căn giữa', <AlignCenter size={16} />, () => editor?.chain().focus().setTextAlign('center').run(), state?.alignCenter)}
+          {iconButton('Căn phải', <AlignRight size={16} />, () => editor?.chain().focus().setTextAlign('right').run(), state?.alignRight)}
+          {iconButton('Căn đều hai bên', <AlignJustify size={16} />, () => editor?.chain().focus().setTextAlign('justify').run(), state?.alignJustify)}
+
+          {iconButton('Danh sách dấu chấm', <List size={16} />, () => editor?.chain().focus().toggleBulletList().run(), state?.bulletList)}
+          {iconButton('Danh sách đánh số', <ListOrdered size={16} />, () => editor?.chain().focus().toggleOrderedList().run(), state?.orderedList)}
+          {iconButton('Trích dẫn', <Quote size={16} />, () => editor?.chain().focus().toggleBlockquote().run(), state?.quote)}
+          {iconButton('Đường kẻ ngang phân đoạn', <Minus size={16} />, () => editor?.chain().focus().setHorizontalRule().run())}
+          {iconButton('Chèn liên kết', <Link2 size={16} />, editLink)}
+          {iconButton('Hoàn tác (Ctrl+Z)', <Undo2 size={16} />, () => editor?.chain().focus().undo().run())}
+          {iconButton('Làm lại (Ctrl+Y)', <Redo2 size={16} />, () => editor?.chain().focus().redo().run())}
+          {iconButton('Chèn ảnh từ máy (hoặc dán / kéo thả)', <ImagePlus size={16} />, () => filePicker.current?.click())}
+          <input
+            ref={filePicker}
+            type="file"
+            aria-label="Chọn ảnh trong nội dung"
+            accept="image/jpeg,image/png,image/webp"
+            hidden
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0];
+              event.currentTarget.value = '';
+              if (file) void insertImage(file);
+            }}
+          />
+        </div>
+
+        {/* Interactive Image Resize & Alignment Bar (appears whenever an image is clicked) */}
+        {state?.image && (
+          <div className="rich-image-tools rounded-xl border border-blue-200 bg-blue-50/70 p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-extrabold text-[#0d2e63]">Căn lề ảnh:</span>
+                {([
+                  ['left', 'Trái'],
+                  ['center', 'Giữa'],
+                  ['right', 'Phải'],
+                  ['float-left', 'Trái (chữ bao)'],
+                  ['float-right', 'Phải (chữ bao)'],
+                ] as const).map(([val, lbl]) => (
+                  <button
+                    key={val}
+                    type="button"
+                    onClick={() => editor?.commands.updateAttributes('image', { placement: val })}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors ${
+                      currentImgPlacement === val
+                        ? 'bg-[#0d4ea6] text-white border-[#0d4ea6]'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    {lbl}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {iconButton('Đưa ảnh lên', <ArrowUp size={15} />, () => moveImage(-1))}
+                {iconButton('Đưa ảnh xuống', <ArrowDown size={15} />, () => moveImage(1))}
+                <button
+                  type="button"
+                  onClick={deleteSelectedImage}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold"
+                >
+                  <Trash2 size={14} />
+                  Xóa ảnh
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-[#0d2e63]">
+                <span>Kích thước ảnh ({currentImgWidth}%):</span>
+                <input
+                  type="range"
+                  min={15}
+                  max={100}
+                  step={5}
+                  value={currentImgWidth}
+                  onChange={(event) =>
+                    editor?.commands.updateAttributes('image', { widthPercent: Number(event.target.value) })
+                  }
+                  className="w-36 accent-[#ff6b19]"
+                />
+              </label>
+              <div className="flex flex-wrap items-center gap-1">
+                {[25, 40, 50, 75, 100].map((w) => (
+                  <button
+                    key={w}
+                    type="button"
+                    onClick={() => editor?.commands.updateAttributes('image', { widthPercent: w })}
+                    className={`px-2 py-0.5 rounded text-[11px] font-bold border ${
+                      currentImgWidth === w
+                        ? 'bg-[#ff6b19] text-white border-[#ff6b19]'
+                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    {w}%
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label className="text-xs font-semibold text-slate-700">
+                Chú thích dưới ảnh
+                <input
+                  value={state.image.caption || ''}
+                  placeholder="Nhập chú thích ảnh (tùy chọn)..."
+                  onChange={(event) => editor?.commands.updateAttributes('image', { caption: event.target.value })}
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                />
+              </label>
+              <label className="text-xs font-semibold text-slate-700">
+                Mô tả SEO (Alt text)
+                <input
+                  value={state.image.alt || ''}
+                  placeholder="Mô tả nội dung hình ảnh cho SEO..."
+                  onChange={(event) => editor?.commands.updateAttributes('image', { alt: event.target.value })}
+                  className="mt-1 w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                />
+              </label>
+            </div>
+          </div>
+        )}
+
+        {busy && (
+          <p role="status" className="rich-editor-status">
+            Đang tải ảnh…
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="rich-editor-error">
+            {error}
+          </p>
+        )}
+        <EditorContent className="rich-editor-workspace" editor={editor} />
+        {documentLayout && (
+          <p className="rich-editor-word-count">
+            {state?.wordCount ?? 0} từ · Mẹo: Nhấp vào ảnh đã chèn để căn lề & kéo thanh thay đổi kích thước (15%–100%).
+          </p>
+        )}
+      </div>
+
+      {mode !== 'edit' && (
+        <div className="rich-preview">
+          <div className={mode === 'mobile' ? 'rich-preview-mobile' : 'rich-preview-desktop !max-w-none !w-full !bg-white !border-0'}>
+            <RichDocument value={value} className="solar-word-fullwidth" />
+          </div>
+        </div>
+      )}
+    </section>
+  );
 }

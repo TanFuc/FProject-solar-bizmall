@@ -16,6 +16,7 @@ type attrs struct {
 	Font         string  `json:"font,omitempty"`
 	Size         int     `json:"size,omitempty"`
 	Color        string  `json:"color,omitempty"`
+	BG           string  `json:"bg,omitempty"`
 	TextAlign    string  `json:"textAlign,omitempty"`
 	Level        int     `json:"level,omitempty"`
 	Start        int     `json:"start,omitempty"`
