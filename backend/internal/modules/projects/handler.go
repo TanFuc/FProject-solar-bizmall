@@ -148,9 +148,10 @@ func (h *Handler) ListPublicProjects(w http.ResponseWriter, r *http.Request) {
 			coverURL = &url
 		}
 
-		if r.URL.Query().Get("locale") == "en-US" && proj.English.Available() {
-			proj.Title = models.LocalizedText(proj.Title, proj.English.Title)
-			proj.Summary = models.LocalizedText(proj.Summary, proj.English.Summary)
+		locale := r.URL.Query().Get("locale")
+		if proj.English != nil {
+			proj.Title = models.ResolveLocalized(locale, proj.Title, proj.English.Title)
+			proj.Summary = models.ResolveLocalized(locale, proj.Summary, proj.English.Summary)
 		}
 		cards = append(cards, ProjectCardDTO{
 			HasEnglish:      proj.English.Available(),
@@ -231,11 +232,18 @@ func (h *Handler) GetPublicProjectDetail(w http.ResponseWriter, r *http.Request)
 		PublishedAt *time.Time      `json:"publishedAt,omitempty"`
 	}
 
-	if r.URL.Query().Get("locale") == "en-US" && proj.English.Available() {
-		proj.Title = models.LocalizedText(proj.Title, proj.English.Title)
-		proj.Summary = models.LocalizedText(proj.Summary, proj.English.Summary)
-		if translated := proj.English.BodyJSON(""); translated != "" {
-			proj.BodyJSON = &translated
+	locale := r.URL.Query().Get("locale")
+	if proj.English != nil {
+		proj.Title = models.ResolveLocalized(locale, proj.Title, proj.English.Title)
+		proj.Summary = models.ResolveLocalized(locale, proj.Summary, proj.English.Summary)
+		if locale == "en-US" {
+			if translated := proj.English.BodyJSON(""); translated != "" {
+				proj.BodyJSON = &translated
+			}
+		} else if proj.BodyJSON == nil || strings.TrimSpace(*proj.BodyJSON) == "" {
+			if translated := proj.English.BodyJSON(""); translated != "" {
+				proj.BodyJSON = &translated
+			}
 		}
 	}
 	if proj.BodyJSON != nil {
@@ -383,7 +391,17 @@ func (h *Handler) AdminCreateProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Title == "" || req.ProjectTypeID == "" || req.ProvinceID == "" || req.Summary == "" {
+	effectiveTitle := strings.TrimSpace(req.Title)
+	effectiveSummary := strings.TrimSpace(req.Summary)
+	if req.English != nil {
+		if effectiveTitle == "" {
+			effectiveTitle = strings.TrimSpace(req.English.Title)
+		}
+		if effectiveSummary == "" {
+			effectiveSummary = strings.TrimSpace(req.English.Summary)
+		}
+	}
+	if effectiveTitle == "" || req.ProjectTypeID == "" || req.ProvinceID == "" || effectiveSummary == "" {
 		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "title, projectTypeId, provinceId, and summary are required"))
 		return
 	}
@@ -391,7 +409,7 @@ func (h *Handler) AdminCreateProject(w http.ResponseWriter, r *http.Request) {
 	projID := id.New()
 	pSlug := req.Slug
 	if pSlug == "" {
-		pSlug = slug.Make(req.Title)
+		pSlug = slug.Make(effectiveTitle)
 	}
 
 	proj := models.Project{

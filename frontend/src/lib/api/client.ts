@@ -827,13 +827,14 @@ export async function getFaqs() {
 }
 
 
-export async function getProductCategories(): Promise<ProductCategoryItem[]> {
-  const cacheKey = 'meta:product-categories';
+export async function getProductCategories(locale?: ContentLocale): Promise<ProductCategoryItem[]> {
+  const qs = locale === 'en-US' ? '?locale=en-US' : '';
+  const cacheKey = 'meta:product-categories' + qs;
   const generation=cacheGeneration;
   const cached = getCached<ProductCategoryItem[]>(cacheKey);
   if (cached) return cached;
 
-  const res = await publicFetch(`${API_BASE_URL}/public/product-categories`, {
+  const res = await publicFetch(`${API_BASE_URL}/public/product-categories${qs}`, {
     next: { revalidate: process.env.NODE_ENV === 'development' ? 0 : 60 },
   });
   if (!res.ok) throw new Error(`Product categories unavailable: ${res.status}`);
@@ -872,8 +873,11 @@ export interface RichBrandSummary extends BrandSummary {
   productCount?: number;
 }
 
-export async function getBrands(category?: string): Promise<RichBrandSummary[]> {
-  const query = category ? '?' + new URLSearchParams({ category }) : '';
+export async function getBrands(category?: string, locale?: ContentLocale): Promise<RichBrandSummary[]> {
+  const sp = new URLSearchParams();
+  if (category) sp.set('category', category);
+  if (locale === 'en-US') sp.set('locale', 'en-US');
+  const query = sp.toString() ? '?' + sp.toString() : '';
   const cacheKey = 'meta:brands' + query;
   const generation=cacheGeneration;
   const cached = getCached<RichBrandSummary[]>(cacheKey);
@@ -910,9 +914,10 @@ export async function getBrands(category?: string): Promise<RichBrandSummary[]> 
   return result;
 }
 
-export async function getTurnkeyPackages(): Promise<import('@/components/blocks/BillSuggestionCatalog').TurnkeyPackageItem[]> {
+export async function getTurnkeyPackages(locale?: ContentLocale): Promise<import('@/components/blocks/BillSuggestionCatalog').TurnkeyPackageItem[]> {
   try {
-    const res = await publicFetch(`${API_BASE_URL}/public/turnkey-packages`, {
+    const qs = locale === 'en-US' ? '?locale=en-US' : '';
+    const res = await publicFetch(`${API_BASE_URL}/public/turnkey-packages${qs}`, {
       next: { revalidate: process.env.NODE_ENV === 'development' ? 0 : 60 },
     });
     if (!res.ok) return [];

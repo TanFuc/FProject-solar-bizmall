@@ -17,6 +17,7 @@ import (
 )
 
 func (h *Handler) GetPublicTurnkeyPackages(w http.ResponseWriter, r *http.Request) {
+	locale := r.URL.Query().Get("locale")
 	query := h.db.Model(&models.TurnkeyPackage{}).Where("status = ?", "published")
 	if tier := strings.TrimSpace(r.URL.Query().Get("billTier")); tier != "" {
 		query = query.Where("bill_tier = ?", tier)
@@ -28,6 +29,25 @@ func (h *Handler) GetPublicTurnkeyPackages(w http.ResponseWriter, r *http.Reques
 	if err := query.Order("sort_order asc, price_vnd asc").Find(&rows).Error; err != nil {
 		errors.WriteJSON(w, r, errors.Internal("Failed to load turnkey packages"))
 		return
+	}
+	for i := range rows {
+		if rows[i].English != nil {
+			en := rows[i].English
+			rows[i].Title = models.ResolveLocalized(locale, rows[i].Title, en.Title)
+			rows[i].BadgeLabel = models.ResolveLocalized(locale, rows[i].BadgeLabel, en.BadgeLabel)
+			rows[i].CapacityLabel = models.ResolveLocalized(locale, rows[i].CapacityLabel, en.Capacity)
+			rows[i].DailyYield = models.ResolveLocalized(locale, rows[i].DailyYield, en.DailyYield)
+			rows[i].MonthlySavings = models.ResolveLocalized(locale, rows[i].MonthlySavings, en.Savings)
+			rows[i].PaybackYears = models.ResolveLocalized(locale, rows[i].PaybackYears, en.ROI)
+			rows[i].Lifespan = models.ResolveLocalized(locale, rows[i].Lifespan, en.Lifespan)
+			rows[i].LegalNote = models.ResolveLocalized(locale, rows[i].LegalNote, en.LegalNote)
+			rows[i].CertNote = models.ResolveLocalized(locale, rows[i].CertNote, en.CertNote)
+			if locale == "en-US" {
+				rows[i].ConfigDetailsJSON = en.ConfigDetailsJSON(rows[i].ConfigDetailsJSON)
+			} else if strings.TrimSpace(rows[i].ConfigDetailsJSON) == "" || strings.TrimSpace(rows[i].ConfigDetailsJSON) == "[]" {
+				rows[i].ConfigDetailsJSON = en.ConfigDetailsJSON(rows[i].ConfigDetailsJSON)
+			}
+		}
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": rows})
@@ -49,13 +69,18 @@ func (h *Handler) AdminCreateTurnkeyPackage(w http.ResponseWriter, r *http.Reque
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_JSON", "Malformed body"))
 		return
 	}
-	if strings.TrimSpace(pkg.Title) == "" || strings.TrimSpace(pkg.BillTier) == "" {
-		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "Title and billTier are required"))
+	enTitle := ""
+	if pkg.English != nil {
+		enTitle = strings.TrimSpace(pkg.English.Title)
+	}
+	effectiveTitle := models.ResolveLocalized("vi-VN", pkg.Title, enTitle)
+	if effectiveTitle == "" || strings.TrimSpace(pkg.BillTier) == "" {
+		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "Title (VI or EN) and billTier are required"))
 		return
 	}
 	pkg.ID = id.New()
 	if strings.TrimSpace(pkg.Slug) == "" {
-		pkg.Slug = slug.Make(pkg.Title + "-" + pkg.BillTier)
+		pkg.Slug = slug.Make(effectiveTitle + "-" + pkg.BillTier)
 	}
 	if pkg.SystemType == "" {
 		pkg.SystemType = "on_grid"

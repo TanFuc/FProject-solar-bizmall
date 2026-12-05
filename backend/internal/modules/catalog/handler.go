@@ -87,6 +87,7 @@ type AudiencePublicDTO struct {
 }
 
 func (h *Handler) GetPublicCategories(w http.ResponseWriter, r *http.Request) {
+	locale := r.URL.Query().Get("locale")
 	var rows []models.ProductCategory
 	if err := h.db.Where("status = 'published'").Order("sort_order asc").Find(&rows).Error; err != nil {
 		errors.WriteJSON(w, r, errors.Internal("Failed to list categories"))
@@ -94,6 +95,17 @@ func (h *Handler) GetPublicCategories(w http.ResponseWriter, r *http.Request) {
 	}
 	out := make([]CategoryPublicDTO, 0, len(rows))
 	for _, row := range rows {
+		if row.English != nil {
+			row.Name = models.ResolveLocalized(locale, row.Name, row.English.Title)
+			desc := ""
+			if row.Description != nil {
+				desc = *row.Description
+			}
+			resolvedDesc := models.ResolveLocalized(locale, desc, row.English.Summary)
+			if resolvedDesc != "" {
+				row.Description = &resolvedDesc
+			}
+		}
 		url := ""
 		if row.MediaID != nil {
 			resolved, err := media.ResolvePublicURL(h.db, h.cfg, *row.MediaID)
@@ -307,9 +319,17 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		if r.URL.Query().Get("locale") == "en-US" && prod.English.Available() {
-			prod.Name = models.LocalizedText(prod.Name, prod.English.Title)
-			prod.Summary = models.LocalizedText(prod.Summary, prod.English.Summary)
+		locale := r.URL.Query().Get("locale")
+		if prod.English != nil {
+			prod.Name = models.ResolveLocalized(locale, prod.Name, prod.English.Title)
+			prod.Summary = models.ResolveLocalized(locale, prod.Summary, prod.English.Summary)
+		}
+		if prod.Category != nil && prod.Category.English != nil {
+			catName = models.ResolveLocalized(locale, catName, prod.Category.English.Title)
+		}
+		if prod.Brand != nil && prod.Brand.English != nil && brandName != nil {
+			bn := models.ResolveLocalized(locale, *brandName, prod.Brand.English.Title)
+			brandName = &bn
 		}
 		cards = append(cards, ProductCardDTO{
 			HasEnglish:      prod.English.Available(),
@@ -428,10 +448,17 @@ func (h *Handler) GetPublicProductDetail(w http.ResponseWriter, r *http.Request)
 		}
 	}
 
-	if r.URL.Query().Get("locale") == "en-US" && prod.English.Available() {
-		prod.Name = models.LocalizedText(prod.Name, prod.English.Title)
-		prod.Summary = models.LocalizedText(prod.Summary, prod.English.Summary)
-		prod.Description = models.LocalizedText(prod.Description, prod.English.Body)
+	locale := r.URL.Query().Get("locale")
+	if prod.English != nil {
+		prod.Name = models.ResolveLocalized(locale, prod.Name, prod.English.Title)
+		prod.Summary = models.ResolveLocalized(locale, prod.Summary, prod.English.Summary)
+		prod.Description = models.ResolveLocalized(locale, prod.Description, prod.English.Body)
+	}
+	if prod.Category != nil && prod.Category.English != nil {
+		prod.Category.Name = models.ResolveLocalized(locale, prod.Category.Name, prod.Category.English.Title)
+	}
+	if prod.Brand != nil && prod.Brand.English != nil {
+		prod.Brand.Name = models.ResolveLocalized(locale, prod.Brand.Name, prod.Brand.English.Title)
 	}
 	resolvedContent, resolveErr := media.ResolveRichContent(h.db, h.cfg, prod.Description)
 	if resolveErr != nil {
@@ -513,14 +540,18 @@ func (h *Handler) AdminCreateCategory(w http.ResponseWriter, r *http.Request) {
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_JSON", "Malformed body"))
 		return
 	}
-	if c.Name == "" {
-		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "Category name is required"))
+	enTitle := ""
+	if c.English != nil {
+		enTitle = strings.TrimSpace(c.English.Title)
+	}
+	if strings.TrimSpace(c.Name) == "" && enTitle == "" {
+		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "Cần nhập tên danh mục (Tiếng Việt hoặc English)"))
 		return
 	}
 
 	c.ID = id.New()
 	if c.Slug == "" {
-		c.Slug = slug.Make(c.Name)
+		c.Slug = slug.Make(models.ResolveLocalized("vi-VN", c.Name, enTitle))
 	}
 	if c.Locale == "" {
 		c.Locale = "vi-VN"
@@ -558,12 +589,16 @@ func (h *Handler) AdminUpdateCategory(w http.ResponseWriter, r *http.Request) {
 	}
 	existing.ID = catID
 	existing.Name = strings.TrimSpace(existing.Name)
-	if existing.Name == "" {
-		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "Tên danh mục không được để trống"))
+	enCatTitle := ""
+	if existing.English != nil {
+		enCatTitle = strings.TrimSpace(existing.English.Title)
+	}
+	if existing.Name == "" && enCatTitle == "" {
+		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "Tên danh mục không được để trống (Tiếng Việt hoặc English)"))
 		return
 	}
 	if strings.TrimSpace(existing.Slug) == "" {
-		existing.Slug = slug.Make(existing.Name)
+		existing.Slug = slug.Make(models.ResolveLocalized("vi-VN", existing.Name, enCatTitle))
 	}
 	if existing.Locale == "" {
 		existing.Locale = "vi-VN"
@@ -621,14 +656,18 @@ func (h *Handler) AdminCreateBrand(w http.ResponseWriter, r *http.Request) {
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_JSON", "Malformed body"))
 		return
 	}
-	if b.Name == "" {
-		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "Brand name is required"))
+	enBrandTitle := ""
+	if b.English != nil {
+		enBrandTitle = strings.TrimSpace(b.English.Title)
+	}
+	if strings.TrimSpace(b.Name) == "" && enBrandTitle == "" {
+		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "Cần nhập tên thương hiệu (Tiếng Việt hoặc English)"))
 		return
 	}
 
 	b.ID = id.New()
 	if b.Slug == "" {
-		b.Slug = slug.Make(b.Name)
+		b.Slug = slug.Make(models.ResolveLocalized("vi-VN", b.Name, enBrandTitle))
 	}
 
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
@@ -743,8 +782,15 @@ func (h *Handler) AdminCreateProduct(w http.ResponseWriter, r *http.Request) {
 
 	req.SKU = strings.TrimSpace(req.SKU)
 	req.Name = strings.TrimSpace(req.Name)
-	if req.Name == "" || req.CategoryID == "" || req.Summary == "" {
-		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "name, categoryId, and summary are required"))
+	enProdTitle, enProdSummary := "", ""
+	if req.English != nil {
+		enProdTitle = strings.TrimSpace(req.English.Title)
+		enProdSummary = strings.TrimSpace(req.English.Summary)
+	}
+	effectiveName := models.ResolveLocalized("vi-VN", req.Name, enProdTitle)
+	effectiveSummary := models.ResolveLocalized("vi-VN", req.Summary, enProdSummary)
+	if effectiveName == "" || req.CategoryID == "" || effectiveSummary == "" {
+		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "name, categoryId, and summary are required (VI or EN)"))
 		return
 	}
 	if priceErr := validateAndNormalizeProductPrices(&req.PriceMin, &req.PriceMax, &req.OriginalPrice, &req.SalePrice); priceErr != "" {
@@ -760,7 +806,7 @@ func (h *Handler) AdminCreateProduct(w http.ResponseWriter, r *http.Request) {
 	// Slug always auto-generated from product name when omitted
 	pSlug := strings.TrimSpace(req.Slug)
 	if pSlug == "" {
-		pSlug = slug.Make(req.Name)
+		pSlug = slug.Make(effectiveName)
 	}
 	// SKU can be manual or auto-generated when omitted
 	if req.SKU == "" {
@@ -1118,6 +1164,7 @@ type BrandPublicDTO struct {
 }
 
 func (h *Handler) GetPublicBrands(w http.ResponseWriter, r *http.Request) {
+	locale := r.URL.Query().Get("locale")
 	categorySlug := strings.TrimSpace(r.URL.Query().Get("category"))
 	query := h.db.Model(&models.Brand{})
 	if categorySlug != "" {
@@ -1157,6 +1204,14 @@ func (h *Handler) GetPublicBrands(w http.ResponseWriter, r *http.Request) {
 		if row.Description != nil {
 			desc = *row.Description
 		}
+		nameVal, originVal, revVal, mktVal := row.Name, row.Origin, row.Revenue, row.Markets
+		if row.English != nil {
+			nameVal = models.ResolveLocalized(locale, row.Name, row.English.Title)
+			originVal = models.ResolveLocalized(locale, row.Origin, row.English.Origin)
+			revVal = models.ResolveLocalized(locale, row.Revenue, row.English.Revenue)
+			mktVal = models.ResolveLocalized(locale, row.Markets, row.English.Markets)
+			desc = models.ResolveLocalized(locale, desc, row.English.Summary)
+		}
 		homeLimit := row.HomeProductLimit
 		if homeLimit <= 0 {
 			homeLimit = 4
@@ -1164,12 +1219,12 @@ func (h *Handler) GetPublicBrands(w http.ResponseWriter, r *http.Request) {
 		result = append(result, BrandPublicDTO{
 			ID:               row.ID,
 			Slug:             row.Slug,
-			Name:             row.Name,
+			Name:             nameVal,
 			LogoURL:          logoURL,
-			Origin:           row.Origin,
+			Origin:           originVal,
 			FoundedYear:      row.FoundedYear,
-			Revenue:          row.Revenue,
-			Markets:          row.Markets,
+			Revenue:          revVal,
+			Markets:          mktVal,
 			IsEuropean:       row.IsEuropean,
 			ShowOnHome:       row.ShowOnHome,
 			HomePriority:     row.HomePriority,

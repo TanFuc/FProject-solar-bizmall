@@ -4,7 +4,8 @@ import "time"
 
 // TurnkeyPackage represents an Admin-managed turnkey solar installation package grouped by electricity bill tier.
 type TurnkeyPackage struct {
-	ID                string    `gorm:"primaryKey;type:varchar(64)" json:"id"`
+	English           *EnglishContent `gorm:"serializer:json;type:text" json:"english,omitempty"`
+	ID                string          `gorm:"primaryKey;type:varchar(64)" json:"id"`
 	Slug              string    `gorm:"type:varchar(150);not null;uniqueIndex" json:"slug"`
 	BillTier          string    `gorm:"type:varchar(40);not null;index" json:"billTier"`
 	BillLabel         string    `gorm:"type:varchar(80);not null" json:"billLabel"`

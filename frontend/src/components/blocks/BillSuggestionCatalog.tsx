@@ -17,7 +17,10 @@ import {
 } from 'lucide-react';
 import { useBranch } from '@/lib/contacts/branchContext';
 
+import type { EnglishContent } from '@/types/bmsolar-api';
+
 export interface TurnkeyPackageItem {
+  english?: EnglishContent | null;
   id: string;
   slug: string;
   billTier: string;
@@ -46,16 +49,17 @@ interface PaybackPoint {
 }
 
 const BILL_TIERS = [
-  { key: 'duoi-1-trieu', label: 'Dưới 1 triệu' },
-  { key: '1-2-trieu', label: '1 - 2 triệu' },
-  { key: '2-3-trieu', label: '2 - 3 triệu' },
-  { key: '3-5-trieu', label: '3 - 5 triệu' },
-  { key: '5-8-trieu', label: '5 - 8 triệu' },
-  { key: '8-10-trieu', label: '8 - 10 triệu' },
-  { key: '10-20-trieu', label: '10 - 20 triệu' },
+  { key: 'duoi-1-trieu', label: 'Dưới 1 triệu', enLabel: 'Under 1M VND' },
+  { key: '1-2-trieu', label: '1 - 2 triệu', enLabel: '1 - 2M VND' },
+  { key: '2-3-trieu', label: '2 - 3 triệu', enLabel: '2 - 3M VND' },
+  { key: '3-5-trieu', label: '3 - 5 triệu', enLabel: '3 - 5M VND' },
+  { key: '5-8-trieu', label: '5 - 8 triệu', enLabel: '5 - 8M VND' },
+  { key: '8-10-trieu', label: '8 - 10 triệu', enLabel: '8 - 10M VND' },
+  { key: '10-20-trieu', label: '10 - 20 triệu', enLabel: '10 - 20M VND' },
 ];
 
-const MONTHS = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12'];
+const MONTHS_VI = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12'];
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 function formatVnd(amount: number): string {
   return new Intl.NumberFormat('vi-VN').format(amount) + 'đ';
@@ -141,7 +145,7 @@ export function BillSuggestionCatalog({
               onClick={() => setSelectedTier(tier.key)}
               className={`solar-bill-tier-btn${isActive ? ' is-active' : ''}`}
             >
-              <strong>{tier.label}</strong>
+              <strong>{english ? tier.enLabel : tier.label}</strong>
               <span>{ui('Đ / THÁNG', 'VND / MO')}</span>
             </button>
           );
@@ -291,7 +295,7 @@ export function BillSuggestionCatalog({
                       <div className="solar-bill-acc-body">
                         <div className="solar-mini-chart" aria-label={ui('Biểu đồ sản lượng điện theo tháng (kWh)', 'Monthly solar kWh chart')}>
                           {monthlyYield.slice(0, 12).map((val, idx) => (
-                            <div key={idx} className="solar-mini-bar-col" title={`${MONTHS[idx]}: ${val} kWh`}>
+                            <div key={idx} className="solar-mini-bar-col" title={`${(english ? MONTHS_EN : MONTHS_VI)[idx]}: ${val} kWh`}>
                               <span className="solar-mini-bar-val">{val}</span>
                               <div className="solar-mini-bar-track">
                                 <div
@@ -299,7 +303,7 @@ export function BillSuggestionCatalog({
                                   style={{ height: `${Math.max(12, Math.round((val / maxMonth) * 100))}%` }}
                                 />
                               </div>
-                              <span className="solar-mini-bar-lbl">{MONTHS[idx]}</span>
+                              <span className="solar-mini-bar-lbl">{(english ? MONTHS_EN : MONTHS_VI)[idx]}</span>
                             </div>
                           ))}
                         </div>

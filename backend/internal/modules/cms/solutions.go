@@ -92,39 +92,50 @@ func solutionToDTO(s models.Solution) SolutionDetailDTO {
 	}
 }
 
+func isEmptyJSONList(raw string) bool {
+	trimmed := strings.TrimSpace(raw)
+	return trimmed == "" || trimmed == "[]" || trimmed == "null"
+}
+
 func localizedSolution(s models.Solution, locale string) SolutionDetailDTO {
 	dto := solutionToDTO(s)
-	if locale != "en-US" || !dto.HasEnglish {
+	if s.English == nil {
 		return dto
 	}
 	english := s.English
-	dto.Title = models.LocalizedText(dto.Title, english.Title)
-	dto.Subtitle = models.LocalizedText(dto.Subtitle, english.Subtitle)
-	dto.CapacityRange = models.LocalizedText(dto.CapacityRange, english.Capacity)
-	dto.MonthlySavings = models.LocalizedText(dto.MonthlySavings, english.Savings)
-	dto.RoiYears = models.LocalizedText(dto.RoiYears, english.ROI)
-	dto.WarrantyPeriod = models.LocalizedText(dto.WarrantyPeriod, english.Warranty)
-	dto.Overview = models.LocalizedText(dto.Overview, english.Body)
-	if rows := englishRows(english.BenefitsText, 2); len(rows) > 0 {
-		result := make([]englishBenefit, 0, len(rows))
-		for _, row := range rows {
-			result = append(result, englishBenefit{row[0], row[1]})
+	dto.Title = models.ResolveLocalized(locale, dto.Title, english.Title)
+	dto.Subtitle = models.ResolveLocalized(locale, dto.Subtitle, english.Subtitle)
+	dto.CapacityRange = models.ResolveLocalized(locale, dto.CapacityRange, english.Capacity)
+	dto.MonthlySavings = models.ResolveLocalized(locale, dto.MonthlySavings, english.Savings)
+	dto.RoiYears = models.ResolveLocalized(locale, dto.RoiYears, english.ROI)
+	dto.WarrantyPeriod = models.ResolveLocalized(locale, dto.WarrantyPeriod, english.Warranty)
+	dto.Overview = models.ResolveLocalized(locale, dto.Overview, english.Body)
+	if locale == "en-US" || isEmptyJSONList(s.BenefitsJSON) {
+		if rows := englishRows(english.BenefitsText, 2); len(rows) > 0 {
+			result := make([]englishBenefit, 0, len(rows))
+			for _, row := range rows {
+				result = append(result, englishBenefit{row[0], row[1]})
+			}
+			dto.Benefits = result
 		}
-		dto.Benefits = result
 	}
-	if rows := englishRows(english.EquipmentText, 3); len(rows) > 0 {
-		result := make([]englishEquipment, 0, len(rows))
-		for _, row := range rows {
-			result = append(result, englishEquipment{row[0], row[1], row[2]})
+	if locale == "en-US" || isEmptyJSONList(s.EquipmentJSON) {
+		if rows := englishRows(english.EquipmentText, 3); len(rows) > 0 {
+			result := make([]englishEquipment, 0, len(rows))
+			for _, row := range rows {
+				result = append(result, englishEquipment{row[0], row[1], row[2]})
+			}
+			dto.EquipmentList = result
 		}
-		dto.EquipmentList = result
 	}
-	if rows := englishRows(english.ProcessText, 2); len(rows) > 0 {
-		result := make([]englishStep, 0, len(rows))
-		for index, row := range rows {
-			result = append(result, englishStep{index + 1, row[0], row[1]})
+	if locale == "en-US" || isEmptyJSONList(s.ProcessJSON) {
+		if rows := englishRows(english.ProcessText, 2); len(rows) > 0 {
+			result := make([]englishStep, 0, len(rows))
+			for index, row := range rows {
+				result = append(result, englishStep{index + 1, row[0], row[1]})
+			}
+			dto.ProcessSteps = result
 		}
-		dto.ProcessSteps = result
 	}
 	return dto
 }
@@ -303,7 +314,11 @@ func (h *Handler) CreateSolution(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if payload.Slug == "" || payload.Title == "" {
+	effectiveTitle := strings.TrimSpace(payload.Title)
+	if effectiveTitle == "" && payload.English != nil {
+		effectiveTitle = strings.TrimSpace(payload.English.Title)
+	}
+	if strings.TrimSpace(payload.Slug) == "" || effectiveTitle == "" {
 		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "Slug and Title are required"))
 		return
 	}

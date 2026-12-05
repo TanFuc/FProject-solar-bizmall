@@ -67,9 +67,9 @@ export async function PricingPage({
   const page = await loadPricingPage(pageKey);
   const [shell, turnkeyPackages, allCategories, allBrands, allCatalogProducts] = await Promise.all([
     getSiteShell(page.locale),
-    pageKey === 'gia-lap-tron-goi' ? getTurnkeyPackages() : Promise.resolve([]),
-    getProductCategories().catch(() => []),
-    getBrands().catch(() => []),
+    pageKey === 'gia-lap-tron-goi' ? getTurnkeyPackages(page.locale) : Promise.resolve([]),
+    getProductCategories(page.locale).catch(() => []),
+    getBrands(undefined, page.locale).catch(() => []),
     getProducts({ locale: page.locale, pageSize: 50 }).catch(() => ({ data: [], meta: { total: 0, page: 1, pageSize: 50, totalPages: 1 } })),
   ]);
   const group = shell.navigation.find(item => resolveInternalRoute(item.targetRef) === '/' + pageKey);

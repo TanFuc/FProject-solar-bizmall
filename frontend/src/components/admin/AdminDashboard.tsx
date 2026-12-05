@@ -1313,6 +1313,10 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const handleSaveSolution = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingSolution) return;
+    if (!editingSolution.title?.trim() && !editingSolution.english?.title?.trim()) {
+      setRevalidateStatus('❌ Vui lòng nhập tiêu đề giải pháp (Tiếng Việt hoặc English).');
+      return;
+    }
     setSavingSolution(true);
 
     const parsedBenefits = solutionBenefitsText
@@ -1630,6 +1634,10 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProduct) return;
+    if (!editingProduct.name?.trim() && !editingProduct.english?.title?.trim()) {
+      setRevalidateStatus('❌ Vui lòng nhập tên thiết bị (Tiếng Việt hoặc English).');
+      return;
+    }
     const pricingError = validateProductPricing({
       priceMin: editingProduct.priceMin,
       priceMax: editingProduct.priceMax,
@@ -1748,6 +1756,10 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const handleSaveProject = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProject) return;
+    if (!editingProject.title?.trim() && !editingProject.english?.title?.trim()) {
+      setRevalidateStatus('❌ Vui lòng nhập tên dự án (Tiếng Việt hoặc English).');
+      return;
+    }
     setSavingProject(true);
     const originalProjects = [...projects];
     try {
@@ -1842,6 +1854,10 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const handleSaveArticle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingArticle) return;
+    if (!editingArticle.title?.trim() && !editingArticle.english?.title?.trim()) {
+      setRevalidateStatus('❌ Vui lòng nhập tiêu đề bài viết (Tiếng Việt hoặc English).');
+      return;
+    }
     setSavingArticle(true);
     const originalArticles = [...articles];
     try {
@@ -4852,27 +4868,136 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
               else if (event.currentTarget.querySelector("[data-invalid-specifications]")) event.preventDefault();
               else void handleSaveProduct(event);
             }} className="p-6 space-y-4 overflow-y-auto max-h-[75vh]">
-              <AdminContentLanguages value={editingProduct.english} getToken={ensureValidToken} fields={["title","summary","body"]}
-                allowEnglish={Boolean(editingProduct.name?.trim() && editingProduct.slug?.trim())}
-                onChange={english => setEditingProduct(current => current && ({ ...current, english }))}>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Tên Thiết Bị *</label>
-                <input
-                  type="text"
-                  required
-                  value={editingProduct.name}
-                  onChange={(e) => {
-                    const nextName = e.target.value;
-                    setEditingProduct({
-                      ...editingProduct,
-                      name: nextName,
-                      slug: isNewProduct || !editingProduct.slug ? generateVietnameseSlug(nextName) : editingProduct.slug,
-                    });
-                  }}
-                  placeholder="Ví dụ: Tấm Pin Canadian Solar 550W Mono HiKu6"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+              {/* Language-specific text content (Compact VI / EN Switcher) */}
+              <AdminContentLanguages
+                value={editingProduct.english}
+                getToken={ensureValidToken}
+                fields={["title", "summary", "body"]}
+                hasVi={Boolean(editingProduct.name?.trim() || editingProduct.summary?.trim() || editingProduct.description?.trim())}
+                onChange={(english) =>
+                  setEditingProduct((current) => {
+                    if (!current) return current;
+                    const nextSlug =
+                      (isNewProduct || !current.slug) && !current.name?.trim() && english.title?.trim()
+                        ? generateVietnameseSlug(english.title)
+                        : current.slug;
+                    return { ...current, slug: nextSlug, english };
+                  })
+                }
+              >
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Tên Thiết Bị (Tiếng Việt) {!editingProduct.english?.title?.trim() && '*'}
+                  </label>
+                  <input
+                    type="text"
+                    required={!editingProduct.english?.title?.trim()}
+                    value={editingProduct.name}
+                    onChange={(e) => {
+                      const nextName = e.target.value;
+                      setEditingProduct({
+                        ...editingProduct,
+                        name: nextName,
+                        slug:
+                          isNewProduct || !editingProduct.slug
+                            ? generateVietnameseSlug(nextName || editingProduct.english?.title || '')
+                            : editingProduct.slug,
+                      });
+                    }}
+                    placeholder="Ví dụ: Tấm Pin Canadian Solar 550W Mono HiKu6"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Mô Tả Tóm Tắt (Tiếng Việt)</label>
+                  <textarea
+                    rows={3}
+                    value={editingProduct.summary || ''}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, summary: e.target.value })}
+                    placeholder="Tóm tắt tính năng kỹ thuật và ưu điểm nổi bật..."
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                  />
+                </div>
+
+                {/* 4 Admin-CRUDable Word-like Product Detail Tabs: Tổng quan | Chứng chỉ | Chính sách | Tài liệu */}
+                {(() => {
+                  let parsedTabs: { overview?: string; certificates?: string; policy?: string; documents?: string } = {};
+                  try {
+                    if (editingProduct.tabsJson) parsedTabs = JSON.parse(editingProduct.tabsJson);
+                  } catch {}
+                  const updateTabDoc = (
+                    field: 'overview' | 'certificates' | 'policy' | 'documents',
+                    doc: unknown
+                  ) => {
+                    const next = { ...parsedTabs, [field]: JSON.stringify(doc) };
+                    setEditingProduct((current) => current && ({ ...current, tabsJson: JSON.stringify(next) }));
+                  };
+                  const tabDefs: Array<{ key: 'overview' | 'certificates' | 'policy' | 'documents'; label: string }> = [
+                    { key: 'overview', label: '1. Tổng quan' },
+                    { key: 'certificates', label: '2. Chứng chỉ' },
+                    { key: 'policy', label: '3. Chính sách' },
+                    { key: 'documents', label: '4. Tài liệu' },
+                  ];
+                  return (
+                    <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h4 className="text-xs font-extrabold uppercase text-[#0D2E63]">
+                            4 Ô Nội Dung Chi Tiết Thiết Bị (Trình soạn thảo Word)
+                          </h4>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            Trình bày tiêu đề, danh sách, bảng ý, chèn ảnh minh họa như Word cho từng mục. Để trống sẽ hiển thị mẫu chuẩn BM SOLAR.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 border-b border-blue-200/80 pb-2.5">
+                        {tabDefs.map((tab) => {
+                          const isActive = activeProductTabEditor === tab.key;
+                          return (
+                            <button
+                              key={tab.key}
+                              type="button"
+                              onClick={() => setActiveProductTabEditor(tab.key)}
+                              className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${
+                                isActive
+                                  ? 'bg-[#0D4EA6] text-white shadow-xs'
+                                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-blue-50'
+                              }`}
+                            >
+                              {tab.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <RichContentEditor
+                        key={`${editingProduct.id}-${activeProductTabEditor}`}
+                        label={`Nội dung mục: ${tabDefs.find((t) => t.key === activeProductTabEditor)?.label || ''}`}
+                        value={parsedTabs[activeProductTabEditor] || ''}
+                        getToken={ensureValidToken}
+                        documentLayout
+                        onChange={(document) => updateTabDoc(activeProductTabEditor, document)}
+                      />
+                    </div>
+                  );
+                })()}
+
+                <RichContentEditor
+                  label="Mô tả chi tiết sản phẩm (Tiếng Việt)"
+                  value={editingProduct.description}
+                  getToken={ensureValidToken}
+                  documentLayout
+                  onChange={(document) =>
+                    setEditingProduct((current) => current && ({ ...current, description: JSON.stringify(document) }))
+                  }
                 />
-              </div>
+              </AdminContentLanguages>
+
+              {/* Shared Product Fields (SKU, Slug, Category, Brand, Pricing, Consult URL, Images, Specifications) */}
+              <div className="pt-2 border-t border-slate-200/80 space-y-4">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                  Thông tin dùng chung (SKU, Slug, Danh mục, Hãng, Giá, Ảnh &amp; Thông số kỹ thuật)
+                </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -4899,7 +5024,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                     type="text"
                     readOnly
                     tabIndex={-1}
-                    value={editingProduct.slug || generateVietnameseSlug(editingProduct.name)}
+                    value={editingProduct.slug || generateVietnameseSlug(editingProduct.name || editingProduct.english?.title || '')}
                     placeholder="Tự động tạo theo tên thiết bị..."
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-600 text-sm font-mono cursor-not-allowed select-all"
                   />
@@ -5510,83 +5635,14 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </fieldset>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Mô Tả Tóm Tắt</label>
-                <textarea
-                  rows={3}
-                  value={editingProduct.summary || ''}
-                  onChange={(e) => setEditingProduct({ ...editingProduct, summary: e.target.value })}
-                  placeholder="Tóm tắt tính năng kỹ thuật và ưu điểm nổi bật..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                />
+              <ProductSpecifications
+                key={editingProduct.id}
+                value={editingProduct.specificationJson}
+                onChange={(specificationJson) =>
+                  setEditingProduct((current) => current && ({ ...current, specificationJson }))
+                }
+              />
               </div>
-
-              {/* 4 Admin-CRUDable Word-like Product Detail Tabs: Tổng quan | Chứng chỉ | Chính sách | Tài liệu */}
-              {(() => {
-                let parsedTabs: { overview?: string; certificates?: string; policy?: string; documents?: string } = {};
-                try {
-                  if (editingProduct.tabsJson) parsedTabs = JSON.parse(editingProduct.tabsJson);
-                } catch {}
-                const updateTabDoc = (
-                  field: 'overview' | 'certificates' | 'policy' | 'documents',
-                  doc: unknown
-                ) => {
-                  const next = { ...parsedTabs, [field]: JSON.stringify(doc) };
-                  setEditingProduct((current) => current && ({ ...current, tabsJson: JSON.stringify(next) }));
-                };
-                const tabDefs: Array<{ key: 'overview' | 'certificates' | 'policy' | 'documents'; label: string }> = [
-                  { key: 'overview', label: '1. Tổng quan' },
-                  { key: 'certificates', label: '2. Chứng chỉ' },
-                  { key: 'policy', label: '3. Chính sách' },
-                  { key: 'documents', label: '4. Tài liệu' },
-                ];
-                return (
-                  <div className="rounded-2xl border border-blue-200 bg-blue-50/40 p-4 space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <h4 className="text-xs font-extrabold uppercase text-[#0D2E63]">
-                          4 Ô Nội Dung Chi Tiết Thiết Bị (Trình soạn thảo Word)
-                        </h4>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
-                          Trình bày tiêu đề, danh sách, bảng ý, chèn ảnh minh họa như Word cho từng mục. Để trống sẽ hiển thị mẫu chuẩn BM SOLAR.
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5 border-b border-blue-200/80 pb-2.5">
-                      {tabDefs.map((tab) => {
-                        const isActive = activeProductTabEditor === tab.key;
-                        return (
-                          <button
-                            key={tab.key}
-                            type="button"
-                            onClick={() => setActiveProductTabEditor(tab.key)}
-                            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors ${
-                              isActive
-                                ? 'bg-[#0D4EA6] text-white shadow-xs'
-                                : 'bg-white text-slate-700 border border-slate-200 hover:bg-blue-50'
-                            }`}
-                          >
-                            {tab.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <RichContentEditor
-                      key={`${editingProduct.id}-${activeProductTabEditor}`}
-                      label={`Nội dung mục: ${tabDefs.find((t) => t.key === activeProductTabEditor)?.label || ''}`}
-                      value={parsedTabs[activeProductTabEditor] || ''}
-                      getToken={ensureValidToken}
-                      documentLayout
-                      onChange={(document) => updateTabDoc(activeProductTabEditor, document)}
-                    />
-                  </div>
-                );
-              })()}
-              <ProductSpecifications key={editingProduct.id} value={editingProduct.specificationJson}
-                onChange={specificationJson => setEditingProduct(current => current && ({ ...current, specificationJson }))} />
-              <RichContentEditor label="Mô tả chi tiết sản phẩm" value={editingProduct.description} getToken={ensureValidToken} documentLayout
-                onChange={document => setEditingProduct(current => current && ({ ...current, description: JSON.stringify(document) }))} />
-              </AdminContentLanguages>
 
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
                 <button
@@ -5633,119 +5689,148 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
               if (event.currentTarget.querySelector('[data-image-upload="pending"]')) event.preventDefault();
               else void handleSaveProject(event);
             }} className="p-6 space-y-4 overflow-y-auto max-h-[75vh]">
-              <AdminContentLanguages value={editingProject.english} getToken={ensureValidToken} fields={["title","summary","body"]}
-                allowEnglish={Boolean(editingProject.title?.trim() && editingProject.slug?.trim())}
-                onChange={english => setEditingProject(current => current && ({ ...current, english }))}>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Tên Dự Án Công Trình</label>
-                <input
-                  type="text"
-                  required
-                  value={editingProject.title}
-                  onChange={(e) => setEditingProject({ ...editingProject, title: e.target.value })}
-                  placeholder="Ví dụ: Hệ Thống Điện Mặt Trời Biệt Thự Biển Quy Nhơn 15kWp"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+              {/* Language-specific text content (Compact VI / EN Switcher) */}
+              <AdminContentLanguages
+                value={editingProject.english}
+                getToken={ensureValidToken}
+                fields={["title", "summary", "body"]}
+                hasVi={Boolean(editingProject.title?.trim() || editingProject.summary?.trim())}
+                onChange={(english) => setEditingProject((current) => current && ({ ...current, english }))}
+              >
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Tên Dự Án Công Trình (Tiếng Việt) {!editingProject.english?.title?.trim() && '*'}
+                  </label>
+                  <input
+                    type="text"
+                    required={!editingProject.english?.title?.trim()}
+                    value={editingProject.title}
+                    onChange={(e) => setEditingProject({ ...editingProject, title: e.target.value })}
+                    placeholder="Ví dụ: Hệ Thống Điện Mặt Trời Biệt Thự Biển Quy Nhơn 15kWp"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Mô Tả Quy Mô &amp; Thiết Bị (Tiếng Việt)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={editingProject.summary || ''}
+                    onChange={(e) => setEditingProject({ ...editingProject, summary: e.target.value })}
+                    placeholder="Lắp đặt áp mái ngói cao cấp sử dụng 28 tấm pin Canadian 550W cùng hệ thống Inverter Deye..."
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                  />
+                </div>
+                <RichContentEditor
+                  label="Nội dung dự án (Tiếng Việt)"
+                  value={editingProject.bodyJson}
+                  getToken={ensureValidToken}
+                  documentLayout
+                  onChange={(document) =>
+                    setEditingProject((current) => current && ({ ...current, bodyJson: replaceDocument(current.bodyJson, document) }))
+                  }
                 />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Slug URL</label>
-                  <input
-                    type="text"
-                    required
-                    value={editingProject.slug}
-                    onChange={(e) => setEditingProject({ ...editingProject, slug: e.target.value })}
-                    placeholder="biet-thu-bien-quy-nhon-15kwp"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Công Suất (kWp)</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    required
-                    value={editingProject.capacityKwp || ''}
-                    onChange={(e) => setEditingProject({ ...editingProject, capacityKwp: Number(e.target.value) })}
-                    placeholder="15.4"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Loại Hình Dự Án</label>
-                  <select
-                    value={editingProject.projectType?.slug || 'dien-mat-troi-hybrid'}
-                    onChange={(e) => {
-                      const slug = e.target.value;
-                      const typeNames: Record<string, string> = {
-                        'dien-mat-troi-hybrid': 'Điện Mặt Trời Có Lưu Trữ',
-                        'nha-xuong-cong-nghiep': 'Nhà Xưởng Công Nghiệp',
-                        'thuong-mai-khach-san': 'Thương Mại & Khách Sạn',
-                      };
-                      setEditingProject({
-                        ...editingProject,
-                        projectType: { slug, name: typeNames[slug] || 'Khác' },
-                      });
-                    }}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary bg-white"
-                  >
-                    <option value="dien-mat-troi-hybrid">Điện Mặt Trời Có Lưu Trữ</option>
-                    <option value="nha-xuong-cong-nghiep">Nhà Xưởng Công Nghiệp</option>
-                    <option value="thuong-mai-khach-san">Thương Mại & Khách Sạn</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Tỉnh / Thành Phố</label>
-                  <input
-                    type="text"
-                    value={editingProject.province?.name || 'Bình Định'}
-                    onChange={(e) =>
-                      setEditingProject({
-                        ...editingProject,
-                        province: { id: `prov_${Date.now()}`, name: e.target.value, code: '77' },
-                      })
-                    }
-                    placeholder="Bình Định, TP.HCM, Gia Lai..."
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Thời Gian Hoàn Thành</label>
-                  <input
-                    type="text"
-                    value={editingProject.completedAt || ''}
-                    onChange={(e) => setEditingProject({ ...editingProject, completedAt: e.target.value })}
-                    placeholder="2026-02-15"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                  />
-                </div>
-                <div>
-                  <ImageUploadField label="Ảnh đại diện dự án" value={editingProject.coverMediaUrl} assetId={editingProject.coverMediaId}
-  getToken={ensureValidToken}
-  onUpload={({ id, url }) => setEditingProject(current => current && ({ ...current, coverMediaUrl: url, coverMediaId: id }))} />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Mô Tả Quy Mô & Thiết Bị</label>
-                <textarea
-                  rows={3}
-                  value={editingProject.summary || ''}
-                  onChange={(e) => setEditingProject({ ...editingProject, summary: e.target.value })}
-                  placeholder="Lắp đặt áp mái ngói cao cấp sử dụng 28 tấm pin Canadian 550W cùng hệ thống Inverter Deye..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                />
-              </div>
-              <RichContentEditor label="Nội dung dự án" value={editingProject.bodyJson} getToken={ensureValidToken}
-                onChange={document => setEditingProject(current => current && ({ ...current, bodyJson: replaceDocument(current.bodyJson, document) }))} />
               </AdminContentLanguages>
+
+              {/* Shared Project Fields */}
+              <div className="pt-2 border-t border-slate-200/80 space-y-4">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                  Thông tin dùng chung (Slug, Công suất, Loại hình, Tỉnh/TP, Ảnh đại diện)
+                </p>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Slug URL</label>
+                    <input
+                      type="text"
+                      required
+                      value={editingProject.slug}
+                      onChange={(e) => setEditingProject({ ...editingProject, slug: e.target.value })}
+                      placeholder="biet-thu-bien-quy-nhon-15kwp"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Công Suất (kWp)</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      required
+                      value={editingProject.capacityKwp || ''}
+                      onChange={(e) => setEditingProject({ ...editingProject, capacityKwp: Number(e.target.value) })}
+                      placeholder="15.4"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Loại Hình Dự Án</label>
+                    <select
+                      value={editingProject.projectType?.slug || 'dien-mat-troi-hybrid'}
+                      onChange={(e) => {
+                        const slug = e.target.value;
+                        const typeNames: Record<string, string> = {
+                          'dien-mat-troi-hybrid': 'Điện Mặt Trời Có Lưu Trữ',
+                          'nha-xuong-cong-nghiep': 'Nhà Xưởng Công Nghiệp',
+                          'thuong-mai-khach-san': 'Thương Mại & Khách Sạn',
+                        };
+                        setEditingProject({
+                          ...editingProject,
+                          projectType: { slug, name: typeNames[slug] || 'Khác' },
+                        });
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary bg-white"
+                    >
+                      <option value="dien-mat-troi-hybrid">Điện Mặt Trời Có Lưu Trữ</option>
+                      <option value="nha-xuong-cong-nghiep">Nhà Xưởng Công Nghiệp</option>
+                      <option value="thuong-mai-khach-san">Thương Mại & Khách Sạn</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Tỉnh / Thành Phố</label>
+                    <input
+                      type="text"
+                      value={editingProject.province?.name || 'Bình Định'}
+                      onChange={(e) =>
+                        setEditingProject({
+                          ...editingProject,
+                          province: { id: `prov_${Date.now()}`, name: e.target.value, code: '77' },
+                        })
+                      }
+                      placeholder="Bình Định, TP.HCM, Gia Lai..."
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Thời Gian Hoàn Thành</label>
+                    <input
+                      type="text"
+                      value={editingProject.completedAt || ''}
+                      onChange={(e) => setEditingProject({ ...editingProject, completedAt: e.target.value })}
+                      placeholder="2026-02-15"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    />
+                  </div>
+                  <div>
+                    <ImageUploadField
+                      label="Ảnh đại diện dự án (dùng chung VI/EN)"
+                      value={editingProject.coverMediaUrl}
+                      assetId={editingProject.coverMediaId}
+                      getToken={ensureValidToken}
+                      onUpload={({ id, url }) =>
+                        setEditingProject((current) => current && ({ ...current, coverMediaUrl: url, coverMediaId: id }))
+                      }
+                    />
+                  </div>
+                </div>
+              </div>
 
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
                 <button
@@ -5792,77 +5877,106 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
               if (event.currentTarget.querySelector('[data-image-upload="pending"]')) event.preventDefault();
               else void handleSaveArticle(event);
             }} className="p-6 space-y-4 overflow-y-auto max-h-[75vh]">
-              <AdminContentLanguages value={editingArticle.english} getToken={ensureValidToken} fields={["title","summary","body"]}
-                allowEnglish={Boolean(editingArticle.title?.trim() && editingArticle.slug?.trim())}
-                onChange={english => setEditingArticle(current => current && ({ ...current, english }))}>
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Tiêu Đề Bài Viết</label>
-                <input
-                  type="text"
-                  required
-                  value={editingArticle.title}
-                  onChange={(e) => setEditingArticle({ ...editingArticle, title: e.target.value })}
-                  placeholder="Quy Định & Cơ Chế Khuyến Khích Điện Mặt Trời Tự Sản Tự Tiêu 2026"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+              {/* Language-specific text content (Compact VI / EN Switcher) */}
+              <AdminContentLanguages
+                value={editingArticle.english}
+                getToken={ensureValidToken}
+                fields={["title", "summary", "body"]}
+                hasVi={Boolean(editingArticle.title?.trim() || editingArticle.excerpt?.trim())}
+                onChange={(english) => setEditingArticle((current) => current && ({ ...current, english }))}
+              >
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Slug URL</label>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Tiêu Đề Bài Viết (Tiếng Việt) {!editingArticle.english?.title?.trim() && '*'}
+                  </label>
                   <input
                     type="text"
-                    required
-                    value={editingArticle.slug}
-                    onChange={(e) => setEditingArticle({ ...editingArticle, slug: e.target.value })}
-                    placeholder="chinh-sach-dien-mat-troi-moi-nhat"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Chuyên Mục</label>
-                  <select
-                    value={editingArticle.category || 'Chính Sách Năng Lượng'}
-                    onChange={(e) => setEditingArticle({ ...editingArticle, category: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary bg-white"
-                  >
-                    <option value="Chính Sách Năng Lượng">Chính Sách Năng Lượng</option>
-                    <option value="Giải Pháp & Kỹ Thuật">Giải Pháp & Kỹ Thuật</option>
-                    <option value="Dự Án Thực Tế">Dự Án Thực Tế</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Thời Gian Đọc (Phút)</label>
-                  <input
-                    type="number"
-                    value={editingArticle.readTimeMinutes || 5}
-                    onChange={(e) => setEditingArticle({ ...editingArticle, readTimeMinutes: Number(e.target.value) })}
+                    required={!editingArticle.english?.title?.trim()}
+                    value={editingArticle.title}
+                    onChange={(e) => setEditingArticle({ ...editingArticle, title: e.target.value })}
+                    placeholder="Quy Định & Cơ Chế Khuyến Khích Điện Mặt Trời Tự Sản Tự Tiêu 2026"
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
                   />
                 </div>
+
                 <div>
-                  <ImageUploadField label="Ảnh bìa bài viết" value={editingArticle.coverMediaUrl} assetId={editingArticle.coverMediaId}
-  getToken={ensureValidToken}
-  onUpload={({ id, url }) => setEditingArticle(current => current && ({ ...current, coverMediaUrl: url, coverMediaId: id }))} />
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Tóm Tắt Mở Đầu (Excerpt — Tiếng Việt)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={editingArticle.excerpt || ''}
+                    onChange={(e) => setEditingArticle({ ...editingArticle, excerpt: e.target.value })}
+                    placeholder="Mô tả ngắn gọn nội dung bài viết..."
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                  />
+                </div>
+                <RichContentEditor
+                  label="Nội dung bài viết (Tiếng Việt)"
+                  value={editingArticle.bodyJson}
+                  getToken={ensureValidToken}
+                  documentLayout
+                  onChange={(document) =>
+                    setEditingArticle((current) => current && ({ ...current, bodyJson: replaceDocument(current.bodyJson, document) }))
+                  }
+                />
+              </AdminContentLanguages>
+
+              {/* Shared Article Fields */}
+              <div className="pt-2 border-t border-slate-200/80 space-y-4">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                  Thông tin dùng chung (Slug, Chuyên mục, Thời gian đọc, Ảnh bìa)
+                </p>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Slug URL</label>
+                    <input
+                      type="text"
+                      required
+                      value={editingArticle.slug}
+                      onChange={(e) => setEditingArticle({ ...editingArticle, slug: e.target.value })}
+                      placeholder="chinh-sach-dien-mat-troi-moi-nhat"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Chuyên Mục</label>
+                    <select
+                      value={editingArticle.category || 'Chính Sách Năng Lượng'}
+                      onChange={(e) => setEditingArticle({ ...editingArticle, category: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary bg-white"
+                    >
+                      <option value="Chính Sách Năng Lượng">Chính Sách Năng Lượng</option>
+                      <option value="Giải Pháp & Kỹ Thuật">Giải Pháp & Kỹ Thuật</option>
+                      <option value="Dự Án Thực Tế">Dự Án Thực Tế</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Thời Gian Đọc (Phút)</label>
+                    <input
+                      type="number"
+                      value={editingArticle.readTimeMinutes || 5}
+                      onChange={(e) => setEditingArticle({ ...editingArticle, readTimeMinutes: Number(e.target.value) })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    />
+                  </div>
+                  <div>
+                    <ImageUploadField
+                      label="Ảnh bìa bài viết (dùng chung VI/EN)"
+                      value={editingArticle.coverMediaUrl}
+                      assetId={editingArticle.coverMediaId}
+                      getToken={ensureValidToken}
+                      onUpload={({ id, url }) =>
+                        setEditingArticle((current) => current && ({ ...current, coverMediaUrl: url, coverMediaId: id }))
+                      }
+                    />
+                  </div>
                 </div>
               </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Tóm Tắt Mở Đầu (Excerpt)</label>
-                <textarea
-                  rows={3}
-                  value={editingArticle.excerpt || ''}
-                  onChange={(e) => setEditingArticle({ ...editingArticle, excerpt: e.target.value })}
-                  placeholder="Mô tả ngắn gọn nội dung bài viết..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                />
-              </div>
-              <RichContentEditor label="Nội dung bài viết" value={editingArticle.bodyJson} getToken={ensureValidToken}
-                onChange={document => setEditingArticle(current => current && ({ ...current, bodyJson: replaceDocument(current.bodyJson, document) }))} />
-              </AdminContentLanguages>
 
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
                 <button
@@ -5909,196 +6023,214 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
               if (event.currentTarget.querySelector('[data-image-upload="pending"]')) event.preventDefault();
               else void handleSaveSolution(event);
             }} className="p-6 space-y-6 overflow-y-auto flex-1">
-              <AdminContentLanguages value={editingSolution.english} getToken={ensureValidToken} fields={["title","subtitle","body","capacity","savings","roi","warranty","benefitsText","equipmentText","processText"]}
-                allowEnglish={Boolean(editingSolution.title?.trim() && editingSolution.slug?.trim())}
-                onChange={english => setEditingSolution(current => current && ({ ...current, english }))}>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Shared Solution Fields */}
+              <div className="space-y-4">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                  Thông tin dùng chung (Slug, Đối tượng, Trạng thái, Ảnh giải pháp)
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Slug URL (Đường dẫn riêng biệt)
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editingSolution.slug}
+                      onChange={(e) => setEditingSolution({ ...editingSolution, slug: e.target.value })}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
+                      placeholder="ho-gia-dinh"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Đối Tượng Khách Hàng
+                    </label>
+                    <select
+                      value={editingSolution.audienceCode}
+                      onChange={(e) =>
+                        setEditingSolution({ ...editingSolution, audienceCode: e.target.value as any })
+                      }
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B19] bg-white"
+                    >
+                      <option value="household">Hộ gia đình</option>
+                      <option value="business">Doanh nghiệp</option>
+                      <option value="industrial">Nhà xưởng & Công nghiệp</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Trạng Thái
+                    </label>
+                    <select
+                      value={editingSolution.status || 'published'}
+                      onChange={(e) => setEditingSolution({ ...editingSolution, status: e.target.value })}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B19] bg-white"
+                    >
+                      <option value="published">Đã xuất bản (Live)</option>
+                      <option value="draft">Bản nháp (Draft)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <ImageUploadField
+                    label="Ảnh giải pháp (dùng chung VI/EN)"
+                    value={editingSolution.heroImage}
+                    getToken={ensureValidToken}
+                    onUpload={({ url }) => setEditingSolution((current) => current && ({ ...current, heroImage: url }))}
+                    onUrlChange={(url) => setEditingSolution((current) => current && ({ ...current, heroImage: url }))}
+                  />
+                </div>
+              </div>
+
+              {/* Language-specific text content (Compact VI / EN Switcher) */}
+              <AdminContentLanguages
+                value={editingSolution.english}
+                getToken={ensureValidToken}
+                fields={["title", "subtitle", "body", "capacity", "savings", "roi", "warranty", "benefitsText", "equipmentText", "processText"]}
+                hasVi={Boolean(editingSolution.title?.trim() || editingSolution.subtitle?.trim())}
+                onChange={(english) => setEditingSolution((current) => current && ({ ...current, english }))}
+              >
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Tiêu Đề Giải Pháp (Tiếng Việt) {!editingSolution.english?.title?.trim() && '*'}
+                    </label>
+                    <input
+                      type="text"
+                      required={!editingSolution.english?.title?.trim()}
+                      value={editingSolution.title}
+                      onChange={(e) => setEditingSolution({ ...editingSolution, title: e.target.value })}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
+                      placeholder="Điện mặt trời hộ gia đình..."
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Dải Công Suất (Tiếng Việt)
+                    </label>
+                    <input
+                      type="text"
+                      value={editingSolution.capacityRange}
+                      onChange={(e) => setEditingSolution({ ...editingSolution, capacityRange: e.target.value })}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
+                      placeholder="3kW - 10kW"
+                    />
+                  </div>
+                </div>
+
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Tiêu Đề Giải Pháp
+                    Mô Tả Phụ (Subtitle — Tiếng Việt)
                   </label>
                   <input
                     type="text"
-                    required
-                    value={editingSolution.title}
-                    onChange={(e) => setEditingSolution({ ...editingSolution, title: e.target.value })}
+                    required={!editingSolution.english?.title?.trim() && !editingSolution.english?.subtitle?.trim()}
+                    value={editingSolution.subtitle}
+                    onChange={(e) => setEditingSolution({ ...editingSolution, subtitle: e.target.value })}
                     className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
-                    placeholder="Điện mặt trời hộ gia đình..."
+                    placeholder="Hệ thống điện mặt trời áp mái 3kW - 10kW tiết kiệm hóa đơn tiền điện..."
                   />
                 </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Slug URL (Đường dẫn riêng biệt)
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={editingSolution.slug}
-                    onChange={(e) => setEditingSolution({ ...editingSolution, slug: e.target.value })}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
-                    placeholder="ho-gia-dinh"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Tiết Kiệm / Tháng
+                    </label>
+                    <input
+                      type="text"
+                      value={editingSolution.monthlySavings}
+                      onChange={(e) => setEditingSolution({ ...editingSolution, monthlySavings: e.target.value })}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
+                      placeholder="Từ 2.000.000đ - 5.000.000đ/tháng"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Thời Gian Hoàn Vốn
+                    </label>
+                    <input
+                      type="text"
+                      value={editingSolution.roiYears}
+                      onChange={(e) => setEditingSolution({ ...editingSolution, roiYears: e.target.value })}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
+                      placeholder="3 - 4 năm"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                      Chính Sách Bảo Hành
+                    </label>
+                    <input
+                      type="text"
+                      value={editingSolution.warrantyPeriod}
+                      onChange={(e) => setEditingSolution({ ...editingSolution, warrantyPeriod: e.target.value })}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
+                      placeholder="25 năm hiệu suất"
+                    />
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  Mô Tả Phụ (Subtitle)
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editingSolution.subtitle}
-                  onChange={(e) => setEditingSolution({ ...editingSolution, subtitle: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
-                  placeholder="Hệ thống điện mặt trời áp mái 3kW - 10kW tiết kiệm hóa đơn tiền điện..."
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Đối Tượng Khách Hàng
-                  </label>
-                  <select
-                    value={editingSolution.audienceCode}
-                    onChange={(e) =>
-                      setEditingSolution({ ...editingSolution, audienceCode: e.target.value as any })
+                  <RichContentEditor
+                    label="Tổng quan kỹ thuật (Tiếng Việt)"
+                    value={editingSolution.overview}
+                    getToken={ensureValidToken}
+                    documentLayout
+                    onChange={(document) =>
+                      setEditingSolution((current) => current && ({ ...current, overview: JSON.stringify(document) }))
                     }
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B19] bg-white"
-                  >
-                    <option value="household">Hộ gia đình</option>
-                    <option value="business">Doanh nghiệp</option>
-                    <option value="industrial">Nhà xưởng & Công nghiệp</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Dải Công Suất
-                  </label>
-                  <input
-                    type="text"
-                    value={editingSolution.capacityRange}
-                    onChange={(e) => setEditingSolution({ ...editingSolution, capacityRange: e.target.value })}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
-                    placeholder="3kW - 10kW"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Trạng Thái
-                  </label>
-                  <select
-                    value={editingSolution.status || 'published'}
-                    onChange={(e) => setEditingSolution({ ...editingSolution, status: e.target.value })}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B19] bg-white"
-                  >
-                    <option value="published">Đã xuất bản (Live)</option>
-                    <option value="draft">Bản nháp (Draft)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Tiết Kiệm / Tháng
-                  </label>
-                  <input
-                    type="text"
-                    value={editingSolution.monthlySavings}
-                    onChange={(e) => setEditingSolution({ ...editingSolution, monthlySavings: e.target.value })}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
-                    placeholder="Từ 2.000.000đ - 5.000.000đ/tháng"
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-slate-700 uppercase">
+                      Danh Sách Lợi Ích Cốt Lõi (Mỗi dòng 1 mục: Tiêu Đề | Mô Tả)
+                    </label>
+                  </div>
+                  <textarea
+                    rows={3}
+                    value={solutionBenefitsText}
+                    onChange={(e) => setSolutionBenefitsText(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
+                    placeholder="Tiết kiệm chi phí | Giảm tới 90% hóa đơn tiền điện hàng tháng"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Thời Gian Hoàn Vốn
-                  </label>
-                  <input
-                    type="text"
-                    value={editingSolution.roiYears}
-                    onChange={(e) => setEditingSolution({ ...editingSolution, roiYears: e.target.value })}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
-                    placeholder="3 - 4 năm"
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-slate-700 uppercase">
+                      Danh Sách Thiết Bị Chính (Mỗi dòng 1 mục: Tên | Hãng | Bảo Hành)
+                    </label>
+                  </div>
+                  <textarea
+                    rows={3}
+                    value={solutionEquipmentText}
+                    onChange={(e) => setSolutionEquipmentText(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
+                    placeholder="Tấm pin Canadian Solar 550W | Canadian Solar | 25 năm hiệu suất"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Chính Sách Bảo Hành
-                  </label>
-                  <input
-                    type="text"
-                    value={editingSolution.warrantyPeriod}
-                    onChange={(e) => setEditingSolution({ ...editingSolution, warrantyPeriod: e.target.value })}
-                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
-                    placeholder="25 năm hiệu suất"
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-bold text-slate-700 uppercase">
+                      Quy Trình Triển Khai (Mỗi dòng 1 bước: Số Thứ Tự | Tiêu Đề | Mô Tả)
+                    </label>
+                  </div>
+                  <textarea
+                    rows={3}
+                    value={solutionProcessText}
+                    onChange={(e) => setSolutionProcessText(e.target.value)}
+                    className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
+                    placeholder="1 | Khảo sát thực địa | Kỹ sư BM SOLAR đo đạc mái và lập bản đồ bóng đổ 3D"
                   />
                 </div>
-              </div>
-
-              <div>
-                <ImageUploadField label="Ảnh giải pháp" value={editingSolution.heroImage}
-  getToken={ensureValidToken}
-  onUpload={({ url }) => setEditingSolution(current => current && ({ ...current, heroImage: url }))}
-  onUrlChange={url => setEditingSolution(current => current && ({ ...current, heroImage: url }))} />
-              </div>
-
-              <div>
-                <RichContentEditor label="Tổng quan kỹ thuật" value={editingSolution.overview} getToken={ensureValidToken}
-                  onChange={document => setEditingSolution(current => current && ({ ...current, overview: JSON.stringify(document) }))} />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-bold text-slate-700 uppercase">
-                    Danh Sách Lợi Ích Cốt Lõi (Mỗi dòng 1 mục: Tiêu Đề | Mô Tả)
-                  </label>
-                </div>
-                <textarea
-                  rows={3}
-                  value={solutionBenefitsText}
-                  onChange={(e) => setSolutionBenefitsText(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
-                  placeholder="Tiết kiệm chi phí | Giảm tới 90% hóa đơn tiền điện hàng tháng"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-bold text-slate-700 uppercase">
-                    Danh Sách Thiết Bị Chính (Mỗi dòng 1 mục: Tên | Hãng | Bảo Hành)
-                  </label>
-                </div>
-                <textarea
-                  rows={3}
-                  value={solutionEquipmentText}
-                  onChange={(e) => setSolutionEquipmentText(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
-                  placeholder="Tấm pin Canadian Solar 550W | Canadian Solar | 25 năm hiệu suất"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-bold text-slate-700 uppercase">
-                    Quy Trình Triển Khai (Mỗi dòng 1 bước: Số Thứ Tự | Tiêu Đề | Mô Tả)
-                  </label>
-                </div>
-                <textarea
-                  rows={3}
-                  value={solutionProcessText}
-                  onChange={(e) => setSolutionProcessText(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#FF6B19]"
-                  placeholder="1 | Khảo sát thực địa | Kỹ sư BM SOLAR đo đạc mái và lập bản đồ bóng đổ 3D"
-                />
-              </div>
               </AdminContentLanguages>
 
               <div className="p-4 bg-slate-50 rounded-xl flex items-center justify-between">

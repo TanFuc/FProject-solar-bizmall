@@ -164,6 +164,7 @@ func (Audience) TableName() string { return "audiences" }
 
 // ProductCategory hierarchical categories
 type ProductCategory struct {
+	English     *EnglishContent   `gorm:"serializer:json;type:text" json:"english,omitempty"`
 	ID          string            `gorm:"primaryKey;size:26" json:"id"`
 	ParentID    *string           `gorm:"size:26" json:"parentId"`
 	Slug        string            `gorm:"size:100;not null;uniqueIndex:idx_category_slug_locale" json:"slug"`
@@ -182,7 +183,8 @@ func (ProductCategory) TableName() string { return "product_categories" }
 
 // Brand manufacturer brand
 type Brand struct {
-	ID          string    `gorm:"primaryKey;size:26" json:"id"`
+	English     *EnglishContent `gorm:"serializer:json;type:text" json:"english,omitempty"`
+	ID          string          `gorm:"primaryKey;size:26" json:"id"`
 	Slug        string    `gorm:"size:100;not null;uniqueIndex" json:"slug"`
 	Name        string    `gorm:"size:150;not null" json:"name"`
 	LogoMediaID *string   `gorm:"size:26" json:"logoMediaId"`

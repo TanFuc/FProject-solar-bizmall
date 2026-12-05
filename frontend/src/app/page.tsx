@@ -52,8 +52,8 @@ function curatedFirst<T extends { id: string }>(curated: T[] | undefined, publis
 export default async function HomePage() {
   const page = await getLocalizedPage("home");
   const [categories, audienceRows, products, articles, brands, translate] = await Promise.all([
-    getProductCategories(), getAudiences(), allPublished(p => getProducts({ page: p, pageSize: 50, locale: page.locale })),
-    allPublished(p => getArticles({ page: p, pageSize: 50, locale: page.locale })), getBrands(), labelsForLocale(page.locale),
+    getProductCategories(page.locale), getAudiences(), allPublished(p => getProducts({ page: p, pageSize: 50, locale: page.locale })),
+    allPublished(p => getArticles({ page: p, pageSize: 50, locale: page.locale })), getBrands(undefined, page.locale), labelsForLocale(page.locale),
   ]);
 
   // Find blocks or use rich structured fallback blocks

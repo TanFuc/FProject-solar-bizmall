@@ -21,9 +21,18 @@ export const getLocalizedPage = cache(async (key: string) => {
     } catch (error) {
       if (!(error instanceof Error) || !error.message.startsWith('API error 404:')) throw error;
     }
+    const fallbackVi = await loadPage(key, 'vi-VN');
+    return { ...fallbackVi, locale: 'en-US' as const, hasEnglish: false };
   }
-  const source = await loadPage(key, 'vi-VN');
-  return locale === 'en-US' ? { ...source, locale: 'en-US' as const, hasEnglish: false } : { ...source, hasEnglish: undefined };
+  try {
+    const source = await loadPage(key, 'vi-VN');
+    return { ...source, hasEnglish: undefined };
+  } catch (error) {
+    if (!(error instanceof Error) || !error.message.startsWith('API error 404:')) throw error;
+    // Bi-directional fallback: if VI edition does not exist yet, serve EN edition seamlessly
+    const fallbackEn = await loadPage(key, 'en-US');
+    return { ...fallbackEn, locale: 'vi-VN' as const, hasEnglish: true };
+  }
 });
 
 export async function labelsForLocale(locale: 'vi-VN' | 'en-US') {

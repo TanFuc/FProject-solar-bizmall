@@ -120,9 +120,9 @@ export default async function ProductsPage({ searchParams }: Props) {
       search: resolvedSearchParams.q,
     }),
     getProducts({ locale: visuals.page.locale, page: 1, pageSize: 100 }),
-    getProductCategories(),
+    getProductCategories(visuals.page.locale),
     getAudiences(),
-    getBrands(resolvedSearchParams.category),
+    getBrands(resolvedSearchParams.category, visuals.page.locale),
     labelsForLocale(visuals.page.locale),
     resolvedSearchParams.q?.trim() ? getSiteShell(visuals.page.locale) : undefined,
   ]);

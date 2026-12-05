@@ -5,6 +5,7 @@ import (
 	"bmsolar-backend/internal/common/seoauto"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"time"
 
 	"bmsolar-backend/internal/common/errors"
@@ -101,9 +102,10 @@ func (h *Handler) ListPublicArticles(w http.ResponseWriter, r *http.Request) {
 			coverURL = &url
 		}
 
-		if r.URL.Query().Get("locale") == "en-US" && a.English.Available() {
-			a.Title = models.LocalizedText(a.Title, a.English.Title)
-			a.Excerpt = models.LocalizedText(a.Excerpt, a.English.Summary)
+		locale := r.URL.Query().Get("locale")
+		if a.English != nil {
+			a.Title = models.ResolveLocalized(locale, a.Title, a.English.Title)
+			a.Excerpt = models.ResolveLocalized(locale, a.Excerpt, a.English.Summary)
 		}
 		cards = append(cards, ArticleCardDTO{
 			HasEnglish:  a.English.Available(),
@@ -159,10 +161,15 @@ func (h *Handler) GetPublicArticleDetail(w http.ResponseWriter, r *http.Request)
 		PublishedAt     *time.Time   `json:"publishedAt,omitempty"`
 	}
 
-	if r.URL.Query().Get("locale") == "en-US" && article.English.Available() {
-		article.Title = models.LocalizedText(article.Title, article.English.Title)
-		article.Excerpt = models.LocalizedText(article.Excerpt, article.English.Summary)
-		article.BodyJSON = article.English.BodyJSON(article.BodyJSON)
+	locale := r.URL.Query().Get("locale")
+	if article.English != nil {
+		article.Title = models.ResolveLocalized(locale, article.Title, article.English.Title)
+		article.Excerpt = models.ResolveLocalized(locale, article.Excerpt, article.English.Summary)
+		if locale == "en-US" {
+			article.BodyJSON = article.English.BodyJSON(article.BodyJSON)
+		} else if strings.TrimSpace(article.BodyJSON) == "" {
+			article.BodyJSON = article.English.BodyJSON(article.BodyJSON)
+		}
 	}
 	resolvedContent, resolveErr := media.ResolveRichContent(h.db, h.cfg, article.BodyJSON)
 	if resolveErr != nil {
@@ -318,7 +325,21 @@ func (h *Handler) AdminCreateArticle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.Title == "" || req.Excerpt == "" || req.BodyJSON == "" {
+	effectiveTitle := strings.TrimSpace(req.Title)
+	effectiveExcerpt := strings.TrimSpace(req.Excerpt)
+	effectiveBody := strings.TrimSpace(req.BodyJSON)
+	if req.English != nil {
+		if effectiveTitle == "" {
+			effectiveTitle = strings.TrimSpace(req.English.Title)
+		}
+		if effectiveExcerpt == "" {
+			effectiveExcerpt = strings.TrimSpace(req.English.Summary)
+		}
+		if effectiveBody == "" {
+			effectiveBody = strings.TrimSpace(req.English.Body)
+		}
+	}
+	if effectiveTitle == "" || effectiveExcerpt == "" || effectiveBody == "" {
 		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "title, excerpt, and bodyJson are required"))
 		return
 	}
@@ -326,7 +347,7 @@ func (h *Handler) AdminCreateArticle(w http.ResponseWriter, r *http.Request) {
 	artID := id.New()
 	aSlug := req.Slug
 	if aSlug == "" {
-		aSlug = slug.Make(req.Title)
+		aSlug = slug.Make(effectiveTitle)
 	}
 
 	user := identity.GetUserFromContext(r.Context())

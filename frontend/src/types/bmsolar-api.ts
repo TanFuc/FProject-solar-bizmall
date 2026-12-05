@@ -12,6 +12,15 @@ export interface EnglishContent {
   savings?: string;
   roi?: string;
   warranty?: string;
+  origin?: string;
+  revenue?: string;
+  markets?: string;
+  dailyYield?: string;
+  lifespan?: string;
+  legalNote?: string;
+  certNote?: string;
+  badgeLabel?: string;
+  configDetails?: string;
 }
 
 // ==================== COMMON ====================
@@ -175,6 +184,7 @@ export interface DetailedSolution {
 
 // ==================== CATALOG & PRODUCTS ====================
 export interface ProductCategoryItem {
+  english?: EnglishContent | null;
   id: string;
   slug: string;
   name: string;
@@ -185,6 +195,7 @@ export interface ProductCategoryItem {
 }
 
 export interface BrandItem {
+  english?: EnglishContent | null;
   id: string;
   slug: string;
   name: string;
