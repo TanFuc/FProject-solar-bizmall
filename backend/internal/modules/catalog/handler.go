@@ -685,7 +685,7 @@ func (h *Handler) AdminListProducts(w http.ResponseWriter, r *http.Request) {
 
 	var products []models.Product
 	h.db.Preload("Category").Preload("Brand").Preload("Media", func(tx *gorm.DB) *gorm.DB { return tx.Order("sort_order, id") }).
-		Order("created_at desc").Offset(p.Offset).Limit(p.PageSize).Find(&products)
+		Order("CASE WHEN status = 'published' THEN 0 ELSE 1 END asc, created_at desc").Offset(p.Offset).Limit(p.PageSize).Find(&products)
 
 	for index := range products {
 		row := &products[index]
@@ -724,6 +724,7 @@ type AdminCreateProductRequest struct {
 	ConsultURL        *string                `json:"consultUrl"`
 	SpecificationJSON *string                `json:"specificationJson"`
 	TabsJSON          *string                `json:"tabsJson"`
+	Status            string                 `json:"status"`
 	AudienceCodes     []string               `json:"audienceCodes"`
 	MediaIDs          []string               `json:"mediaIds"`
 }
@@ -759,6 +760,14 @@ func (h *Handler) AdminCreateProduct(w http.ResponseWriter, r *http.Request) {
 		pSlug = slug.Make(req.Name)
 	}
 
+	status := "draft"
+	var pubAt *time.Time
+	if strings.EqualFold(strings.TrimSpace(req.Status), "published") {
+		status = "published"
+		now := time.Now().UTC()
+		pubAt = &now
+	}
+
 	prod := models.Product{
 		English:           req.English,
 		ID:                prodID,
@@ -777,7 +786,8 @@ func (h *Handler) AdminCreateProduct(w http.ResponseWriter, r *http.Request) {
 		ConsultURL:        req.ConsultURL,
 		SpecificationJSON: req.SpecificationJSON,
 		TabsJSON:          req.TabsJSON,
-		Status:            "draft",
+		Status:            status,
+		PublishedAt:       pubAt,
 	}
 
 	err := h.db.Transaction(func(tx *gorm.DB) error {

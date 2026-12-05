@@ -22,6 +22,7 @@ import { KeywordResearch } from '@/components/admin/KeywordResearch';
 import { AssistantConfigManager } from '@/components/admin/AssistantConfigManager';
 import { BrandAndPackageManager } from '@/components/admin/BrandAndPackageManager';
 import { AdminDataToolbar } from '@/components/admin/AdminDataToolbar';
+import { AdminStatusVaultTabs, type AdminPublishVaultMode } from '@/components/admin/AdminStatusVaultTabs';
 import Image from 'next/image';
 import { replaceDocument } from '@/lib/api/content-body';
 import { RichContentEditor } from '@/components/admin/RichContentEditor';
@@ -354,8 +355,11 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const [selectedSolutionIds, setSelectedSolutionIds] = useState<string[]>([]);
   const [searchSolution, setSearchSolution] = useState('');
   const [solutionAudienceFilter, setSolutionAudienceFilter] = useState('all');
+  const [solutionStatusFilter, setSolutionStatusFilter] = useState<AdminPublishVaultMode>('published');
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
   const [selectedArticleIds, setSelectedArticleIds] = useState<string[]>([]);
+  const [projectStatusFilter, setProjectStatusFilter] = useState<AdminPublishVaultMode>('published');
+  const [articleStatusFilter, setArticleStatusFilter] = useState<AdminPublishVaultMode>('published');
   const [showQuickBrand, setShowQuickBrand] = useState(false);
   const [quickBrandName, setQuickBrandName] = useState('');
   const [quickBrandOrigin, setQuickBrandOrigin] = useState('');
@@ -373,7 +377,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const [activeProductTabEditor, setActiveProductTabEditor] = useState<'overview' | 'certificates' | 'policy' | 'documents'>('overview');
   const [searchProduct, setSearchProduct] = useState('');
   const [productCategoryFilter, setProductCategoryFilter] = useState('all');
-  const [productStatusFilter, setProductStatusFilter] = useState('all');
+  const [productStatusFilter, setProductStatusFilter] = useState<AdminPublishVaultMode>('published');
   const [editingProduct, setEditingProduct] = useState<ProductCard | null>(null);
   const [isNewProduct, setIsNewProduct] = useState(false);
   const [savingProduct, setSavingProduct] = useState(false);
@@ -1914,6 +1918,18 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
     });
   }, [branches, searchBranch, branchStatusFilter, branchTypeFilter]);
 
+  const isDraftItem = (status?: string | null) =>
+    typeof status === 'string' && status.trim().toLowerCase() === 'draft';
+
+  const publishedSolutionsCount = useMemo(
+    () => solutions.filter((s) => !isDraftItem(s.status)).length,
+    [solutions]
+  );
+  const draftSolutionsCount = useMemo(
+    () => solutions.filter((s) => isDraftItem(s.status)).length,
+    [solutions]
+  );
+
   const filteredSolutions = useMemo(() => {
     const q = searchSolution.trim().toLowerCase();
     return solutions.filter((s) => {
@@ -1923,9 +1939,19 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
         (s.subtitle || '').toLowerCase().includes(q) ||
         (s.capacityRange || '').toLowerCase().includes(q);
       const matchAud = solutionAudienceFilter === 'all' || s.audienceCode === solutionAudienceFilter;
-      return matchSearch && matchAud;
+      const matchStatus = solutionStatusFilter === 'draft' ? isDraftItem(s.status) : !isDraftItem(s.status);
+      return matchSearch && matchAud && matchStatus;
     });
-  }, [solutions, searchSolution, solutionAudienceFilter]);
+  }, [solutions, searchSolution, solutionAudienceFilter, solutionStatusFilter]);
+
+  const publishedProductsCount = useMemo(
+    () => products.filter((p) => !isDraftItem(p.status)).length,
+    [products]
+  );
+  const draftProductsCount = useMemo(
+    () => products.filter((p) => isDraftItem(p.status)).length,
+    [products]
+  );
 
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
@@ -1938,11 +1964,19 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       const matchBrand =
         productBrandFilter === 'all' ||
         (p.brand && (p.brand.id === productBrandFilter || p.brand.slug === productBrandFilter));
-      const matchStatus =
-        productStatusFilter === 'all' || (p.status || 'published') === productStatusFilter;
+      const matchStatus = productStatusFilter === 'draft' ? isDraftItem(p.status) : !isDraftItem(p.status);
       return matchSearch && matchCat && matchBrand && matchStatus;
     });
   }, [products, searchProduct, productCategoryFilter, productBrandFilter, productStatusFilter]);
+
+  const publishedProjectsCount = useMemo(
+    () => projects.filter((p) => !isDraftItem(p.status)).length,
+    [projects]
+  );
+  const draftProjectsCount = useMemo(
+    () => projects.filter((p) => isDraftItem(p.status)).length,
+    [projects]
+  );
 
   const filteredProjects = useMemo(() => {
     return projects.filter((p) => {
@@ -1951,17 +1985,28 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
         (p.province?.name && p.province.name.toLowerCase().includes(searchProject.toLowerCase()));
       const matchType =
         projectTypeFilter === 'all' || (p.projectType && p.projectType.slug === projectTypeFilter);
-      return matchSearch && matchType;
+      const matchStatus = projectStatusFilter === 'draft' ? isDraftItem(p.status) : !isDraftItem(p.status);
+      return matchSearch && matchType && matchStatus;
     });
-  }, [projects, searchProject, projectTypeFilter]);
+  }, [projects, searchProject, projectTypeFilter, projectStatusFilter]);
+
+  const publishedArticlesCount = useMemo(
+    () => articles.filter((a) => !isDraftItem(a.status)).length,
+    [articles]
+  );
+  const draftArticlesCount = useMemo(
+    () => articles.filter((a) => isDraftItem(a.status)).length,
+    [articles]
+  );
 
   const filteredArticles = useMemo(() => {
     return articles.filter((a) => {
       const matchSearch = a.title.toLowerCase().includes(searchArticle.toLowerCase());
       const matchCat = articleCategoryFilter === 'all' || a.category === articleCategoryFilter;
-      return matchSearch && matchCat;
+      const matchStatus = articleStatusFilter === 'draft' ? isDraftItem(a.status) : !isDraftItem(a.status);
+      return matchSearch && matchCat && matchStatus;
     });
-  }, [articles, searchArticle, articleCategoryFilter]);
+  }, [articles, searchArticle, articleCategoryFilter, articleStatusFilter]);
 
   const displayedChannels = useMemo(() => {
     if (channelViewScope === 'global') {
@@ -2869,6 +2914,17 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </button>
               </div>
 
+              <AdminStatusVaultTabs
+                mode={solutionStatusFilter}
+                onChange={(next) => {
+                  setSolutionStatusFilter(next);
+                  setSelectedSolutionIds([]);
+                }}
+                publishedCount={publishedSolutionsCount}
+                draftCount={draftSolutionsCount}
+                itemLabel="giải pháp"
+              />
+
               {/* Solutions Filter & Bulk/Import Toolbar */}
               <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-center gap-3">
                 <div className="relative flex-1 w-full">
@@ -2878,13 +2934,13 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                     value={searchSolution}
                     onChange={(e) => setSearchSolution(e.target.value)}
                     placeholder="Tìm theo tên giải pháp, công suất..."
-                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    className="w-full h-10 pl-9 pr-4 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
                   />
                 </div>
                 <select
                   value={solutionAudienceFilter}
                   onChange={(e) => setSolutionAudienceFilter(e.target.value)}
-                  className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700"
+                  className="h-10 px-3 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700"
                 >
                   <option value="all">Tất cả đối tượng</option>
                   <option value="household">Hộ gia đình</option>
@@ -3811,6 +3867,19 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </div>
               </div>
 
+              <AdminStatusVaultTabs
+                mode={productStatusFilter}
+                onChange={(next) => {
+                  setProductStatusFilter(next);
+                  setSelectedProductIds([]);
+                }}
+                publishedCount={publishedProductsCount}
+                draftCount={draftProductsCount}
+                publishedLabel="Đang bán (Published)"
+                draftLabel="Kho bản nháp (Draft)"
+                itemLabel="thiết bị"
+              />
+
               {/* Filters */}
               <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-stretch md:items-center gap-3">
                 <div className="relative flex-1 w-full">
@@ -3856,16 +3925,6 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                     {catalogBrands.map((b) => (
                       <option key={b.id} value={b.id}>{b.name}</option>
                     ))}
-                  </select>
-
-                  <select
-                    value={productStatusFilter}
-                    onChange={(e) => setProductStatusFilter(e.target.value)}
-                    className="h-10 px-3 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                  >
-                    <option value="all">Tất cả trạng thái</option>
-                    <option value="published">Đang bán (Published)</option>
-                    <option value="draft">Bản nháp (Draft)</option>
                   </select>
                 </div>
               </div>
@@ -4038,6 +4097,17 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </button>
               </div>
 
+              <AdminStatusVaultTabs
+                mode={projectStatusFilter}
+                onChange={(next) => {
+                  setProjectStatusFilter(next);
+                  setSelectedProjectIds([]);
+                }}
+                publishedCount={publishedProjectsCount}
+                draftCount={draftProjectsCount}
+                itemLabel="dự án"
+              />
+
               {/* Filters */}
               <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-center gap-3">
                 <div className="relative flex-1 w-full">
@@ -4047,7 +4117,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                     value={searchProject}
                     onChange={(e) => setSearchProject(e.target.value)}
                     placeholder="Tìm theo tên dự án, tỉnh thành thi công..."
-                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    className="w-full h-10 pl-9 pr-4 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
                   />
                 </div>
 
@@ -4055,7 +4125,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   <select
                     value={projectTypeFilter}
                     onChange={(e) => setProjectTypeFilter(e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    className="h-10 px-3 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-primary"
                   >
                     <option value="all">Tất cả loại hình</option>
                     <option value="dien-mat-troi-hybrid">Điện Mặt Trời Có Lưu Trữ</option>
@@ -4188,6 +4258,17 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </button>
               </div>
 
+              <AdminStatusVaultTabs
+                mode={articleStatusFilter}
+                onChange={(next) => {
+                  setArticleStatusFilter(next);
+                  setSelectedArticleIds([]);
+                }}
+                publishedCount={publishedArticlesCount}
+                draftCount={draftArticlesCount}
+                itemLabel="bài viết"
+              />
+
               {/* Filters */}
               <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-center gap-3">
                 <div className="relative flex-1 w-full">
@@ -4197,7 +4278,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                     value={searchArticle}
                     onChange={(e) => setSearchArticle(e.target.value)}
                     placeholder="Tìm theo tiêu đề bài viết..."
-                    className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    className="w-full h-10 pl-9 pr-4 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
                   />
                 </div>
 
@@ -4205,7 +4286,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   <select
                     value={articleCategoryFilter}
                     onChange={(e) => setArticleCategoryFilter(e.target.value)}
-                    className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    className="h-10 px-3 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-primary"
                   >
                     <option value="all">Tất cả chuyên mục</option>
                     <option value="Chính Sách Năng Lượng">Chính Sách Năng Lượng</option>

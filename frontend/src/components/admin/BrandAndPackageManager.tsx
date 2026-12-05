@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ImageUploadField } from './ImageUploadField';
 import { AdminDataToolbar } from './AdminDataToolbar';
+import { AdminStatusVaultTabs, type AdminPublishVaultMode } from './AdminStatusVaultTabs';
 import type { TurnkeyPackageItem } from '@/components/blocks/BillSuggestionCatalog';
 
 interface Props {
@@ -71,7 +72,7 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
   const [categories, setCategories] = useState<AdminCategory[]>([]);
   const [editingCategory, setEditingCategory] = useState<AdminCategory | null>(null);
   const [categorySearch, setCategorySearch] = useState('');
-  const [categoryStatusFilter, setCategoryStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
+  const [categoryStatusFilter, setCategoryStatusFilter] = useState<AdminPublishVaultMode>('published');
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
 
   // Brands state
@@ -88,7 +89,20 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
   const [pkgSearch, setPkgSearch] = useState('');
   const [pkgTierFilter, setPkgTierFilter] = useState('all');
   const [pkgTypeFilter, setPkgTypeFilter] = useState('all');
+  const [pkgStatusFilter, setPkgStatusFilter] = useState<AdminPublishVaultMode>('published');
   const [selectedPkgIds, setSelectedPkgIds] = useState<string[]>([]);
+
+  const isDraftStatus = (status?: string | null) =>
+    typeof status === 'string' && status.trim().toLowerCase() === 'draft';
+
+  const publishedCategoriesCount = useMemo(
+    () => categories.filter((c) => !isDraftStatus(c.status)).length,
+    [categories]
+  );
+  const draftCategoriesCount = useMemo(
+    () => categories.filter((c) => isDraftStatus(c.status)).length,
+    [categories]
+  );
 
   const filteredCategories = useMemo(() => {
     const q = categorySearch.trim().toLowerCase();
@@ -98,7 +112,7 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
         c.name.toLowerCase().includes(q) ||
         c.slug.toLowerCase().includes(q) ||
         (c.description || '').toLowerCase().includes(q);
-      const matchStatus = categoryStatusFilter === 'all' || c.status === categoryStatusFilter;
+      const matchStatus = categoryStatusFilter === 'draft' ? isDraftStatus(c.status) : !isDraftStatus(c.status);
       return matchSearch && matchStatus;
     });
   }, [categories, categorySearch, categoryStatusFilter]);
@@ -119,6 +133,15 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
     });
   }, [brands, brandSearch, brandEuroFilter]);
 
+  const publishedPackagesCount = useMemo(
+    () => packages.filter((p) => !isDraftStatus(p.status)).length,
+    [packages]
+  );
+  const draftPackagesCount = useMemo(
+    () => packages.filter((p) => isDraftStatus(p.status)).length,
+    [packages]
+  );
+
   const filteredPackages = useMemo(() => {
     const q = pkgSearch.trim().toLowerCase();
     return packages.filter((p) => {
@@ -129,9 +152,10 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
         p.capacityLabel.toLowerCase().includes(q);
       const matchTier = pkgTierFilter === 'all' || p.billTier === pkgTierFilter;
       const matchType = pkgTypeFilter === 'all' || p.systemType === pkgTypeFilter;
-      return matchSearch && matchTier && matchType;
+      const matchStatus = pkgStatusFilter === 'draft' ? isDraftStatus(p.status) : !isDraftStatus(p.status);
+      return matchSearch && matchTier && matchType && matchStatus;
     });
-  }, [packages, pkgSearch, pkgTierFilter, pkgTypeFilter]);
+  }, [packages, pkgSearch, pkgTierFilter, pkgTypeFilter, pkgStatusFilter]);
 
   const requireToken = useCallback(async () => {
     const token = await getToken();
@@ -515,6 +539,17 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
 
       {mode === 'categories' ? (
         <div className="space-y-4">
+          <AdminStatusVaultTabs
+            mode={categoryStatusFilter}
+            onChange={(next) => {
+              setCategoryStatusFilter(next);
+              setSelectedCategoryIds([]);
+            }}
+            publishedCount={publishedCategoriesCount}
+            draftCount={draftCategoriesCount}
+            itemLabel="danh mục"
+          />
+
           <AdminDataToolbar
             entity="product_categories"
             entityLabel="Danh mục sản phẩm"
@@ -554,17 +589,11 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                   />
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <select
-                    value={categoryStatusFilter}
-                    onChange={(e) => setCategoryStatusFilter(e.target.value as 'all' | 'published' | 'draft')}
-                    className="h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700"
-                  >
-                    <option value="all">Tất cả trạng thái</option>
-                    <option value="published">Đang hiển thị (Published)</option>
-                    <option value="draft">Bản nháp (Draft)</option>
-                  </select>
-                  <span className="text-[11px] font-bold text-slate-500">
-                    {filteredCategories.length}/{categories.length} danh mục
+                  <span className="text-[11px] font-bold text-slate-600">
+                    {categoryStatusFilter === 'draft' ? 'Danh sách bản nháp' : 'Danh mục đang hiển thị'}
+                  </span>
+                  <span className="text-[11px] font-bold text-slate-500 tabular-nums">
+                    {filteredCategories.length} danh mục
                   </span>
                 </div>
               </div>
@@ -1046,6 +1075,17 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
         </div>
       ) : (
         <div className="space-y-4">
+          <AdminStatusVaultTabs
+            mode={pkgStatusFilter}
+            onChange={(next) => {
+              setPkgStatusFilter(next);
+              setSelectedPkgIds([]);
+            }}
+            publishedCount={publishedPackagesCount}
+            draftCount={draftPackagesCount}
+            itemLabel="gói trọn gói"
+          />
+
           <AdminDataToolbar
             entity="turnkey_packages"
             entityLabel="Gói Trọn Gói"

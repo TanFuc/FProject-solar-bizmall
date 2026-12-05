@@ -266,6 +266,7 @@ export interface ProjectItem {
   title: string;
   summary: string;
   coverMediaUrl?: string;
+  status?: string;
   completedAt?: string;
   capacityKwp?: number;
   projectType?: {
@@ -290,6 +291,7 @@ export interface ArticleItem {
   title: string;
   excerpt: string;
   coverMediaUrl?: string;
+  status?: string;
   publishedAt?: string;
   bodyJson?: string;
   category?: string;
