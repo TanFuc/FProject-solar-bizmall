@@ -4,7 +4,14 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { ProductSpecifications } from './ProductSpecifications';
 import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
-import { computeDiscountPercent, formatVnd, parsePriceInput, validateProductPricing } from '@/lib/utils/product-pricing';
+import {
+  computeDiscountPercent,
+  formatVnd,
+  parsePriceInput,
+  safeExternalConsultUrl,
+  validateConsultUrl,
+  validateProductPricing,
+} from '@/lib/utils/product-pricing';
 import { productMediaSource } from '@/lib/api/public-adapters';
 import MediaManager from '@/components/admin/MediaManager';
 import { AdminContentNavigation } from '@/components/admin/AdminContentNavigation';
@@ -1406,6 +1413,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       priceMax: null,
       originalPrice: null,
       salePrice: null,
+      consultUrl: null,
       category: catalogCategories[0] ?? {
         id: 'cat_panels',
         name: 'Tấm Pin NLMT',
@@ -1553,6 +1561,11 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
     });
     if (pricingError) {
       setRevalidateStatus(`❌ ${pricingError}`);
+      return;
+    }
+    const consultUrlError = validateConsultUrl(editingProduct.consultUrl);
+    if (consultUrlError) {
+      setRevalidateStatus(`❌ ${consultUrlError}`);
       return;
     }
     setSavingProduct(true);
@@ -3819,7 +3832,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                           </span>
                         </div>
 
-                        <div className="pt-1">
+                        <div className="pt-1 space-y-1.5">
                           <ProductPriceDisplay
                             priceMin={p.priceMin}
                             priceMax={p.priceMax}
@@ -3829,6 +3842,12 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                             fallbackText={p.priceEstimate}
                             variant="compact"
                           />
+                          {safeExternalConsultUrl(p.consultUrl) && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-brand-primary text-[10px] font-bold">
+                              <ExternalLink className="w-3 h-3" />
+                              Link tư vấn ngoài (tab mới)
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -5038,6 +5057,86 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                         variant="detail"
                       />
                     </div>
+                  </div>
+                );
+              })()}
+
+              {/* External Consultation / Order Link */}
+              {(() => {
+                const consultErr = validateConsultUrl(editingProduct.consultUrl);
+                const validConsultHref = safeExternalConsultUrl(editingProduct.consultUrl);
+                return (
+                  <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label
+                        htmlFor="admin-product-consult-url"
+                        className="text-xs font-extrabold text-slate-800 uppercase"
+                      >
+                        Đường Link Tư Vấn / Đặt Hàng Ngoài Website (Tùy chọn)
+                      </label>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                          validConsultHref
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {validConsultHref ? (
+                          <>
+                            <ExternalLink className="w-3 h-3" />
+                            <span>Chuyển sang tab mới (không hiện form)</span>
+                          </>
+                        ) : (
+                          <span>Mặc định: Hiện form báo giá</span>
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        id="admin-product-consult-url"
+                        type="url"
+                        value={editingProduct.consultUrl || ''}
+                        onChange={(e) =>
+                          setEditingProduct({
+                            ...editingProduct,
+                            consultUrl: e.target.value,
+                          })
+                        }
+                        placeholder="https://zalo.me/... hoặc https://website-tu-van.vn/san-pham"
+                        className="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                      />
+                      {validConsultHref && (
+                        <a
+                          href={validConsultHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-brand-primary/30 bg-white text-xs font-bold text-brand-primary hover:bg-blue-50 shrink-0"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>Mở thử</span>
+                        </a>
+                      )}
+                      {editingProduct.consultUrl && (
+                        <button
+                          type="button"
+                          onClick={() => setEditingProduct({ ...editingProduct, consultUrl: null })}
+                          className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 shrink-0"
+                        >
+                          Xóa link
+                        </button>
+                      )}
+                    </div>
+
+                    <p className="text-[11px] text-slate-500">
+                      Nếu có nhập link hợp lệ (<code>https://...</code>), khách bấm <strong>Yêu cầu báo giá / Đặt hàng</strong> sẽ tự động mở link này ở <strong>tab mới</strong> và không hiển thị form. Nếu để trống, website sẽ hiển thị form báo giá bình thường.
+                    </p>
+
+                    {consultErr && (
+                      <p role="alert" className="text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                        {consultErr}
+                      </p>
+                    )}
                   </div>
                 );
               })()}

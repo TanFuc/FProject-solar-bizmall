@@ -220,6 +220,7 @@ type Product struct {
 	PriceMax          *int64            `json:"priceMax,omitempty"`
 	OriginalPrice     *int64            `json:"originalPrice,omitempty"`
 	SalePrice         *int64            `json:"salePrice,omitempty"`
+	ConsultURL        *string           `gorm:"size:1000" json:"consultUrl,omitempty"`
 	SpecificationJSON *string           `gorm:"type:text" json:"specificationJson"`
 	TabsJSON          *string           `gorm:"type:text" json:"tabsJson,omitempty"`
 	SeoID             *string           `gorm:"size:26" json:"seoId"`

@@ -4,6 +4,8 @@ import {
   formatVnd,
   parsePriceInput,
   resolveProductPricing,
+  safeExternalConsultUrl,
+  validateConsultUrl,
   validateProductPricing,
 } from '../src/lib/utils/product-pricing';
 
@@ -69,4 +71,17 @@ assert.strictEqual(
 );
 console.log('  ✓ Test 6: Contact fallback & validation guards passed');
 
-console.log('--- ALL PRODUCT PRICING TESTS PASSED (6/6) ---');
+// 7. External consultation URL sanitization & validation
+assert.strictEqual(safeExternalConsultUrl('https://zalo.me/0901234567'), 'https://zalo.me/0901234567');
+assert.strictEqual(safeExternalConsultUrl('http://partner.example.com/quote?sku=1'), 'http://partner.example.com/quote?sku=1');
+assert.strictEqual(safeExternalConsultUrl('javascript:alert(1)'), undefined);
+assert.strictEqual(safeExternalConsultUrl('data:text/html,hi'), undefined);
+assert.strictEqual(safeExternalConsultUrl(''), undefined);
+assert.strictEqual(safeExternalConsultUrl(null), undefined);
+assert.strictEqual(validateConsultUrl(''), null);
+assert.strictEqual(validateConsultUrl('https://zalo.me/0901234567'), null);
+assert.ok(validateConsultUrl('zalo.me/0901234567') !== null);
+assert.ok(validateConsultUrl('javascript:void(0)') !== null);
+console.log('  ✓ Test 7: External consultation URL sanitization & validation passed');
+
+console.log('--- ALL PRODUCT PRICING & CONSULT LINK TESTS PASSED (7/7) ---');

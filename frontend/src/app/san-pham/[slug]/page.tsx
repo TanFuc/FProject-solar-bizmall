@@ -342,6 +342,7 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                 <ProductQuoteButton
                   productName={product.name}
                   label={ui('Yêu cầu báo giá', 'Request a quote')}
+                  consultUrl={product.consultUrl}
                 />
                 {datasheet && (
                   <a href={datasheet} className="solar-product-datasheet" target="_blank" rel="noopener noreferrer">

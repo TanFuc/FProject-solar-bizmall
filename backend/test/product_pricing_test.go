@@ -57,7 +57,25 @@ func TestProductPricingRangeAndDiscountLifecycle(t *testing.T) {
 		t.Fatalf("expected 400 for salePrice > originalPrice, got %d: %s", recBadSale.Code, recBadSale.Body.String())
 	}
 
-	// 3. Create product with full range + originalPrice + salePrice
+	// 2b. Guard: invalid consultUrl scheme rejected with 400
+	badConsultBody := []byte(`{
+		"sku":"TEST-PRICE-BAD-URL",
+		"slug":"test-price-bad-url",
+		"name":"Inverter Test Bad URL",
+		"categoryId":"` + cat.ID + `",
+		"summary":"Summary",
+		"consultUrl":"javascript:alert(1)"
+	}`)
+	reqBadURL := httptest.NewRequest(http.MethodPost, "/api/v1/admin/products", bytes.NewReader(badConsultBody))
+	reqBadURL.Header.Set("Authorization", "Bearer "+token)
+	reqBadURL.Header.Set("Content-Type", "application/json")
+	recBadURL := httptest.NewRecorder()
+	handler.ServeHTTP(recBadURL, reqBadURL)
+	if recBadURL.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for invalid consultUrl, got %d: %s", recBadURL.Code, recBadURL.Body.String())
+	}
+
+	// 3. Create product with full range + originalPrice + salePrice + consultUrl
 	createBody := []byte(`{
 		"sku":"TEST-PRICE-OK-01",
 		"slug":"test-price-ok-01",
@@ -67,7 +85,8 @@ func TestProductPricingRangeAndDiscountLifecycle(t *testing.T) {
 		"priceMin":12000000,
 		"priceMax":18000000,
 		"originalPrice":20000000,
-		"salePrice":15000000
+		"salePrice":15000000,
+		"consultUrl":"https://zalo.me/0901234567"
 	}`)
 	reqCreate := httptest.NewRequest(http.MethodPost, "/api/v1/admin/products", bytes.NewReader(createBody))
 	reqCreate.Header.Set("Authorization", "Bearer "+token)
@@ -110,11 +129,12 @@ func TestProductPricingRangeAndDiscountLifecycle(t *testing.T) {
 	}
 	var detailResp struct {
 		Data struct {
-			PriceMin        *int64 `json:"priceMin"`
-			PriceMax        *int64 `json:"priceMax"`
-			OriginalPrice   *int64 `json:"originalPrice"`
-			SalePrice       *int64 `json:"salePrice"`
-			DiscountPercent int    `json:"discountPercent"`
+			PriceMin        *int64  `json:"priceMin"`
+			PriceMax        *int64  `json:"priceMax"`
+			OriginalPrice   *int64  `json:"originalPrice"`
+			SalePrice       *int64  `json:"salePrice"`
+			DiscountPercent int     `json:"discountPercent"`
+			ConsultURL      *string `json:"consultUrl"`
 		} `json:"data"`
 	}
 	if err := json.Unmarshal(recDetail.Body.Bytes(), &detailResp); err != nil {
@@ -122,8 +142,9 @@ func TestProductPricingRangeAndDiscountLifecycle(t *testing.T) {
 	}
 	if detailResp.Data.PriceMin == nil || *detailResp.Data.PriceMin != 12000000 ||
 		detailResp.Data.PriceMax == nil || *detailResp.Data.PriceMax != 18000000 ||
-		detailResp.Data.DiscountPercent != 25 {
-		t.Fatalf("unexpected public detail pricing: %+v", detailResp.Data)
+		detailResp.Data.DiscountPercent != 25 ||
+		detailResp.Data.ConsultURL == nil || *detailResp.Data.ConsultURL != "https://zalo.me/0901234567" {
+		t.Fatalf("unexpected public detail pricing/consultUrl: %+v", detailResp.Data)
 	}
 
 	// 6. Public list also includes prices & discountPercent
@@ -148,12 +169,13 @@ func TestProductPricingRangeAndDiscountLifecycle(t *testing.T) {
 		t.Fatalf("unexpected public list pricing: %+v", listResp.Data)
 	}
 
-	// 7. Update product: clear salePrice & originalPrice to null, keep new range 10M - 14M
+	// 7. Update product: clear salePrice, originalPrice & consultUrl to null, keep new range 10M - 14M
 	updateBody := []byte(`{
 		"priceMin":10000000,
 		"priceMax":14000000,
 		"originalPrice":null,
-		"salePrice":null
+		"salePrice":null,
+		"consultUrl":null
 	}`)
 	reqUpd := httptest.NewRequest(http.MethodPut, "/api/v1/admin/products/"+prodID, bytes.NewReader(updateBody))
 	reqUpd.Header.Set("Authorization", "Bearer "+token)
@@ -170,8 +192,8 @@ func TestProductPricingRangeAndDiscountLifecycle(t *testing.T) {
 	}
 	if refreshed.PriceMin == nil || *refreshed.PriceMin != 10000000 ||
 		refreshed.PriceMax == nil || *refreshed.PriceMax != 14000000 ||
-		refreshed.OriginalPrice != nil || refreshed.SalePrice != nil {
-		t.Fatalf("expected updated range 10M-14M and cleared original/sale prices, got: min=%v max=%v orig=%v sale=%v",
-			refreshed.PriceMin, refreshed.PriceMax, refreshed.OriginalPrice, refreshed.SalePrice)
+		refreshed.OriginalPrice != nil || refreshed.SalePrice != nil || refreshed.ConsultURL != nil {
+		t.Fatalf("expected updated range 10M-14M and cleared original/sale/consultUrl, got: min=%v max=%v orig=%v sale=%v url=%v",
+			refreshed.PriceMin, refreshed.PriceMax, refreshed.OriginalPrice, refreshed.SalePrice, refreshed.ConsultURL)
 	}
 }

@@ -48,7 +48,7 @@ type entitySpec struct {
 
 var entitySpecs = map[string]entitySpec{
 	"products": {
-		Headers: []string{"sku", "slug", "name", "categorySlug", "brandSlug", "brandName", "priceMin", "priceMax", "originalPrice", "salePrice", "summary", "description", "status", "coverUrl", "specificationJson"},
+		Headers: []string{"sku", "slug", "name", "categorySlug", "brandSlug", "brandName", "priceMin", "priceMax", "originalPrice", "salePrice", "consultUrl", "summary", "description", "status", "coverUrl", "specificationJson"},
 		Sample: []map[string]any{
 			{
 				"sku":               "BM-AIKO-650W-SAMPLE",
@@ -61,6 +61,7 @@ var entitySpecs = map[string]entitySpec{
 				"priceMax":          3450000,
 				"originalPrice":     3800000,
 				"salePrice":         2950000,
+				"consultUrl":        "",
 				"summary":           "Tấm pin hiệu suất cao 24.2%, bảo hành 15 năm vật lý và 30 năm hiệu suất.",
 				"description":       "Mô tả chi tiết tấm pin AIKO N-Type ABC công suất 650Wp.",
 				"status":            "published",
@@ -349,11 +350,16 @@ func (h *Handler) queryExportRows(entity string) ([]map[string]any, error) {
 			if p.SalePrice != nil && *p.SalePrice > 0 {
 				salePriceVal = *p.SalePrice
 			}
+			consultURL := ""
+			if p.ConsultURL != nil {
+				consultURL = *p.ConsultURL
+			}
 			rows = append(rows, map[string]any{
 				"sku": p.SKU, "slug": p.Slug, "name": p.Name,
 				"categorySlug": catSlug, "brandSlug": brandSlug, "brandName": brandName,
 				"priceMin": priceMinVal, "priceMax": priceMaxVal,
 				"originalPrice": origPriceVal, "salePrice": salePriceVal,
+				"consultUrl": consultURL,
 				"summary": p.Summary, "description": p.Description, "status": p.Status,
 				"coverUrl": p.CoverMediaURL, "specificationJson": specs,
 			})
@@ -847,6 +853,10 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 		if priceMin != nil && priceMax != nil && *priceMin > *priceMax {
 			priceMin, priceMax = priceMax, priceMin
 		}
+		var consultURLPtr *string
+		if rawConsult := getStr(row, "consulturl", "linktuvan", "orderurl", "externalurl"); rawConsult != "" && (strings.HasPrefix(rawConsult, "http://") || strings.HasPrefix(rawConsult, "https://")) {
+			consultURLPtr = &rawConsult
+		}
 
 		var coverMediaID *string
 		if coverURL := getStr(row, "coverurl", "covermediaurl", "imageurl"); coverURL != "" {
@@ -881,6 +891,9 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 			if salePrice != nil {
 				existing.SalePrice = salePrice
 			}
+			if consultURLPtr != nil {
+				existing.ConsultURL = consultURLPtr
+			}
 			if specPtr != nil {
 				existing.SpecificationJSON = specPtr
 			}
@@ -899,7 +912,7 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 		item := models.Product{
 			ID: id.New(), SKU: sku, Slug: prodSlug, Name: name,
 			CategoryID: cat.ID, BrandID: brandID, Summary: summary, Description: desc,
-			PriceMin: priceMin, PriceMax: priceMax, OriginalPrice: originalPrice, SalePrice: salePrice,
+			PriceMin: priceMin, PriceMax: priceMax, OriginalPrice: originalPrice, SalePrice: salePrice, ConsultURL: consultURLPtr,
 			Status: status, CoverMediaID: coverMediaID, SpecificationJSON: specPtr, PublishedAt: pubAt,
 		}
 		return true, h.db.Create(&item).Error

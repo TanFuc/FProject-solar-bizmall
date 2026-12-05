@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"math"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -186,6 +187,23 @@ func computeProductDiscountPercent(priceMin, priceMax, originalPrice, salePrice 
 	return pct
 }
 
+func validateAndNormalizeConsultURL(raw **string) string {
+	if raw == nil || *raw == nil {
+		return ""
+	}
+	trimmed := strings.TrimSpace(**raw)
+	if trimmed == "" {
+		*raw = nil
+		return ""
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return "Đường link tư vấn phải bắt đầu bằng https:// hoặc http://"
+	}
+	*raw = &trimmed
+	return ""
+}
+
 type ProductCardDTO struct {
 	HasEnglish      bool     `json:"hasEnglish"`
 	ID              string   `json:"id"`
@@ -202,6 +220,7 @@ type ProductCardDTO struct {
 	OriginalPrice   *int64   `json:"originalPrice,omitempty"`
 	SalePrice       *int64   `json:"salePrice,omitempty"`
 	DiscountPercent int      `json:"discountPercent,omitempty"`
+	ConsultURL      *string  `json:"consultUrl,omitempty"`
 	Audiences       []string `json:"audiences"`
 }
 
@@ -308,6 +327,7 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 			OriginalPrice:   prod.OriginalPrice,
 			SalePrice:       prod.SalePrice,
 			DiscountPercent: computeProductDiscountPercent(prod.PriceMin, prod.PriceMax, prod.OriginalPrice, prod.SalePrice),
+			ConsultURL:      prod.ConsultURL,
 			Audiences:       audCodes,
 		})
 	}
@@ -379,6 +399,7 @@ func (h *Handler) GetPublicProductDetail(w http.ResponseWriter, r *http.Request)
 		OriginalPrice   *int64     `json:"originalPrice,omitempty"`
 		SalePrice       *int64     `json:"salePrice,omitempty"`
 		DiscountPercent int        `json:"discountPercent,omitempty"`
+		ConsultURL      *string    `json:"consultUrl,omitempty"`
 		Category        any        `json:"category,omitempty"`
 		Brand           any        `json:"brand,omitempty"`
 		Specifications  any        `json:"specifications,omitempty"`
@@ -437,6 +458,7 @@ func (h *Handler) GetPublicProductDetail(w http.ResponseWriter, r *http.Request)
 		OriginalPrice:   prod.OriginalPrice,
 		SalePrice:       prod.SalePrice,
 		DiscountPercent: computeProductDiscountPercent(prod.PriceMin, prod.PriceMax, prod.OriginalPrice, prod.SalePrice),
+		ConsultURL:      prod.ConsultURL,
 		Category:        prod.Category,
 		Brand:           prod.Brand,
 		Specifications:  specs,
@@ -658,6 +680,7 @@ type AdminCreateProductRequest struct {
 	PriceMax          *int64                 `json:"priceMax"`
 	OriginalPrice     *int64                 `json:"originalPrice"`
 	SalePrice         *int64                 `json:"salePrice"`
+	ConsultURL        *string                `json:"consultUrl"`
 	SpecificationJSON *string                `json:"specificationJson"`
 	TabsJSON          *string                `json:"tabsJson"`
 	AudienceCodes     []string               `json:"audienceCodes"`
@@ -684,6 +707,10 @@ func (h *Handler) AdminCreateProduct(w http.ResponseWriter, r *http.Request) {
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_PRICE", priceErr))
 		return
 	}
+	if urlErr := validateAndNormalizeConsultURL(&req.ConsultURL); urlErr != "" {
+		errors.WriteJSON(w, r, errors.BadRequest("INVALID_CONSULT_URL", urlErr))
+		return
+	}
 
 	prodID := id.New()
 	pSlug := req.Slug
@@ -706,6 +733,7 @@ func (h *Handler) AdminCreateProduct(w http.ResponseWriter, r *http.Request) {
 		PriceMax:          req.PriceMax,
 		OriginalPrice:     req.OriginalPrice,
 		SalePrice:         req.SalePrice,
+		ConsultURL:        req.ConsultURL,
 		SpecificationJSON: req.SpecificationJSON,
 		TabsJSON:          req.TabsJSON,
 		Status:            "draft",
@@ -808,6 +836,10 @@ func (h *Handler) AdminUpdateProduct(w http.ResponseWriter, r *http.Request) {
 	}
 	if priceErr := validateAndNormalizeProductPrices(&prod.PriceMin, &prod.PriceMax, &prod.OriginalPrice, &prod.SalePrice); priceErr != "" {
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_PRICE", priceErr))
+		return
+	}
+	if urlErr := validateAndNormalizeConsultURL(&prod.ConsultURL); urlErr != "" {
+		errors.WriteJSON(w, r, errors.BadRequest("INVALID_CONSULT_URL", urlErr))
 		return
 	}
 	prod.ID = prodID

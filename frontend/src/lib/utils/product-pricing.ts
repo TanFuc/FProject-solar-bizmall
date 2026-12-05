@@ -179,3 +179,26 @@ export function validateProductPricing(input: {
   }
   return null;
 }
+
+export function safeExternalConsultUrl(raw?: string | null): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  try {
+    const parsed = new URL(trimmed);
+    if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.hostname) {
+      return parsed.toString();
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+export function validateConsultUrl(raw?: string | null): string | null {
+  if (typeof raw !== 'string' || !raw.trim()) return null;
+  if (!safeExternalConsultUrl(raw)) {
+    return 'Đường link tư vấn phải bắt đầu bằng https:// hoặc http://';
+  }
+  return null;
+}

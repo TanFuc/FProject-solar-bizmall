@@ -226,6 +226,7 @@ export interface ProductCard {
   originalPrice?: number | null;
   salePrice?: number | null;
   discountPercent?: number;
+  consultUrl?: string | null;
   category?: {
     id?: string;
     name: string;

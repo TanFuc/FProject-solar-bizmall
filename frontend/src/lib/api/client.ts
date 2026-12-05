@@ -520,6 +520,8 @@ export async function createAdminProduct(data: any, token?: string) {
   if (token) headers['Authorization'] = `Bearer ${token}`;
   const normalizePriceField = (v: unknown) =>
     typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : null;
+  const normalizeUrlField = (v: unknown) =>
+    typeof v === 'string' && v.trim() ? v.trim() : null;
   const payload = {
     ...data,
     categoryId: data.categoryId || data.category?.id || '01M6RVG7W2G5C8TNNWWAEKY0BV',
@@ -528,6 +530,7 @@ export async function createAdminProduct(data: any, token?: string) {
     priceMax: normalizePriceField(data.priceMax),
     originalPrice: normalizePriceField(data.originalPrice),
     salePrice: normalizePriceField(data.salePrice),
+    consultUrl: normalizeUrlField(data.consultUrl),
     summary: data.summary || data.description || '',
     description: data.description || data.summary || '',
   };
@@ -549,6 +552,8 @@ export async function updateAdminProduct(id: string, data: any, token?: string) 
   if (token) headers['Authorization'] = `Bearer ${token}`;
   const normalizePriceField = (v: unknown) =>
     typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : null;
+  const normalizeUrlField = (v: unknown) =>
+    typeof v === 'string' && v.trim() ? v.trim() : null;
   const payload = {
     ...data,
     categoryId: data.categoryId || data.category?.id || '01M6RVG7W2G5C8TNNWWAEKY0BV',
@@ -557,6 +562,7 @@ export async function updateAdminProduct(id: string, data: any, token?: string) 
     priceMax: normalizePriceField(data.priceMax),
     originalPrice: normalizePriceField(data.originalPrice),
     salePrice: normalizePriceField(data.salePrice),
+    consultUrl: normalizeUrlField(data.consultUrl),
     summary: data.summary || data.description || '',
     description: data.description || data.summary || '',
   };
