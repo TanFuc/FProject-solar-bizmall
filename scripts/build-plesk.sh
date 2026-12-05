@@ -8,7 +8,7 @@ smoke_db=${BMSOLAR_SMOKE_DB:?Set BMSOLAR_SMOKE_DB to a SQLite snapshot}
 [[ "$(uname -s)-$(uname -m)" == Linux-x86_64 ]]
 [[ "$(node -p 'process.versions.node.split(".")[0]')" == 22 ]]
 out="$root/artifact"
-work=$(mktemp -d)
+work=$(mktemp -d /tmp/bmsolar-plesk.XXXXXXXX)
 backend_pid= frontend_pid=
 cleanup() {
   if [[ -n "$frontend_pid" ]]; then kill "$frontend_pid" 2>/dev/null || true; wait "$frontend_pid" 2>/dev/null || true; fi
@@ -17,9 +17,13 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir -p "$work/frontend" "$work/package/frontend" "$work/package/backend" "$out"
-for name in package.json package-lock.json next.config.js tsconfig.json next-env.d.ts postcss.config.js postcss.config.mjs tailwind.config.ts tailwind.config.js src public tests; do
+for name in package.json package-lock.json next.config.js tsconfig.json postcss.config.js postcss.config.mjs tailwind.config.ts tailwind.config.js src tests; do
   [[ ! -e "$root/frontend/$name" ]] || cp -a "$root/frontend/$name" "$work/frontend/"
 done
+# Only ship versioned public assets. CMS uploads belong in production storage.
+git -C "$root/frontend" ls-files -z -- public >"$work/public-files"
+tar -C "$root/frontend" --null -T "$work/public-files" -cf "$work/public.tar"
+tar -C "$work/frontend" -xf "$work/public.tar"
 (
   cd "$root/backend"
   go test ./...
@@ -58,7 +62,9 @@ wait_http "$api/health/ready" "$work/api.log"
   export NEXT_TELEMETRY_DISABLED=1 BMSOLAR_STANDALONE=1
   export NEXT_IMAGE_UNOPTIMIZED="${NEXT_IMAGE_UNOPTIMIZED:-true}"
   export NEXT_PUBLIC_SITE_URL="$site" BMSOLAR_BACKEND_URL="$api"
-  npm ci --no-audit --no-fund
+  export NEXT_BUILD_DIR=.next
+  npm ci --include=dev --no-audit --no-fund
+  npx --no-install next typegen
   npm run typecheck
   npm test
   npm run build
@@ -73,7 +79,8 @@ require('./server.js');
 START
 printf '%s\n' '{"name":"bmsolar","private":true,"type":"commonjs","scripts":{"start":"node app.cjs"}}' >"$work/package/frontend/package.json"
 cp "$root/deploy/plesk/frontend.env.example" "$work/package/frontend/"
-cp "$root/deploy/plesk/"{bmsolar.service,backend.env.example,README.md} "$work/package/"
+cp "$root/deploy/plesk/"{backend.env.example,bmsolar.service,start-backend.sh,README.md} "$work/package/backend/"
+cp "$root/deploy/plesk/README.md" "$work/package/frontend/"
 (
   cd "$work/package/frontend"
   export NODE_ENV=production PORT="$web_port" BMSOLAR_BACKEND_URL="$api"
@@ -100,17 +107,31 @@ fi
 asset=$(grep -oE '/_next/static/[^"]+\.(css|js)' "$work/english" | head -n 1 || true)
 [[ -n "$asset" ]]
 curl -fsS --max-time 20 "$web$asset" >/dev/null
-[[ -z "$(find "$work/package" -type f \( -name '.env' -o -name '*.db' -o -name '*.log' \) -print -quit)" ]]
-cp "$root/deploy/plesk/"{backend.env.example,bmsolar.service,start-backend.sh} "$work/package/backend/"
+curl -fsS --max-time 20 "$web/favicon.ico" >/dev/null
+unexpected=$(find "$work/package" \( -type l -o -name '.env' -o -name '.env.*' -o -name '*.db*' -o -name '*.sqlite*' -o -name '*.sql' -o -name '*.log' \) -print)
+if [[ -n "$unexpected" ]]; then
+  printf 'Unexpected files in Plesk package:\n%s\n' "$unexpected" >&2
+  exit 1
+fi
 for component in frontend backend; do
-  cp "$root/deploy/plesk/README.md" "$work/package/$component/README.md"
   archive="bmsolar-$component-plesk-linux-x64.zip"
   (
     cd "$work/package/$component"
-    entries=(*)
-    if [[ "$component" == frontend ]]; then entries+=(.next); fi
+    if [[ "$component" == frontend ]]; then
+      entries=(app.cjs server.js package.json .next node_modules public frontend.env.example README.md)
+    else
+      entries=(bmsolar-api start-backend.sh bmsolar.service backend.env.example README.md)
+    fi
     python3 -m zipfile -c "$work/$archive" "${entries[@]}"
-    python3 -m zipfile -t "$work/$archive"
+    python3 - "$work/$archive" <<'PY'
+import sys
+from zipfile import ZipFile
+
+with ZipFile(sys.argv[1]) as archive:
+    failed_entry = archive.testzip()
+    if failed_entry is not None:
+        sys.exit(f"Corrupt ZIP entry: {failed_entry}")
+PY
   )
 done
 for component in frontend backend; do

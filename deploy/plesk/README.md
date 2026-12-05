@@ -39,4 +39,6 @@ Build lại trên Linux hoặc WSL2 với Node.js 22, npm và Go theo go.mod. Sc
 BMSOLAR_SITE_URL=https://solar.bizmallgroup.com BMSOLAR_SMOKE_DB=/absolute/path/to/snapshot.db bash scripts/build-plesk.sh
 ```
 
+Frontend ZIP chứa Next.js standalone, static chunks và các asset `public/` được Git quản lý. Mặc định Next.js phục vụ ảnh gốc và bỏ thư viện Sharp khỏi gói. Đặt `NEXT_IMAGE_UNOPTIMIZED=false` lúc build nếu cần bật bộ tối ưu ảnh. Backend ZIP chứa binary Linux, script chạy qua Terminal, mẫu systemd và mẫu biến môi trường. Script dùng bản sao SQLite để kiểm thử trước khi xuất ZIP. Khi upload, chọn hai ZIP và các tệp SHA-256 tương ứng trong `artifact/`.
+
 [Tài liệu Plesk Node.js](https://docs.plesk.com/en-US/obsidian/administrator-guide/website-management/nodejs-support.76652/)
