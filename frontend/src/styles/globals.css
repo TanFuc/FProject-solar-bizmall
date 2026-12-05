@@ -14603,7 +14603,7 @@ select {
   max-width: 100%;
 }
 
-/* Smooth Draggable Horizontal Chip Strips (Danh mục & Ứng dụng on Desktop + Mobile) */
+/* Smooth Kinetic Draggable Horizontal Chip Strips (Danh mục & Ứng dụng on Desktop + Mobile) */
 .solar-draggable-strip {
   display: flex;
   flex-wrap: nowrap !important;
@@ -14614,10 +14614,12 @@ select {
   max-width: 100%;
   padding-bottom: 4px;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  will-change: scroll-position;
   scrollbar-width: none;
   user-select: none;
   cursor: grab;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
 }
 
 .solar-draggable-strip::-webkit-scrollbar {
@@ -14626,7 +14628,6 @@ select {
 
 .solar-draggable-strip.is-dragging {
   cursor: grabbing;
-  scroll-behavior: auto;
 }
 
 .solar-top-category-chips.solar-draggable-strip > .solar-cat-chip,
@@ -14638,7 +14639,16 @@ select {
 .solar-top-audience-group {
   min-width: 0;
   max-width: 100%;
-  flex: 1 1 320px;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+
+.solar-top-audience-group > .solar-top-filter-label {
+  flex: none;
+  white-space: nowrap;
 }
 
 .solar-top-audience-chips {
@@ -14842,17 +14852,19 @@ select {
 .solar-cat-rail {
   display: flex;
   align-items: stretch;
-  gap: 14px;
+  gap: 16px;
   width: 100%;
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 2px 2px 6px;
+  padding: 4px 2px 8px;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  will-change: scroll-position;
   scrollbar-width: none;
   user-select: none;
   cursor: grab;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
 }
 
 .solar-cat-rail::-webkit-scrollbar {
@@ -14861,40 +14873,44 @@ select {
 
 .solar-cat-rail.is-dragging {
   cursor: grabbing;
-  scroll-behavior: auto;
+}
+
+.solar-cat-rail.is-dragging .solar-cat-card:hover {
+  transform: none;
+  box-shadow: none;
 }
 
 .solar-cat-card {
-  flex: 0 0 392px;
-  width: 392px;
+  flex: 0 0 452px;
+  width: 452px;
   display: grid;
-  grid-template-columns: 126px minmax(0, 1fr);
+  grid-template-columns: 156px minmax(0, 1fr);
   align-items: center;
-  gap: 16px;
-  padding: 18px;
-  border-radius: 15px;
+  gap: 18px;
+  padding: 20px;
+  border-radius: 16px;
   border: 1px solid #dce6f2;
   background: #ffffff;
   text-decoration: none;
-  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .solar-cat-card:hover {
   border-color: #0d4ea6;
   transform: translateY(-2px);
-  box-shadow: 0 12px 26px rgba(13, 46, 99, 0.1);
+  box-shadow: 0 14px 28px rgba(13, 46, 99, 0.11);
 }
 
 .solar-cat-card-photo {
-  width: 126px;
-  height: 132px;
-  border-radius: 12px;
+  width: 156px;
+  height: 164px;
+  border-radius: 13px;
   background: #f7fafd;
   border: 1px solid #eaf0f7;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 10px;
+  padding: 12px;
   overflow: hidden;
 }
 
@@ -14903,7 +14919,7 @@ select {
   max-height: 100%;
   object-fit: contain;
   pointer-events: none;
-  transition: transform 240ms ease;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .solar-cat-card:hover .solar-cat-card-photo img {
@@ -14914,12 +14930,12 @@ select {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .solar-cat-card-title {
   margin: 0;
-  font-size: 0.94rem;
+  font-size: 1.04rem;
   font-weight: 750;
   line-height: 1.38;
   color: #12243d;
@@ -14937,8 +14953,8 @@ select {
 .solar-cat-card-meta {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  font-size: 0.82rem;
+  gap: 4px;
+  font-size: 0.87rem;
   color: #5a6b82;
 }
 
@@ -14975,17 +14991,19 @@ select {
 .solar-gps-rail {
   display: flex;
   align-items: stretch;
-  gap: 16px;
+  gap: 18px;
   width: 100%;
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
   padding: 4px 2px 10px;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  will-change: scroll-position;
   scrollbar-width: none;
   user-select: none;
   cursor: grab;
-  scroll-behavior: smooth;
+  scroll-behavior: auto;
 }
 
 .solar-gps-rail::-webkit-scrollbar {
@@ -14994,17 +15012,29 @@ select {
 
 .solar-gps-rail.is-dragging {
   cursor: grabbing;
-  scroll-behavior: auto;
+}
+
+.solar-gps-rail.is-dragging .solar-gps-card:hover {
+  transform: none;
+  box-shadow: none;
 }
 
 .solar-gps-rail .solar-gps-card {
-  flex: 0 0 312px;
-  width: 312px;
+  flex: 0 0 364px;
+  width: 364px;
   height: auto;
 }
 
+.solar-gps-rail .solar-gps-body {
+  padding: 16px 18px 18px;
+}
+
 .solar-gps-rail .solar-gps-body h3 {
-  font-size: 0.98rem;
+  font-size: 1.06rem;
+}
+
+.solar-gps-rail .solar-gps-body p {
+  font-size: 0.86rem;
 }
 
 .solar-gps-rail .solar-gps-photo img {
@@ -15033,21 +15063,22 @@ select {
   }
 
   .solar-cat-card {
-    flex: 0 0 352px;
-    width: 352px;
-    grid-template-columns: 116px minmax(0, 1fr);
+    flex: 0 0 404px;
+    width: 404px;
+    grid-template-columns: 140px minmax(0, 1fr);
+    padding: 18px;
   }
 
   .solar-cat-card-photo {
-    width: 116px;
-    height: 122px;
+    width: 140px;
+    height: 148px;
   }
 }
 
 @media (max-width: 767px) {
   .solar-catalog-top-panel {
     padding: 14px;
-    gap: 14px;
+    gap: 12px;
   }
 
   .solar-cat-chip {
@@ -15064,6 +15095,19 @@ select {
     gap: 10px;
   }
 
+  .solar-top-audience-group {
+    flex: 0 0 auto;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .solar-top-audience-chips {
+    width: 100%;
+    flex: 0 0 auto;
+  }
+
   .solar-top-sort-group {
     margin-left: 0;
     width: 100%;
@@ -15075,7 +15119,7 @@ select {
   }
 
   .solar-cat-title {
-    font-size: 0.92rem;
+    font-size: 0.96rem;
     white-space: normal;
   }
 
@@ -15089,21 +15133,25 @@ select {
   }
 
   .solar-cat-card {
-    flex: 0 0 316px;
-    width: 316px;
-    grid-template-columns: 104px minmax(0, 1fr);
-    gap: 14px;
-    padding: 14px;
+    flex: 0 0 356px;
+    width: 356px;
+    grid-template-columns: 124px minmax(0, 1fr);
+    gap: 15px;
+    padding: 16px;
   }
 
   .solar-cat-card-photo {
-    width: 104px;
-    height: 110px;
+    width: 124px;
+    height: 132px;
+  }
+
+  .solar-cat-card-title {
+    font-size: 0.96rem;
   }
 
   .solar-gps-rail .solar-gps-card {
-    flex: 0 0 290px;
-    width: 290px;
+    flex: 0 0 326px;
+    width: 326px;
   }
 }
 
@@ -15123,17 +15171,17 @@ select {
   }
 
   .solar-cat-card {
-    flex: 0 0 88%;
-    width: 88%;
-    max-width: 330px;
-    grid-template-columns: 98px minmax(0, 1fr);
-    gap: 12px;
-    padding: 13px;
+    flex: 0 0 90%;
+    width: 90%;
+    max-width: 364px;
+    grid-template-columns: 116px minmax(0, 1fr);
+    gap: 14px;
+    padding: 15px;
   }
 
   .solar-cat-card-photo {
-    width: 98px;
-    height: 104px;
+    width: 116px;
+    height: 124px;
   }
 
   .solar-gps-head {
@@ -15146,13 +15194,13 @@ select {
   }
 
   .solar-gps-rail .solar-gps-card {
-    flex: 0 0 84%;
-    width: 84%;
-    max-width: 296px;
+    flex: 0 0 88%;
+    width: 88%;
+    max-width: 334px;
   }
 }
 
-/* Smooth Draggable Horizontal Rail for SolutionShowcase ("Chọn giải pháp phù hợp với bạn") */
+/* Smooth Kinetic Draggable Horizontal Rail for SolutionShowcase ("Chọn giải pháp phù hợp với bạn") */
 .solar-site .solar-audience-grid.solar-audience-rail {
   display: flex;
   flex-wrap: nowrap;
@@ -15160,7 +15208,12 @@ select {
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: none;
+  scroll-behavior: auto;
   padding: 4px 2px 8px;
+}
+
+.solar-site .solar-audience-grid.solar-audience-rail.is-dragging .solar-audience-card:hover {
+  transform: none;
 }
 
 .solar-site .solar-audience-grid.solar-audience-rail .solar-audience-card {
