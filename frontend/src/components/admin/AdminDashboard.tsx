@@ -23,6 +23,8 @@ import { AssistantConfigManager } from '@/components/admin/AssistantConfigManage
 import { BrandAndPackageManager } from '@/components/admin/BrandAndPackageManager';
 import { AdminDataToolbar } from '@/components/admin/AdminDataToolbar';
 import { AdminStatusVaultTabs, type AdminPublishVaultMode } from '@/components/admin/AdminStatusVaultTabs';
+import { AdminMediaVault } from '@/components/admin/AdminMediaVault';
+import { generateVietnameseSlug } from '@/lib/admin/data-io';
 import Image from 'next/image';
 import { replaceDocument } from '@/lib/api/content-body';
 import { RichContentEditor } from '@/components/admin/RichContentEditor';
@@ -280,7 +282,7 @@ const TAB_TITLES: Record<string, string> = {
   settings: 'CMS Cache & Trạng Thái',
 };
 
-export default function AdminDashboard({ section }: { section?: "about" | "media" | "banner" | "account" | "seo" | "navigation" | "assistant" | "categories" | "brands" | "packages" }) {
+export default function AdminDashboard({ section }: { section?: "about" | "media" | "vault" | "banner" | "account" | "seo" | "navigation" | "assistant" | "categories" | "brands" | "packages" }) {
   const [checkingSession, setCheckingSession] = useState(true);
   const [token, setToken] = useState<string | null>(null);
   const [email, setEmail] = useState('admin@bmsolar.vn');
@@ -1412,10 +1414,10 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
     setIsNewProduct(true);
     setEditingProduct({
       id: `prod_${Date.now()}`,
-      sku: 'BM-SOLAR-NEW',
-      slug: 'thiet-bi-nang-luong-moi',
-      name: 'Thiết Bị Năng Lượng Mặt Trời Mới',
-      summary: 'Mô tả tóm tắt tính năng và ưu điểm nổi bật của thiết bị chính hãng.',
+      sku: '',
+      slug: '',
+      name: '',
+      summary: '',
       status: 'published',
       coverMediaUrl: '/images/designs/san-pham-1.png',
       capacityW: 550,
@@ -2136,7 +2138,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
               <span className="font-medium text-white/50">Hệ Thống</span>
               <span className="text-white/30">/</span>
               <span className="font-bold text-white bg-white/10 border border-white/15 px-3 py-1 rounded-lg backdrop-blur-xs shadow-xs">
-                {section === 'categories' ? 'Danh mục sản phẩm' : section === 'brands' ? 'Thương hiệu & Logo' : section === 'packages' ? 'Gói Trọn Gói (Hóa đơn)' : section === 'assistant' ? 'Trợ lý BM SOLAR' : section === 'navigation' ? 'Menu đầu trang' : section === 'seo' ? 'Từ khóa & hashtag' : section === 'account' ? 'Tài khoản của tôi' : section === 'banner' ? 'Banner trang chủ' : section === 'about' ? 'Giới thiệu' : section === 'media' ? 'Ảnh & nội dung' : TAB_TITLES[activeTab]}
+                {section === 'vault' ? 'Kho Ảnh & Lấy Link' : section === 'categories' ? 'Danh mục sản phẩm' : section === 'brands' ? 'Thương hiệu & Logo' : section === 'packages' ? 'Gói Trọn Gói (Hóa đơn)' : section === 'assistant' ? 'Trợ lý BM SOLAR' : section === 'navigation' ? 'Menu đầu trang' : section === 'seo' ? 'Từ khóa & hashtag' : section === 'account' ? 'Tài khoản của tôi' : section === 'banner' ? 'Banner trang chủ' : section === 'about' ? 'Giới thiệu' : section === 'media' ? 'Ảnh & nội dung' : TAB_TITLES[activeTab]}
               </span>
             </div>
           </div>
@@ -2449,7 +2451,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
 
         {/* CONTENT BODY */}
         <main className="min-w-0 flex-1 overflow-y-auto bg-slate-50 p-4 md:p-6">
-          {section === 'categories' ? <BrandAndPackageManager getToken={ensureValidToken} initialMode="categories" /> : section === 'brands' ? <BrandAndPackageManager getToken={ensureValidToken} initialMode="brands" /> : section === 'packages' ? <BrandAndPackageManager getToken={ensureValidToken} initialMode="packages" /> : section === 'assistant' ? <AssistantConfigManager getToken={ensureValidToken} /> : section === 'navigation' ? <NavigationEditor getToken={ensureValidToken} /> : section === 'seo' ? <KeywordResearch getToken={ensureValidToken} /> :
+          {section === 'vault' ? <AdminMediaVault getToken={ensureValidToken} /> : section === 'categories' ? <BrandAndPackageManager getToken={ensureValidToken} initialMode="categories" /> : section === 'brands' ? <BrandAndPackageManager getToken={ensureValidToken} initialMode="brands" /> : section === 'packages' ? <BrandAndPackageManager getToken={ensureValidToken} initialMode="packages" /> : section === 'assistant' ? <AssistantConfigManager getToken={ensureValidToken} /> : section === 'navigation' ? <NavigationEditor getToken={ensureValidToken} /> : section === 'seo' ? <KeywordResearch getToken={ensureValidToken} /> :
             section === 'account' ? <AccountEditor getToken={ensureValidToken} onSaved={profile => setEmail(profile.email)} /> :
             section === 'banner' ? <HomeBannerEditor getToken={ensureValidToken} /> :
             section && <MediaManager key={section} aboutOnly={section === "about"} token={token} />}
@@ -4854,38 +4856,52 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 allowEnglish={Boolean(editingProduct.name?.trim() && editingProduct.slug?.trim())}
                 onChange={english => setEditingProduct(current => current && ({ ...current, english }))}>
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Tên Thiết Bị</label>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Tên Thiết Bị *</label>
                 <input
                   type="text"
                   required
                   value={editingProduct.name}
-                  onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
+                  onChange={(e) => {
+                    const nextName = e.target.value;
+                    setEditingProduct({
+                      ...editingProduct,
+                      name: nextName,
+                      slug: isNewProduct || !editingProduct.slug ? generateVietnameseSlug(nextName) : editingProduct.slug,
+                    });
+                  }}
                   placeholder="Ví dụ: Tấm Pin Canadian Solar 550W Mono HiKu6"
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Mã SKU</label>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Mã SKU <span className="text-[10px] font-semibold normal-case text-slate-400">(Để trống để tự sinh)</span>
+                  </label>
                   <input
                     type="text"
-                    required
                     value={editingProduct.sku}
                     onChange={(e) => setEditingProduct({ ...editingProduct, sku: e.target.value })}
-                    placeholder="CS6W-550MS"
+                    placeholder="Tự sinh nếu để trống (hoặc nhập thủ công)"
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Đường Dẫn Slug URL</label>
+                  <label className="flex items-center justify-between gap-1 text-xs font-bold text-slate-700 uppercase mb-1">
+                    <span>Đường Dẫn Slug URL</span>
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold normal-case text-slate-500">
+                      <Lock className="w-3 h-3" />
+                      Tự sinh theo tên (khóa chỉnh sửa)
+                    </span>
+                  </label>
                   <input
                     type="text"
-                    required
-                    value={editingProduct.slug}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, slug: e.target.value })}
-                    placeholder="tam-pin-canadian-solar-550w"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary font-mono"
+                    readOnly
+                    tabIndex={-1}
+                    value={editingProduct.slug || generateVietnameseSlug(editingProduct.name)}
+                    placeholder="Tự động tạo theo tên thiết bị..."
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-600 text-sm font-mono cursor-not-allowed select-all"
                   />
                 </div>
               </div>

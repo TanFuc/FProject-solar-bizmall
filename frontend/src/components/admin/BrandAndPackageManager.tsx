@@ -17,6 +17,7 @@ import {
 import { ImageUploadField } from './ImageUploadField';
 import { AdminDataToolbar } from './AdminDataToolbar';
 import { AdminStatusVaultTabs, type AdminPublishVaultMode } from './AdminStatusVaultTabs';
+import { generateVietnameseSlug } from '@/lib/admin/data-io';
 import type { TurnkeyPackageItem } from '@/components/blocks/BillSuggestionCatalog';
 
 interface Props {
@@ -704,21 +705,29 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                       <input
                         type="text"
                         value={editingCategory.name}
-                        onChange={(e) => setEditingCategory({ ...editingCategory, name: e.target.value })}
+                        onChange={(e) => {
+                          const nextName = e.target.value;
+                          setEditingCategory({
+                            ...editingCategory,
+                            name: nextName,
+                            slug: !editingCategory.id ? generateVietnameseSlug(nextName) : editingCategory.slug,
+                          });
+                        }}
                         placeholder="VD: Tấm pin năng lượng mặt trời"
                         className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold"
                       />
                     </div>
                     <div>
                       <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                        Đường dẫn Slug (tự tạo nếu để trống)
+                        Key / Slug (tự sinh theo tên — khóa sửa)
                       </label>
                       <input
                         type="text"
-                        value={editingCategory.slug}
-                        onChange={(e) => setEditingCategory({ ...editingCategory, slug: e.target.value })}
-                        placeholder="tam-pin-nang-luong-mat-troi"
-                        className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-mono"
+                        readOnly
+                        tabIndex={-1}
+                        value={editingCategory.slug || generateVietnameseSlug(editingCategory.name)}
+                        placeholder="Tự sinh theo tên danh mục"
+                        className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-100 text-slate-600 text-xs font-mono cursor-not-allowed"
                       />
                     </div>
                   </div>
@@ -918,18 +927,28 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                     <input
                       type="text"
                       value={editingBrand.name}
-                      onChange={(e) => setEditingBrand({ ...editingBrand, name: e.target.value })}
+                      onChange={(e) => {
+                        const nextName = e.target.value;
+                        setEditingBrand({
+                          ...editingBrand,
+                          name: nextName,
+                          slug: !editingBrand.id ? generateVietnameseSlug(nextName) : editingBrand.slug,
+                        });
+                      }}
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Slug URL</label>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      Key / Slug (tự sinh theo tên — khóa sửa)
+                    </label>
                     <input
                       type="text"
-                      value={editingBrand.slug}
-                      onChange={(e) => setEditingBrand({ ...editingBrand, slug: e.target.value })}
-                      placeholder="Tự sinh nếu để trống"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-mono"
+                      readOnly
+                      tabIndex={-1}
+                      value={editingBrand.slug || generateVietnameseSlug(editingBrand.name)}
+                      placeholder="Tự sinh theo tên thương hiệu"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-600 text-xs font-mono cursor-not-allowed"
                     />
                   </div>
                   <div>

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { parseCsvText, parseImportFileText } from '../src/lib/admin/data-io';
+import { generateVietnameseSlug, parseCsvText, parseImportFileText } from '../src/lib/admin/data-io';
 
 console.log('--- STARTING BM SOLAR ADMIN BULK & FILE IMPORT PARSER TESTS ---');
 
@@ -46,4 +46,9 @@ assert.throws(() => parseImportFileText('header-only.csv', 'sku,name\n'), /ít n
 assert.throws(() => parseImportFileText('bad.json', '{not valid json'), /JSON không hợp lệ/);
 console.log('  ✓ Test 4: Validation error guards passed');
 
-console.log('--- ALL ADMIN DATA IMPORT PARSER TESTS PASSED (4/4) ---');
+// Test 5: Vietnamese auto-slug generation
+assert.equal(generateVietnameseSlug('Tấm Pin AIKO N-Type ABC 650Wp'), 'tam-pin-aiko-n-type-abc-650wp');
+assert.equal(generateVietnameseSlug('Biến Tần Điện Mặt Trời Đà Nẵng 10kW'), 'bien-tan-dien-mat-troi-da-nang-10kw');
+console.log('  ✓ Test 5: Vietnamese auto-slug generator passed');
+
+console.log('--- ALL ADMIN DATA IMPORT PARSER TESTS PASSED (5/5) ---');

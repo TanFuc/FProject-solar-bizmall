@@ -12,9 +12,20 @@ export type AdminEntityKey =
   | 'assistant_configs';
 
 export interface ParsedImportPreview {
-  format: 'csv' | 'json';
+  format: 'xlsx' | 'csv' | 'json';
   headers: string[];
   rows: Record<string, string>[];
+}
+
+export function generateVietnameseSlug(raw: string): string {
+  return raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 140);
 }
 
 export interface ImportSummary {
@@ -180,7 +191,7 @@ function extractFilenameFromHeader(header: string | null, fallback: string): str
 export async function downloadAdminFile(
   entity: AdminEntityKey,
   kind: 'template' | 'export',
-  format: 'csv' | 'json',
+  format: 'xlsx' | 'csv' | 'json',
   token: string
 ): Promise<void> {
   const res = await fetch(`/api/v1/admin/data/${entity}/${kind}?format=${format}`, {
@@ -203,6 +214,25 @@ export async function downloadAdminFile(
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+export async function previewAdminImportFile(
+  entity: AdminEntityKey,
+  file: File,
+  token: string
+): Promise<ParsedImportPreview> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(`/api/v1/admin/data/${entity}/preview`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json?.data) {
+    throw new Error(json?.error?.message || `Không thể đọc file xem trước (${res.status}).`);
+  }
+  return json.data as ParsedImportPreview;
 }
 
 export async function uploadAdminImportFile(

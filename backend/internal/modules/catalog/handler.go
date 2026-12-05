@@ -741,8 +741,10 @@ func (h *Handler) AdminCreateProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.SKU == "" || req.Name == "" || req.CategoryID == "" || req.Summary == "" {
-		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "sku, name, categoryId, and summary are required"))
+	req.SKU = strings.TrimSpace(req.SKU)
+	req.Name = strings.TrimSpace(req.Name)
+	if req.Name == "" || req.CategoryID == "" || req.Summary == "" {
+		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "name, categoryId, and summary are required"))
 		return
 	}
 	if priceErr := validateAndNormalizeProductPrices(&req.PriceMin, &req.PriceMax, &req.OriginalPrice, &req.SalePrice); priceErr != "" {
@@ -755,9 +757,21 @@ func (h *Handler) AdminCreateProduct(w http.ResponseWriter, r *http.Request) {
 	}
 
 	prodID := id.New()
-	pSlug := req.Slug
+	// Slug always auto-generated from product name when omitted
+	pSlug := strings.TrimSpace(req.Slug)
 	if pSlug == "" {
 		pSlug = slug.Make(req.Name)
+	}
+	// SKU can be manual or auto-generated when omitted
+	if req.SKU == "" {
+		base := strings.ToUpper(strings.ReplaceAll(pSlug, "-", ""))
+		if len(base) > 12 {
+			base = base[:12]
+		}
+		if base == "" {
+			base = "PROD"
+		}
+		req.SKU = "BM-" + base + "-" + strings.ToUpper(prodID[len(prodID)-4:])
 	}
 
 	status := "draft"

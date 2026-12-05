@@ -36,6 +36,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 		admin.Use(identity.RequireAuth(h.cfg))
 		admin.Get("/admin/data/{entity}/template", h.DownloadTemplate)
 		admin.Get("/admin/data/{entity}/export", h.ExportData)
+		admin.Post("/admin/data/{entity}/preview", h.PreviewImport)
 		admin.Post("/admin/data/{entity}/import", h.ImportData)
 		admin.Post("/admin/data/{entity}/bulk", h.BulkAction)
 	})
@@ -302,6 +303,12 @@ func (h *Handler) DownloadTemplate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	format := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("format")))
+	if format == "xlsx" || format == "excel" {
+		if err := h.writeExcelWorkbook(w, fmt.Sprintf("bmsolar-%s-template.xlsx", entity), entity, nil, true); err != nil {
+			errors.WriteJSON(w, r, errors.Internal("Failed to build Excel template: "+err.Error()))
+		}
+		return
+	}
 	if format == "json" {
 		writeJSONDownload(w, fmt.Sprintf("bmsolar-%s-template.json", entity), spec.Sample)
 		return
@@ -324,6 +331,12 @@ func (h *Handler) ExportData(w http.ResponseWriter, r *http.Request) {
 	}
 
 	format := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("format")))
+	if format == "xlsx" || format == "excel" {
+		if err := h.writeExcelWorkbook(w, fmt.Sprintf("bmsolar-%s-export.xlsx", entity), entity, rows, false); err != nil {
+			errors.WriteJSON(w, r, errors.Internal("Failed to build Excel export: "+err.Error()))
+		}
+		return
+	}
 	if format == "json" {
 		writeJSONDownload(w, fmt.Sprintf("bmsolar-%s-export.json", entity), rows)
 		return
@@ -340,13 +353,15 @@ func (h *Handler) queryExportRows(entity string) ([]map[string]any, error) {
 			return nil, err
 		}
 		for _, p := range list {
-			catSlug, brandSlug, brandName, specs := "", "", "", ""
+			catSlug, catKey, brandSlug, brandName, brandKey, specs := "", "", "", "", "", ""
 			if p.Category != nil {
 				catSlug = p.Category.Slug
+				catKey = fmt.Sprintf("%s | %s", p.Category.Slug, p.Category.Name)
 			}
 			if p.Brand != nil {
 				brandSlug = p.Brand.Slug
 				brandName = p.Brand.Name
+				brandKey = fmt.Sprintf("%s | %s", p.Brand.Slug, p.Brand.Name)
 			}
 			if p.SpecificationJSON != nil {
 				specs = *p.SpecificationJSON
@@ -370,7 +385,8 @@ func (h *Handler) queryExportRows(entity string) ([]map[string]any, error) {
 			}
 			rows = append(rows, map[string]any{
 				"sku": p.SKU, "slug": p.Slug, "name": p.Name,
-				"categorySlug": catSlug, "brandSlug": brandSlug, "brandName": brandName,
+				"categorySlug": catSlug, "categoryKey": catKey,
+				"brandSlug": brandSlug, "brandName": brandName, "brandKey": brandKey,
 				"priceMin": priceMinVal, "priceMax": priceMaxVal,
 				"originalPrice": origPriceVal, "salePrice": salePriceVal,
 				"consultUrl": consultURL,
@@ -433,16 +449,20 @@ func (h *Handler) queryExportRows(entity string) ([]map[string]any, error) {
 			return nil, err
 		}
 		for _, p := range list {
-			ptSlug, provCode := "", ""
+			ptSlug, ptKey, provCode, provKey := "", "", "", ""
 			if p.ProjectType != nil {
 				ptSlug = p.ProjectType.Slug
+				ptKey = fmt.Sprintf("%s | %s", p.ProjectType.Slug, p.ProjectType.Name)
 			}
 			if p.Province != nil {
 				provCode = p.Province.Code
+				provKey = fmt.Sprintf("%s | %s", p.Province.Code, p.Province.Name)
 			}
 			rows = append(rows, map[string]any{
-				"slug": p.Slug, "title": p.Title, "projectTypeSlug": ptSlug,
-				"provinceCode": provCode, "summary": p.Summary, "status": p.Status,
+				"slug": p.Slug, "title": p.Title,
+				"projectTypeSlug": ptSlug, "projectTypeKey": ptKey,
+				"provinceCode": provCode, "provinceKey": provKey,
+				"summary": p.Summary, "status": p.Status,
 			})
 		}
 	case "articles":
@@ -491,18 +511,21 @@ func (h *Handler) queryExportRows(entity string) ([]map[string]any, error) {
 			return nil, err
 		}
 		branchCodeByID := map[string]string{}
+		branchKeyByID := map[string]string{}
 		var branches []models.Branch
-		_ = h.db.Select("id, code").Find(&branches).Error
+		_ = h.db.Select("id, code, name").Find(&branches).Error
 		for _, b := range branches {
 			branchCodeByID[b.ID] = b.Code
+			branchKeyByID[b.ID] = fmt.Sprintf("%s | %s", b.Code, b.Name)
 		}
 		for _, c := range list {
-			bCode := ""
+			bCode, bKey := "", ""
 			if c.BranchID != nil {
 				bCode = branchCodeByID[*c.BranchID]
+				bKey = branchKeyByID[*c.BranchID]
 			}
 			rows = append(rows, map[string]any{
-				"branchCode": bCode, "type": c.Type, "label": c.Label, "target": c.Target,
+				"branchCode": bCode, "branchKey": bKey, "type": c.Type, "label": c.Label, "target": c.Target,
 				"icon": c.Icon, "accentColor": c.AccentColor, "sortOrder": c.SortOrder,
 				"enabled": strconv.FormatBool(c.Enabled),
 			})
@@ -565,6 +588,58 @@ type importResult struct {
 	Errors  []string `json:"errors,omitempty"`
 }
 
+func (h *Handler) PreviewImport(w http.ResponseWriter, r *http.Request) {
+	entity := normalizeEntity(chi.URLParam(r, "entity"))
+	if _, ok := entitySpecs[entity]; !ok {
+		errors.WriteJSON(w, r, errors.BadRequest("INVALID_ENTITY", "Unsupported admin data entity"))
+		return
+	}
+	records, headers, format, err := parseIncomingRecordsWithMeta(r)
+	if err != nil {
+		errors.WriteJSON(w, r, errors.BadRequest("INVALID_IMPORT_FILE", err.Error()))
+		return
+	}
+	if len(records) == 0 {
+		errors.WriteJSON(w, r, errors.BadRequest("EMPTY_IMPORT", "File chưa có dòng dữ liệu nào"))
+		return
+	}
+	if len(records) > 2000 {
+		errors.WriteJSON(w, r, errors.BadRequest("TOO_MANY_ROWS", "Tối đa 2000 dòng mỗi lần tải lên"))
+		return
+	}
+	if len(headers) == 0 {
+		seen := map[string]bool{}
+		for _, rec := range records {
+			for k := range rec {
+				if !seen[k] {
+					seen[k] = true
+					headers = append(headers, k)
+				}
+			}
+		}
+	}
+	strRows := make([]map[string]string, 0, len(records))
+	for _, rec := range records {
+		m := make(map[string]string, len(rec))
+		for k, v := range rec {
+			if v == nil {
+				m[k] = ""
+			} else {
+				m[k] = fmt.Sprintf("%v", v)
+			}
+		}
+		strRows = append(strRows, m)
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"data": map[string]any{
+			"format":  format,
+			"headers": headers,
+			"rows":    strRows,
+		},
+	})
+}
+
 func (h *Handler) ImportData(w http.ResponseWriter, r *http.Request) {
 	entity := normalizeEntity(chi.URLParam(r, "entity"))
 	if _, ok := entitySpecs[entity]; !ok {
@@ -572,7 +647,7 @@ func (h *Handler) ImportData(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	records, err := parseIncomingRecords(r)
+	records, _, _, err := parseIncomingRecordsWithMeta(r)
 	if err != nil {
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_IMPORT_FILE", err.Error()))
 		return
@@ -607,37 +682,47 @@ func (h *Handler) ImportData(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": res})
 }
 
-func parseIncomingRecords(r *http.Request) ([]map[string]any, error) {
+func parseIncomingRecordsWithMeta(r *http.Request) ([]map[string]any, []string, string, error) {
 	ct := strings.ToLower(r.Header.Get("Content-Type"))
 	var data []byte
 	var filename string
 
 	if strings.HasPrefix(ct, "multipart/form-data") {
 		if err := r.ParseMultipartForm(15 << 20); err != nil {
-			return nil, fmt.Errorf("không thể đọc form upload: %w", err)
+			return nil, nil, "", fmt.Errorf("không thể đọc form upload: %w", err)
 		}
 		file, header, err := r.FormFile("file")
 		if err != nil {
-			return nil, fmt.Errorf("thiếu trường file tải lên")
+			return nil, nil, "", fmt.Errorf("thiếu trường file tải lên")
 		}
 		defer file.Close()
 		filename = strings.ToLower(header.Filename)
 		data, err = io.ReadAll(io.LimitReader(file, 15<<20))
 		if err != nil {
-			return nil, fmt.Errorf("không thể đọc nội dung file: %w", err)
+			return nil, nil, "", fmt.Errorf("không thể đọc nội dung file: %w", err)
 		}
 	} else {
 		var err error
 		data, err = io.ReadAll(io.LimitReader(r.Body, 15<<20))
 		if err != nil {
-			return nil, fmt.Errorf("không thể đọc dữ liệu yêu cầu: %w", err)
+			return nil, nil, "", fmt.Errorf("không thể đọc dữ liệu yêu cầu: %w", err)
 		}
+	}
+
+	if len(data) == 0 {
+		return nil, nil, "", fmt.Errorf("file trống")
+	}
+
+	isXLSX := strings.HasSuffix(filename, ".xlsx") || (len(data) >= 4 && data[0] == 'P' && data[1] == 'K' && data[2] == 3 && data[3] == 4)
+	if isXLSX {
+		recs, headers, err := parseExcelRecords(data)
+		return recs, headers, "xlsx", err
 	}
 
 	data = bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF})
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 {
-		return nil, fmt.Errorf("file trống")
+		return nil, nil, "", fmt.Errorf("file trống")
 	}
 
 	isJSON := strings.HasSuffix(filename, ".json") || trimmed[0] == '[' || trimmed[0] == '{'
@@ -645,40 +730,42 @@ func parseIncomingRecords(r *http.Request) ([]map[string]any, error) {
 		if trimmed[0] == '[' {
 			var arr []map[string]any
 			if err := json.Unmarshal(trimmed, &arr); err != nil {
-				return nil, fmt.Errorf("JSON mảng không hợp lệ: %w", err)
+				return nil, nil, "", fmt.Errorf("JSON mảng không hợp lệ: %w", err)
 			}
-			return arr, nil
+			return arr, nil, "json", nil
 		}
 		var env struct {
 			Items []map[string]any `json:"items"`
 			Data  []map[string]any `json:"data"`
 		}
 		if err := json.Unmarshal(trimmed, &env); err != nil {
-			return nil, fmt.Errorf("JSON đối tượng không hợp lệ: %w", err)
+			return nil, nil, "", fmt.Errorf("JSON đối tượng không hợp lệ: %w", err)
 		}
 		if len(env.Items) > 0 {
-			return env.Items, nil
+			return env.Items, nil, "json", nil
 		}
-		return env.Data, nil
+		return env.Data, nil, "json", nil
 	}
 
-	// Parse CSV
 	cr := csv.NewReader(bytes.NewReader(trimmed))
 	cr.FieldsPerRecord = -1
 	cr.LazyQuotes = true
 	allRows, err := cr.ReadAll()
 	if err != nil {
-		return nil, fmt.Errorf("file CSV không hợp lệ: %w", err)
+		return nil, nil, "", fmt.Errorf("file CSV không hợp lệ: %w", err)
 	}
 	if len(allRows) < 2 {
-		return nil, fmt.Errorf("file CSV cần có dòng tiêu đề và ít nhất 1 dòng dữ liệu")
+		return nil, nil, "", fmt.Errorf("file CSV cần có dòng tiêu đề và ít nhất 1 dòng dữ liệu")
 	}
 	headers := make([]string, len(allRows[0]))
 	for i, h := range allRows[0] {
-		headers[i] = strings.TrimSpace(strings.TrimPrefix(h, "\uFEFF"))
+		headers[i] = cleanExcelHeaderKey(h)
 	}
 	out := make([]map[string]any, 0, len(allRows)-1)
 	for _, line := range allRows[1:] {
+		if isAnnotationRow(line) {
+			continue
+		}
 		m := map[string]any{}
 		nonEmpty := false
 		for i, h := range headers {
@@ -698,7 +785,7 @@ func parseIncomingRecords(r *http.Request) ([]map[string]any, error) {
 			out = append(out, m)
 		}
 	}
-	return out, nil
+	return out, headers, "csv", nil
 }
 
 func normalizeRowKeys(in map[string]any) map[string]string {
@@ -707,7 +794,7 @@ func normalizeRowKeys(in map[string]any) map[string]string {
 		if v == nil {
 			continue
 		}
-		key := strings.ToLower(strings.TrimSpace(k))
+		key := strings.ToLower(cleanExcelHeaderKey(k))
 		key = strings.ReplaceAll(key, "_", "")
 		key = strings.ReplaceAll(key, "-", "")
 		key = strings.ReplaceAll(key, " ", "")
@@ -803,11 +890,11 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 			sku = "BM-" + sku
 		}
 
-		// Resolve category
+		// Resolve category by key (supports "slug | Name", "slug", "Name", or ID)
 		var cat models.ProductCategory
-		catSlug := getStr(row, "categoryslug", "category")
-		if catSlug != "" {
-			_ = h.db.Where("slug = ? OR LOWER(name) = LOWER(?)", catSlug, catSlug).First(&cat).Error
+		catKey := extractRefKey(getStr(row, "categorykey", "categoryslug", "category"))
+		if catKey != "" {
+			_ = h.db.Where("slug = ? OR id = ? OR LOWER(name) = LOWER(?)", catKey, catKey, catKey).First(&cat).Error
 		}
 		if cat.ID == "" {
 			if err := h.db.Order("sort_order ASC").First(&cat).Error; err != nil {
@@ -816,14 +903,14 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 			}
 		}
 
-		// Resolve or auto-create brand
+		// Resolve brand by key (supports "slug | Brand Name", "slug", "Brand Name", or legacy brandSlug/brandName)
 		var brandID *string
-		brandSlug := getStr(row, "brandslug")
+		brandSlug := extractRefKey(getStr(row, "brandkey", "branchkey", "brandslug"))
 		brandName := getStr(row, "brandname", "brand")
 		if brandSlug != "" || brandName != "" {
 			var br models.Brand
 			if brandSlug != "" {
-				_ = h.db.Where("slug = ?", brandSlug).First(&br).Error
+				_ = h.db.Where("slug = ? OR id = ? OR LOWER(name) = LOWER(?)", brandSlug, brandSlug, brandSlug).First(&br).Error
 			}
 			if br.ID == "" && brandName != "" {
 				_ = h.db.Where("LOWER(name) = LOWER(?) OR slug = ?", brandName, slug.Make(brandName)).First(&br).Error
@@ -833,9 +920,9 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 				if bName == "" {
 					bName = brandSlug
 				}
-				bSlug := brandSlug
-				if bSlug == "" {
-					bSlug = slug.Make(bName)
+				bSlug := slug.Make(bName)
+				if brandSlug != "" && !strings.Contains(brandSlug, " ") {
+					bSlug = brandSlug
 				}
 				br = models.Brand{ID: id.New(), Slug: bSlug, Name: bName}
 				if err := h.db.Create(&br).Error; err == nil {
@@ -1127,8 +1214,8 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 			pSlug = slug.Make(title)
 		}
 		var pt models.ProjectType
-		if ptSlug := getStr(row, "projecttypeslug", "type"); ptSlug != "" {
-			_ = h.db.Where("slug = ? OR LOWER(name) = LOWER(?)", ptSlug, ptSlug).First(&pt).Error
+		if ptKey := extractRefKey(getStr(row, "projecttypekey", "projecttypeslug", "type")); ptKey != "" {
+			_ = h.db.Where("slug = ? OR id = ? OR LOWER(name) = LOWER(?)", ptKey, ptKey, ptKey).First(&pt).Error
 		}
 		if pt.ID == "" {
 			if err := h.db.First(&pt).Error; err != nil {
@@ -1137,8 +1224,8 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 			}
 		}
 		var prov models.Province
-		if provCode := getStr(row, "provincecode", "province"); provCode != "" {
-			_ = h.db.Where("code = ? OR LOWER(name) = LOWER(?)", provCode, provCode).First(&prov).Error
+		if provKey := extractRefKey(getStr(row, "provincekey", "provincecode", "province")); provKey != "" {
+			_ = h.db.Where("code = ? OR id = ? OR LOWER(name) = LOWER(?)", provKey, provKey, provKey).First(&prov).Error
 		}
 		if prov.ID == "" {
 			if err := h.db.First(&prov).Error; err != nil {
@@ -1316,9 +1403,9 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 			chType = "phone"
 		}
 		var branchID *string
-		if bCode := getStr(row, "branchcode"); bCode != "" {
+		if bKey := extractRefKey(getStr(row, "branchkey", "branchcode")); bKey != "" {
 			var b models.Branch
-			if err := h.db.Where("code = ? OR slug = ?", bCode, bCode).First(&b).Error; err == nil {
+			if err := h.db.Where("code = ? OR slug = ? OR id = ? OR LOWER(name) = LOWER(?)", bKey, bKey, bKey, bKey).First(&b).Error; err == nil {
 				branchID = &b.ID
 			}
 		}
