@@ -15,6 +15,7 @@ import (
 )
 
 var allAdminEntities = []string{
+	"product_categories",
 	"products",
 	"brands",
 	"turnkey_packages",

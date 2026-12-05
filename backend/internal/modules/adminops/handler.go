@@ -70,6 +70,18 @@ var entitySpecs = map[string]entitySpec{
 			},
 		},
 	},
+	"product_categories": {
+		Headers: []string{"slug", "name", "description", "sortOrder", "status"},
+		Sample: []map[string]any{
+			{
+				"slug":        "bo-toi-uu-cong-suat-optimizer",
+				"name":        "Bộ Tối Ưu Công Suất (Optimizer)",
+				"description": "Thiết bị tối ưu sản lượng từng tấm pin khi mái bị che bóng và ngắt nhanh an toàn cháy nổ.",
+				"sortOrder":   25,
+				"status":      "published",
+			},
+		},
+	},
 	"brands": {
 		Headers: []string{"slug", "name", "logoUrl", "origin", "foundedYear", "revenue", "markets", "isEuropean", "description"},
 		Sample: []map[string]any{
@@ -225,6 +237,8 @@ func normalizeEntity(raw string) string {
 	switch s {
 	case "product", "products":
 		return "products"
+	case "product_category", "product_categories", "category", "categories":
+		return "product_categories"
 	case "brand", "brands":
 		return "brands"
 	case "turnkey_package", "turnkey_packages", "packages":
@@ -362,6 +376,21 @@ func (h *Handler) queryExportRows(entity string) ([]map[string]any, error) {
 				"consultUrl": consultURL,
 				"summary": p.Summary, "description": p.Description, "status": p.Status,
 				"coverUrl": p.CoverMediaURL, "specificationJson": specs,
+			})
+		}
+	case "product_categories":
+		var list []models.ProductCategory
+		if err := h.db.Order("sort_order ASC, name ASC").Find(&list).Error; err != nil {
+			return nil, err
+		}
+		for _, c := range list {
+			desc := ""
+			if c.Description != nil {
+				desc = *c.Description
+			}
+			rows = append(rows, map[string]any{
+				"slug": c.Slug, "name": c.Name, "description": desc,
+				"sortOrder": c.SortOrder, "status": c.Status,
 			})
 		}
 	case "brands":
@@ -917,6 +946,41 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 		}
 		return true, h.db.Create(&item).Error
 
+	case "product_categories":
+		name := getStr(row, "name", "tendanhmuc", "title")
+		if name == "" {
+			return false, fmt.Errorf("thiếu tên danh mục (name)")
+		}
+		cSlug := getStr(row, "slug")
+		if cSlug == "" {
+			cSlug = slug.Make(name)
+		}
+		desc := getStr(row, "description", "mota")
+		var descPtr *string
+		if desc != "" {
+			descPtr = &desc
+		}
+		sortOrder := int(parseInt64Str(getStr(row, "sortorder", "order"), 50))
+		status := getStr(row, "status")
+		if status == "" {
+			status = "published"
+		}
+		var existing models.ProductCategory
+		if err := h.db.Where("slug = ?", cSlug).First(&existing).Error; err == nil {
+			existing.Name = name
+			if descPtr != nil {
+				existing.Description = descPtr
+			}
+			existing.SortOrder = sortOrder
+			existing.Status = status
+			return false, h.db.Save(&existing).Error
+		}
+		item := models.ProductCategory{
+			ID: id.New(), Slug: cSlug, Name: name, Description: descPtr,
+			SortOrder: sortOrder, Locale: "vi-VN", Status: status,
+		}
+		return true, h.db.Create(&item).Error
+
 	case "brands":
 		name := getStr(row, "name", "tenhang")
 		if name == "" {
@@ -1413,6 +1477,24 @@ func (h *Handler) BulkAction(w http.ResponseWriter, r *http.Request) {
 	var err error
 
 	switch entity {
+	case "product_categories":
+		switch action {
+		case "delete":
+			var deletable []string
+			for _, catID := range req.IDs {
+				var cnt int64
+				h.db.Model(&models.Product{}).Where("category_id = ?", catID).Count(&cnt)
+				if cnt == 0 {
+					deletable = append(deletable, catID)
+				}
+			}
+			if len(deletable) > 0 {
+				res := h.db.Where("id IN ?", deletable).Delete(&models.ProductCategory{})
+				affected, err = res.RowsAffected, res.Error
+			}
+		default:
+			affected, err = h.applyStatusOrDelete(&models.ProductCategory{}, req.IDs, action, req.Status)
+		}
 	case "products":
 		affected, err = h.applyStatusOrDelete(&models.Product{}, req.IDs, action, req.Status)
 	case "turnkey_packages":

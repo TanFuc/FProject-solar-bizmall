@@ -1,4 +1,5 @@
 export type AdminEntityKey =
+  | 'product_categories'
   | 'products'
   | 'brands'
   | 'turnkey_packages'

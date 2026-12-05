@@ -476,12 +476,35 @@ func (h *Handler) GetPublicProductDetail(w http.ResponseWriter, r *http.Request)
 
 // ---------------- Admin Endpoints ----------------
 
+type CategoryAdminDTO struct {
+	models.ProductCategory
+	ImageURL     string `json:"imageUrl,omitempty"`
+	ProductCount int64  `json:"productCount"`
+}
+
 func (h *Handler) AdminListCategories(w http.ResponseWriter, r *http.Request) {
 	var cats []models.ProductCategory
-	h.db.Order("sort_order asc").Find(&cats)
+	h.db.Order("sort_order asc, name asc").Find(&cats)
+
+	out := make([]CategoryAdminDTO, 0, len(cats))
+	for _, c := range cats {
+		var count int64
+		h.db.Model(&models.Product{}).Where("category_id = ?", c.ID).Count(&count)
+		imgURL := ""
+		if c.MediaID != nil && *c.MediaID != "" {
+			if resolved, err := media.ResolvePublicURL(h.db, h.cfg, *c.MediaID); err == nil {
+				imgURL = resolved
+			}
+		}
+		out = append(out, CategoryAdminDTO{
+			ProductCategory: c,
+			ImageURL:        imgURL,
+			ProductCount:    count,
+		})
+	}
 
 	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{"data": cats})
+	_ = json.NewEncoder(w).Encode(map[string]any{"data": out})
 }
 
 func (h *Handler) AdminCreateCategory(w http.ResponseWriter, r *http.Request) {
@@ -529,14 +552,32 @@ func (h *Handler) AdminUpdateCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	_ = json.NewDecoder(r.Body).Decode(&existing)
+	if err := json.NewDecoder(r.Body).Decode(&existing); err != nil {
+		errors.WriteJSON(w, r, errors.BadRequest("INVALID_JSON", "Malformed body"))
+		return
+	}
+	existing.ID = catID
+	existing.Name = strings.TrimSpace(existing.Name)
+	if existing.Name == "" {
+		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "Tên danh mục không được để trống"))
+		return
+	}
+	if strings.TrimSpace(existing.Slug) == "" {
+		existing.Slug = slug.Make(existing.Name)
+	}
+	if existing.Locale == "" {
+		existing.Locale = "vi-VN"
+	}
+	if existing.Status == "" {
+		existing.Status = "published"
+	}
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&existing).Error; err != nil {
 			return err
 		}
 		return keywords.Save(tx, "category", existing.ID, existing.Name, keywords.Optional(existing.Description))
 	}); err != nil {
-		errors.WriteJSON(w, r, errors.Internal("Failed to save content"))
+		errors.WriteJSON(w, r, errors.Conflict("CATEGORY_EXISTS", "Slug danh mục đã tồn tại hoặc không thể lưu"))
 		return
 	}
 
@@ -549,7 +590,7 @@ func (h *Handler) AdminDeleteCategory(w http.ResponseWriter, r *http.Request) {
 	var count int64
 	h.db.Model(&models.Product{}).Where("category_id = ?", catID).Count(&count)
 	if count > 0 {
-		errors.WriteJSON(w, r, errors.Conflict("CATEGORY_IN_USE", "Cannot delete category containing products"))
+		errors.WriteJSON(w, r, errors.Conflict("CATEGORY_IN_USE", "Không thể xóa danh mục đang có sản phẩm (hãy chuyển sản phẩm sang danh mục khác trước)"))
 		return
 	}
 

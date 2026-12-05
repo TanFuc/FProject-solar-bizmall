@@ -71,6 +71,8 @@ import {
   Square,
   RotateCcw,
   Star,
+  Award,
+  FolderTree,
 } from 'lucide-react';
 import {
   fallbackProducts,
@@ -277,7 +279,7 @@ const TAB_TITLES: Record<string, string> = {
   settings: 'CMS Cache & Trạng Thái',
 };
 
-export default function AdminDashboard({ section }: { section?: "about" | "media" | "banner" | "account" | "seo" | "navigation" | "assistant" | "brands" | "packages" }) {
+export default function AdminDashboard({ section }: { section?: "about" | "media" | "banner" | "account" | "seo" | "navigation" | "assistant" | "categories" | "brands" | "packages" }) {
   const [checkingSession, setCheckingSession] = useState(true);
   const [token, setToken] = useState<string | null>(null);
   const [email, setEmail] = useState('admin@bmsolar.vn');
@@ -361,6 +363,13 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const [quickBrandLogoId, setQuickBrandLogoId] = useState<string | undefined>(undefined);
   const [savingQuickBrand, setSavingQuickBrand] = useState(false);
   const [quickBrandError, setQuickBrandError] = useState('');
+  const [showQuickCategory, setShowQuickCategory] = useState(false);
+  const [quickCategoryName, setQuickCategoryName] = useState('');
+  const [quickCategorySlug, setQuickCategorySlug] = useState('');
+  const [quickCategoryDesc, setQuickCategoryDesc] = useState('');
+  const [savingQuickCategory, setSavingQuickCategory] = useState(false);
+  const [quickCategoryError, setQuickCategoryError] = useState('');
+  const [globalQuickCreate, setGlobalQuickCreate] = useState<'category' | 'brand' | null>(null);
   const [activeProductTabEditor, setActiveProductTabEditor] = useState<'overview' | 'certificates' | 'policy' | 'documents'>('overview');
   const [searchProduct, setSearchProduct] = useState('');
   const [productCategoryFilter, setProductCategoryFilter] = useState('all');
@@ -1483,11 +1492,73 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       setQuickBrandLogoUrl('');
       setQuickBrandLogoId(undefined);
       setShowQuickBrand(false);
-      setRevalidateStatus(`Đã thêm thương hiệu "${created.name}" và gán vào thiết bị.`);
+      setGlobalQuickCreate(null);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('bmsolar-catalog-taxonomy-updated'));
+      }
+      setRevalidateStatus(`Đã thêm thương hiệu "${created.name}" thành công.`);
     } catch {
       setQuickBrandError('Lỗi kết nối máy chủ khi tạo hãng.');
     } finally {
       setSavingQuickBrand(false);
+    }
+  };
+
+  const handleCreateQuickCategory = async () => {
+    const trimmedName = quickCategoryName.trim();
+    if (!trimmedName) {
+      setQuickCategoryError('Vui lòng nhập tên danh mục sản phẩm.');
+      return;
+    }
+    setSavingQuickCategory(true);
+    setQuickCategoryError('');
+    try {
+      let authToken = await ensureValidToken();
+      const sendReq = (tok: string) =>
+        fetch('/api/v1/admin/product-categories', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${tok}`,
+          },
+          body: JSON.stringify({
+            name: trimmedName,
+            slug: quickCategorySlug.trim(),
+            description: quickCategoryDesc.trim() || null,
+            sortOrder: (catalogCategories.length + 1) * 10,
+            status: 'published',
+          }),
+        });
+      let res = await sendReq(authToken);
+      if (res.status === 401) {
+        authToken = await forceReLogin();
+        res = await sendReq(authToken);
+      }
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.data?.id) {
+        setQuickCategoryError(json?.error?.message || 'Không thể tạo danh mục mới.');
+        return;
+      }
+      const created = {
+        id: String(json.data.id),
+        slug: String(json.data.slug || ''),
+        name: String(json.data.name || trimmedName),
+      };
+      setCatalogCategories((prev) => [...prev.filter((c) => c.id !== created.id), created]);
+      setEditingProduct((curr) => (curr ? { ...curr, category: created } : curr));
+      setQuickCategoryName('');
+      setQuickCategorySlug('');
+      setQuickCategoryDesc('');
+      setShowQuickCategory(false);
+      setGlobalQuickCreate(null);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('bmsolar-catalog-taxonomy-updated'));
+      }
+      setRevalidateStatus(`Đã thêm danh mục "${created.name}" thành công.`);
+    } catch {
+      setQuickCategoryError('Lỗi kết nối máy chủ khi tạo danh mục.');
+    } finally {
+      setSavingQuickCategory(false);
     }
   };
 
@@ -2020,13 +2091,38 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
               <span className="font-medium text-white/50">Hệ Thống</span>
               <span className="text-white/30">/</span>
               <span className="font-bold text-white bg-white/10 border border-white/15 px-3 py-1 rounded-lg backdrop-blur-xs shadow-xs">
-                {section === 'brands' ? 'Thương hiệu & Logo' : section === 'packages' ? 'Gói Trọn Gói (Hóa đơn)' : section === 'assistant' ? 'Trợ lý BM SOLAR' : section === 'navigation' ? 'Menu đầu trang' : section === 'seo' ? 'Từ khóa & hashtag' : section === 'account' ? 'Tài khoản của tôi' : section === 'banner' ? 'Banner trang chủ' : section === 'about' ? 'Giới thiệu' : section === 'media' ? 'Ảnh & nội dung' : TAB_TITLES[activeTab]}
+                {section === 'categories' ? 'Danh mục sản phẩm' : section === 'brands' ? 'Thương hiệu & Logo' : section === 'packages' ? 'Gói Trọn Gói (Hóa đơn)' : section === 'assistant' ? 'Trợ lý BM SOLAR' : section === 'navigation' ? 'Menu đầu trang' : section === 'seo' ? 'Từ khóa & hashtag' : section === 'account' ? 'Tài khoản của tôi' : section === 'banner' ? 'Banner trang chủ' : section === 'about' ? 'Giới thiệu' : section === 'media' ? 'Ảnh & nội dung' : TAB_TITLES[activeTab]}
               </span>
             </div>
           </div>
 
           {/* Live Backend & Action Buttons */}
-          <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            {/* Global Quick-Create Category & Brand (available on EVERY Admin page/tab) */}
+            <button
+              type="button"
+              onClick={() => {
+                setQuickCategoryError('');
+                setGlobalQuickCreate('category');
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white border border-white/15 transition-all active:scale-95"
+              title="Tạo nhanh danh mục sản phẩm từ bất kỳ đâu"
+            >
+              <FolderTree className="w-3.5 h-3.5 text-sky-300" />
+              <span className="hidden xl:inline">+ Danh mục</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setQuickBrandError('');
+                setGlobalQuickCreate('brand');
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white border border-white/15 transition-all active:scale-95"
+              title="Tạo nhanh thương hiệu / hãng sản xuất từ bất kỳ đâu"
+            >
+              <Award className="w-3.5 h-3.5 text-amber-300" />
+              <span className="hidden xl:inline">+ Thương hiệu</span>
+            </button>
             {/* Server Connection Status Pill */}
             <div className="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-white/90 text-xs font-medium backdrop-blur-xs shadow-xs">
               <span className="relative flex h-2 w-2">
@@ -2308,7 +2404,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
 
         {/* CONTENT BODY */}
         <main className="min-w-0 flex-1 overflow-y-auto bg-slate-50 p-4 md:p-6">
-          {section === 'brands' ? <BrandAndPackageManager getToken={ensureValidToken} initialMode="brands" /> : section === 'packages' ? <BrandAndPackageManager getToken={ensureValidToken} initialMode="packages" /> : section === 'assistant' ? <AssistantConfigManager getToken={ensureValidToken} /> : section === 'navigation' ? <NavigationEditor getToken={ensureValidToken} /> : section === 'seo' ? <KeywordResearch getToken={ensureValidToken} /> :
+          {section === 'categories' ? <BrandAndPackageManager getToken={ensureValidToken} initialMode="categories" /> : section === 'brands' ? <BrandAndPackageManager getToken={ensureValidToken} initialMode="brands" /> : section === 'packages' ? <BrandAndPackageManager getToken={ensureValidToken} initialMode="packages" /> : section === 'assistant' ? <AssistantConfigManager getToken={ensureValidToken} /> : section === 'navigation' ? <NavigationEditor getToken={ensureValidToken} /> : section === 'seo' ? <KeywordResearch getToken={ensureValidToken} /> :
             section === 'account' ? <AccountEditor getToken={ensureValidToken} onSaved={profile => setEmail(profile.email)} /> :
             section === 'banner' ? <HomeBannerEditor getToken={ensureValidToken} /> :
             section && <MediaManager key={section} aboutOnly={section === "about"} token={token} />}
@@ -3676,13 +3772,43 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                     Quản lý toàn bộ tấm pin, biến tần, pin lưu trữ BESS và sạc xe điện EV. Đầy đủ tính năng Thêm / Sửa / Xóa / Đổi trạng thái.
                   </p>
                 </div>
-                <button
-                  onClick={handleOpenAddProduct}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#FF6B19] hover:bg-[#ea5d0f] text-white text-xs font-bold shadow-md shadow-orange-500/20"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>+ Thêm Thiết Bị Mới</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickCategoryError('');
+                      setGlobalQuickCreate('category');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold shadow-xs"
+                  >
+                    <FolderTree className="w-3.5 h-3.5 text-brand-primary" />
+                    <span>+ Danh mục</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuickBrandError('');
+                      setGlobalQuickCreate('brand');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold shadow-xs"
+                  >
+                    <Award className="w-3.5 h-3.5 text-[#FF6B19]" />
+                    <span>+ Thương hiệu</span>
+                  </button>
+                  <Link
+                    href="/admin/danh-muc"
+                    className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-brand-primary text-xs font-bold"
+                  >
+                    <span>CRUD Danh mục / Hãng</span>
+                  </Link>
+                  <button
+                    onClick={handleOpenAddProduct}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#FF6B19] hover:bg-[#ea5d0f] text-white text-xs font-bold shadow-md shadow-orange-500/20"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>+ Thêm Thiết Bị Mới</span>
+                  </button>
+                </div>
               </div>
 
               {/* Filters */}
@@ -4683,9 +4809,22 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Danh Mục Thiết Bị</label>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <label className="block text-xs font-bold text-slate-700 uppercase">Danh Mục Thiết Bị</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowQuickCategory((v) => !v);
+                        setQuickCategoryError('');
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 text-brand-primary text-[11px] font-bold transition-colors"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>{showQuickCategory ? 'Đóng' : 'Thêm danh mục mới'}</span>
+                    </button>
+                  </div>
                   <select
                     value={editingProduct.category?.id || editingProduct.category?.slug || ''}
                     onChange={(e) => {
@@ -4760,6 +4899,65 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   </select>
                 </div>
               </div>
+
+              {showQuickCategory && (
+                <div className="p-3.5 rounded-xl border border-blue-200 bg-blue-50/50 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-extrabold text-slate-800">Thêm nhanh Danh Mục Thiết Bị</p>
+                    <span className="text-[11px] text-slate-500">Lưu trực tiếp vào DB &amp; tự động chọn</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Tên danh mục *</label>
+                      <input
+                        type="text"
+                        value={quickCategoryName}
+                        onChange={(e) => setQuickCategoryName(e.target.value)}
+                        placeholder="VD: Bộ tối ưu công suất (Optimizer)..."
+                        className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Slug URL (tùy chọn)</label>
+                      <input
+                        type="text"
+                        value={quickCategorySlug}
+                        onChange={(e) => setQuickCategorySlug(e.target.value)}
+                        placeholder="Tự tạo theo tên nếu để trống"
+                        className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Mô tả ngắn (tùy chọn)</label>
+                    <input
+                      type="text"
+                      value={quickCategoryDesc}
+                      onChange={(e) => setQuickCategoryDesc(e.target.value)}
+                      placeholder="Mô tả ngắn về nhóm thiết bị này..."
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    />
+                  </div>
+                  {quickCategoryError && <p className="text-xs font-semibold text-red-600">{quickCategoryError}</p>}
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowQuickCategory(false)}
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-600 hover:bg-slate-50"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingQuickCategory}
+                      onClick={handleCreateQuickCategory}
+                      className="px-3.5 py-1.5 rounded-lg bg-brand-primary hover:bg-brand-navy text-white text-xs font-bold disabled:opacity-60"
+                    >
+                      {savingQuickCategory ? 'Đang lưu...' : 'Tạo & Chọn Danh Mục'}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {showQuickBrand && (
                 <div className="p-3.5 rounded-xl border border-orange-200 bg-orange-50/50 space-y-3">
@@ -5986,6 +6184,212 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== GLOBAL QUICK-CREATE CATEGORY / BRAND MODAL ==================== */}
+      {globalQuickCreate && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setGlobalQuickCreate(null)}
+        >
+          <div
+            className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+              <div className="flex items-center gap-2">
+                {globalQuickCreate === 'category' ? (
+                  <FolderTree className="w-5 h-5 text-brand-primary" />
+                ) : (
+                  <Award className="w-5 h-5 text-[#FF6B19]" />
+                )}
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    {globalQuickCreate === 'category'
+                      ? 'Thêm Nhanh Danh Mục Sản Phẩm'
+                      : 'Thêm Nhanh Thương Hiệu / Hãng Sản Xuất'}
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Lưu trực tiếp vào DB và đồng bộ ngay trên toàn hệ thống
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setGlobalQuickCreate(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              {/* Mode switcher inside modal */}
+              <div className="flex items-center gap-2 p-1 rounded-xl bg-slate-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickCategoryError('');
+                    setGlobalQuickCreate('category');
+                  }}
+                  className={`flex-1 py-2 rounded-lg text-xs font-bold transition-colors ${
+                    globalQuickCreate === 'category'
+                      ? 'bg-white text-brand-primary shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Danh mục sản phẩm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuickBrandError('');
+                    setGlobalQuickCreate('brand');
+                  }}
+                  className={`flex-1 py-2 rounded-lg text-xs font-bold transition-colors ${
+                    globalQuickCreate === 'brand'
+                      ? 'bg-white text-[#FF6B19] shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Thương hiệu / Hãng
+                </button>
+              </div>
+
+              {globalQuickCreate === 'category' ? (
+                <div className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Tên danh mục *</label>
+                    <input
+                      type="text"
+                      value={quickCategoryName}
+                      onChange={(e) => setQuickCategoryName(e.target.value)}
+                      placeholder="VD: Biến tần công nghiệp, Pin lưu trữ BESS..."
+                      className="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Slug URL (tùy chọn)</label>
+                    <input
+                      type="text"
+                      value={quickCategorySlug}
+                      onChange={(e) => setQuickCategorySlug(e.target.value)}
+                      placeholder="Tự sinh theo tên nếu để trống"
+                      className="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Mô tả ngắn (tùy chọn)</label>
+                    <textarea
+                      rows={2}
+                      value={quickCategoryDesc}
+                      onChange={(e) => setQuickCategoryDesc(e.target.value)}
+                      placeholder="Mô tả ngắn về nhóm thiết bị..."
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    />
+                  </div>
+                  {quickCategoryError && (
+                    <p role="alert" className="text-xs font-bold text-red-600">
+                      {quickCategoryError}
+                    </p>
+                  )}
+                  <div className="pt-2 flex items-center justify-between gap-2 border-t border-slate-100">
+                    <Link
+                      href="/admin/danh-muc"
+                      onClick={() => setGlobalQuickCreate(null)}
+                      className="text-xs font-bold text-brand-primary hover:underline"
+                    >
+                      Mở trang CRUD Danh mục đầy đủ →
+                    </Link>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setGlobalQuickCreate(null)}
+                        className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                      >
+                        Đóng
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingQuickCategory}
+                        onClick={handleCreateQuickCategory}
+                        className="px-4 py-2 rounded-xl bg-brand-primary hover:bg-brand-navy text-white text-xs font-bold disabled:opacity-60"
+                      >
+                        {savingQuickCategory ? 'Đang lưu...' : 'Tạo Danh Mục'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Tên thương hiệu *</label>
+                      <input
+                        type="text"
+                        value={quickBrandName}
+                        onChange={(e) => setQuickBrandName(e.target.value)}
+                        placeholder="VD: SMA Solar, Fronius, GoodWe..."
+                        className="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Xuất xứ</label>
+                      <input
+                        type="text"
+                        value={quickBrandOrigin}
+                        onChange={(e) => setQuickBrandOrigin(e.target.value)}
+                        placeholder="VD: Đức, Nhật Bản, Trung Quốc..."
+                        className="w-full h-10 px-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                      />
+                    </div>
+                  </div>
+                  <ImageUploadField
+                    label="Logo hãng (tùy chọn)"
+                    value={quickBrandLogoUrl}
+                    assetId={quickBrandLogoId}
+                    getToken={ensureValidToken}
+                    onUpload={({ id, url }) => {
+                      setQuickBrandLogoId(id);
+                      setQuickBrandLogoUrl(url);
+                    }}
+                  />
+                  {quickBrandError && (
+                    <p role="alert" className="text-xs font-bold text-red-600">
+                      {quickBrandError}
+                    </p>
+                  )}
+                  <div className="pt-2 flex items-center justify-between gap-2 border-t border-slate-100">
+                    <Link
+                      href="/admin/thuong-hieu"
+                      onClick={() => setGlobalQuickCreate(null)}
+                      className="text-xs font-bold text-[#FF6B19] hover:underline"
+                    >
+                      Mở trang CRUD Thương hiệu đầy đủ →
+                    </Link>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setGlobalQuickCreate(null)}
+                        className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                      >
+                        Đóng
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingQuickBrand}
+                        onClick={handleCreateQuickBrand}
+                        className="px-4 py-2 rounded-xl bg-[#FF6B19] hover:bg-[#e55a0c] text-white text-xs font-bold disabled:opacity-60"
+                      >
+                        {savingQuickBrand ? 'Đang lưu...' : 'Tạo Thương Hiệu'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

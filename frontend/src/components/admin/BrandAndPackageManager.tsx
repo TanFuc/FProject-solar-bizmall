@@ -5,6 +5,7 @@ import {
   Award,
   CheckCircle2,
   AlertCircle,
+  FolderTree,
   Package,
   Plus,
   RefreshCw,
@@ -19,7 +20,19 @@ import type { TurnkeyPackageItem } from '@/components/blocks/BillSuggestionCatal
 
 interface Props {
   getToken: () => Promise<string | null>;
-  initialMode?: 'brands' | 'packages';
+  initialMode?: 'categories' | 'brands' | 'packages';
+}
+
+interface AdminCategory {
+  id: string;
+  slug: string;
+  name: string;
+  description?: string | null;
+  sortOrder: number;
+  status: string;
+  mediaId?: string | null;
+  imageUrl?: string | null;
+  productCount?: number;
 }
 
 interface AdminBrand {
@@ -50,9 +63,16 @@ const BILL_TIER_OPTIONS = [
 ];
 
 export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Props) {
-  const [mode, setMode] = useState<'brands' | 'packages'>(initialMode);
+  const [mode, setMode] = useState<'categories' | 'brands' | 'packages'>(initialMode);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+
+  // Categories state
+  const [categories, setCategories] = useState<AdminCategory[]>([]);
+  const [editingCategory, setEditingCategory] = useState<AdminCategory | null>(null);
+  const [categorySearch, setCategorySearch] = useState('');
+  const [categoryStatusFilter, setCategoryStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
 
   // Brands state
   const [brands, setBrands] = useState<AdminBrand[]>([]);
@@ -69,6 +89,19 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
   const [pkgTierFilter, setPkgTierFilter] = useState('all');
   const [pkgTypeFilter, setPkgTypeFilter] = useState('all');
   const [selectedPkgIds, setSelectedPkgIds] = useState<string[]>([]);
+
+  const filteredCategories = useMemo(() => {
+    const q = categorySearch.trim().toLowerCase();
+    return categories.filter((c) => {
+      const matchSearch =
+        !q ||
+        c.name.toLowerCase().includes(q) ||
+        c.slug.toLowerCase().includes(q) ||
+        (c.description || '').toLowerCase().includes(q);
+      const matchStatus = categoryStatusFilter === 'all' || c.status === categoryStatusFilter;
+      return matchSearch && matchStatus;
+    });
+  }, [categories, categorySearch, categoryStatusFilter]);
 
   const filteredBrands = useMemo(() => {
     const q = brandSearch.trim().toLowerCase();
@@ -121,11 +154,22 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
     [getToken]
   );
 
+  const notifyTaxonomyChanged = useCallback(() => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('bmsolar-catalog-taxonomy-updated'));
+    }
+  }, []);
+
   const loadAll = useCallback(async () => {
-    const [bRes, pRes] = await Promise.all([
+    const [cRes, bRes, pRes] = await Promise.all([
+      authFetch('/api/v1/admin/product-categories'),
       authFetch('/api/v1/admin/brands'),
       authFetch('/api/v1/admin/turnkey-packages'),
     ]);
+    if (cRes.ok) {
+      const j = await cRes.json();
+      setCategories(Array.isArray(j.data) ? j.data : []);
+    }
     if (bRes.ok) {
       const j = await bRes.json();
       setBrands(Array.isArray(j.data) ? j.data : []);
@@ -137,8 +181,97 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
   }, [authFetch]);
 
   useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode]);
+
+  useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  useEffect(() => {
+    const handler = () => {
+      void loadAll();
+    };
+    window.addEventListener('bmsolar-catalog-taxonomy-updated', handler);
+    return () => window.removeEventListener('bmsolar-catalog-taxonomy-updated', handler);
+  }, [loadAll]);
+
+  // --- Category CRUD ---
+  const startNewCategory = () => {
+    setNotice(null);
+    setEditingCategory({
+      id: '',
+      slug: '',
+      name: '',
+      description: '',
+      sortOrder: (categories.length + 1) * 10,
+      status: 'published',
+      mediaId: null,
+      imageUrl: '',
+      productCount: 0,
+    });
+  };
+
+  const saveCategory = async () => {
+    if (!editingCategory || !editingCategory.name.trim()) {
+      setNotice({ type: 'err', text: 'Vui lòng nhập tên danh mục sản phẩm.' });
+      return;
+    }
+    setBusy(true);
+    setNotice(null);
+    try {
+      const isNew = !editingCategory.id;
+      const url = isNew
+        ? '/api/v1/admin/product-categories'
+        : `/api/v1/admin/product-categories/${editingCategory.id}`;
+      const res = await authFetch(url, {
+        method: isNew ? 'POST' : 'PUT',
+        body: JSON.stringify({
+          name: editingCategory.name.trim(),
+          slug: editingCategory.slug.trim(),
+          description: editingCategory.description?.trim() || null,
+          sortOrder: Number(editingCategory.sortOrder) || 0,
+          status: editingCategory.status || 'published',
+          mediaId: editingCategory.mediaId || null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setNotice({ type: 'err', text: json?.error?.message || 'Không thể lưu danh mục.' });
+        return;
+      }
+      setEditingCategory({
+        ...(json.data as AdminCategory),
+        imageUrl: editingCategory.imageUrl,
+        productCount: editingCategory.productCount ?? 0,
+      });
+      setNotice({ type: 'ok', text: isNew ? 'Đã thêm danh mục mới.' : 'Đã cập nhật danh mục.' });
+      await loadAll();
+      notifyTaxonomyChanged();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteCategory = async (cat: AdminCategory) => {
+    if (!window.confirm(`Xóa danh mục "${cat.name}"?`)) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await authFetch(`/api/v1/admin/product-categories/${cat.id}`, { method: 'DELETE' });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        setNotice({ type: 'err', text: json?.error?.message || 'Không thể xóa danh mục này.' });
+        return;
+      }
+      if (editingCategory?.id === cat.id) setEditingCategory(null);
+      setNotice({ type: 'ok', text: `Đã xóa danh mục "${cat.name}".` });
+      await loadAll();
+      notifyTaxonomyChanged();
+    } finally {
+      setBusy(false);
+    }
+  };
 
   // --- Brand CRUD ---
   const startNewBrand = () => {
@@ -182,7 +315,8 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
       }
       setEditingBrand(json.data as AdminBrand);
       setNotice({ type: 'ok', text: isNew ? 'Đã thêm thương hiệu mới.' : 'Đã cập nhật thương hiệu.' });
-      loadAll();
+      await loadAll();
+      notifyTaxonomyChanged();
     } finally {
       setBusy(false);
     }
@@ -196,7 +330,8 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
       if (res.ok) {
         if (editingBrand?.id === brand.id) setEditingBrand(null);
         setNotice({ type: 'ok', text: `Đã xóa thương hiệu ${brand.name}.` });
-        loadAll();
+        await loadAll();
+        notifyTaxonomyChanged();
       }
     } finally {
       setBusy(false);
@@ -300,7 +435,20 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
     <div className="space-y-5">
       {/* Switcher Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setMode('categories');
+              setNotice(null);
+            }}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-colors ${
+              mode === 'categories' ? 'bg-[#0d4ea6] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+            }`}
+          >
+            <FolderTree size={15} />
+            Danh mục sản phẩm ({categories.length})
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -339,11 +487,15 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
           </button>
           <button
             type="button"
-            onClick={mode === 'brands' ? startNewBrand : startNewPkg}
+            onClick={mode === 'categories' ? startNewCategory : mode === 'brands' ? startNewBrand : startNewPkg}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0d2e63] hover:bg-[#0d4ea6] text-white text-xs font-bold"
           >
             <Plus size={15} />
-            {mode === 'brands' ? 'Thêm thương hiệu' : 'Thêm gói trọn gói'}
+            {mode === 'categories'
+              ? 'Thêm danh mục'
+              : mode === 'brands'
+                ? 'Thêm thương hiệu'
+                : 'Thêm gói trọn gói'}
           </button>
         </div>
       </div>
@@ -361,7 +513,253 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
         </div>
       )}
 
-      {mode === 'brands' ? (
+      {mode === 'categories' ? (
+        <div className="space-y-4">
+          <AdminDataToolbar
+            entity="product_categories"
+            entityLabel="Danh mục sản phẩm"
+            getToken={requireToken}
+            allIds={filteredCategories.map((c) => c.id)}
+            selectedIds={selectedCategoryIds}
+            onSelectionChange={setSelectedCategoryIds}
+            bulkActions={[
+              { action: 'publish', label: 'Hiển thị', tone: 'success' },
+              { action: 'draft', label: 'Ẩn (Nháp)', tone: 'warning' },
+              {
+                action: 'delete',
+                label: 'Xóa đã chọn (không có SP)',
+                tone: 'danger',
+                confirmMessage: 'Xóa {count} danh mục đã chọn (các danh mục đang có sản phẩm sẽ được giữ lại)?',
+              },
+            ]}
+            onCompleted={async (msg) => {
+              if (msg) setNotice({ type: 'ok', text: msg });
+              await loadAll();
+              notifyTaxonomyChanged();
+            }}
+          />
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            {/* Category List */}
+            <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 overflow-hidden flex flex-col">
+              <div className="p-3 border-b border-slate-100 bg-slate-50/70 space-y-2">
+                <div className="relative">
+                  <Search size={14} className="text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={categorySearch}
+                    onChange={(e) => setCategorySearch(e.target.value)}
+                    placeholder="Tìm tên danh mục hoặc slug..."
+                    className="w-full h-10 pl-8 pr-3 rounded-xl border border-slate-200 bg-white text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <select
+                    value={categoryStatusFilter}
+                    onChange={(e) => setCategoryStatusFilter(e.target.value as 'all' | 'published' | 'draft')}
+                    className="h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700"
+                  >
+                    <option value="all">Tất cả trạng thái</option>
+                    <option value="published">Đang hiển thị (Published)</option>
+                    <option value="draft">Bản nháp (Draft)</option>
+                  </select>
+                  <span className="text-[11px] font-bold text-slate-500">
+                    {filteredCategories.length}/{categories.length} danh mục
+                  </span>
+                </div>
+              </div>
+
+              <div className="divide-y divide-slate-100 max-h-[620px] overflow-y-auto">
+                {filteredCategories.map((cat) => {
+                  const isActive = editingCategory?.id === cat.id;
+                  return (
+                    <div
+                      key={cat.id}
+                      className={`flex items-center gap-2.5 p-3.5 transition-colors ${
+                        isActive ? 'bg-blue-50/70' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        aria-label={`Chọn danh mục ${cat.name}`}
+                        checked={selectedCategoryIds.includes(cat.id)}
+                        onChange={(e) =>
+                          setSelectedCategoryIds((prev) =>
+                            e.target.checked ? [...new Set([...prev, cat.id])] : prev.filter((id) => id !== cat.id)
+                          )
+                        }
+                        className="w-4 h-4 accent-[#0D4EA6] rounded shrink-0"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNotice(null);
+                          setEditingCategory(cat);
+                        }}
+                        className="min-w-0 flex-1 text-left"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold text-slate-900 truncate">{cat.name}</span>
+                          <span
+                            className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              cat.status === 'published'
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : 'bg-slate-200 text-slate-600'
+                            }`}
+                          >
+                            {cat.status === 'published' ? 'Hiển thị' : 'Nháp'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-500">
+                          <span className="font-mono truncate">/{cat.slug}</span>
+                          <span>·</span>
+                          <span className="font-semibold text-brand-primary tabular-nums">
+                            {cat.productCount ?? 0} sản phẩm
+                          </span>
+                          <span>·</span>
+                          <span className="tabular-nums">#{cat.sortOrder}</span>
+                        </div>
+                      </button>
+                    </div>
+                  );
+                })}
+                {filteredCategories.length === 0 && (
+                  <p className="p-8 text-center text-xs text-slate-500">Chưa có danh mục phù hợp.</p>
+                )}
+              </div>
+            </div>
+
+            {/* Category Editor */}
+            <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+              {!editingCategory ? (
+                <div className="py-16 text-center space-y-3">
+                  <FolderTree className="w-10 h-10 text-slate-300 mx-auto" />
+                  <p className="text-sm font-bold text-slate-700">Chọn danh mục bên trái để chỉnh sửa</p>
+                  <p className="text-xs text-slate-500">Hoặc bấm nút bên dưới để tạo mới một danh mục sản phẩm.</p>
+                  <button
+                    type="button"
+                    onClick={startNewCategory}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0d4ea6] text-white text-xs font-bold"
+                  >
+                    <Plus size={14} />
+                    Tạo danh mục mới
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-slate-900">
+                        {editingCategory.id ? `Chỉnh sửa: ${editingCategory.name}` : 'Thêm Danh Mục Sản Phẩm Mới'}
+                      </h3>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        Danh mục sẽ xuất hiện ngay trong bộ lọc Thiết bị và dropdown thêm/sửa sản phẩm.
+                      </p>
+                    </div>
+                    {editingCategory.id && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => deleteCategory(editingCategory)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold disabled:opacity-50"
+                      >
+                        <Trash2 size={13} />
+                        Xóa
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Tên danh mục *</label>
+                      <input
+                        type="text"
+                        value={editingCategory.name}
+                        onChange={(e) => setEditingCategory({ ...editingCategory, name: e.target.value })}
+                        placeholder="VD: Tấm pin năng lượng mặt trời"
+                        className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Đường dẫn Slug (tự tạo nếu để trống)
+                      </label>
+                      <input
+                        type="text"
+                        value={editingCategory.slug}
+                        onChange={(e) => setEditingCategory({ ...editingCategory, slug: e.target.value })}
+                        placeholder="tam-pin-nang-luong-mat-troi"
+                        className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Thứ tự hiển thị (số nhỏ lên trước)
+                      </label>
+                      <input
+                        type="number"
+                        value={editingCategory.sortOrder}
+                        onChange={(e) =>
+                          setEditingCategory({ ...editingCategory, sortOrder: Number(e.target.value) || 0 })
+                        }
+                        className="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-bold tabular-nums"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Trạng thái</label>
+                      <select
+                        value={editingCategory.status || 'published'}
+                        onChange={(e) => setEditingCategory({ ...editingCategory, status: e.target.value })}
+                        className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
+                      >
+                        <option value="published">Đang hiển thị (Published)</option>
+                        <option value="draft">Bản nháp (Draft)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <ImageUploadField
+                    label="Ảnh đại diện danh mục (tùy chọn)"
+                    value={editingCategory.imageUrl || ''}
+                    assetId={editingCategory.mediaId}
+                    getToken={requireToken}
+                    onUpload={(asset) =>
+                      setEditingCategory({ ...editingCategory, mediaId: asset.id, imageUrl: asset.url })
+                    }
+                    onUrlChange={(url) => setEditingCategory({ ...editingCategory, imageUrl: url })}
+                  />
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">Mô tả ngắn danh mục</label>
+                    <textarea
+                      rows={3}
+                      value={editingCategory.description || ''}
+                      onChange={(e) => setEditingCategory({ ...editingCategory, description: e.target.value })}
+                      placeholder="Mô tả ngắn gọn về nhóm thiết bị này..."
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
+                    />
+                  </div>
+
+                  <div className="pt-2 flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={saveCategory}
+                      className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#0d4ea6] hover:bg-[#0a3c82] text-white text-xs font-bold disabled:opacity-50"
+                    >
+                      <Save size={14} />
+                      {editingCategory.id ? 'Lưu danh mục' : 'Tạo danh mục'}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : mode === 'brands' ? (
         <div className="space-y-4">
           <AdminDataToolbar
             entity="brands"
