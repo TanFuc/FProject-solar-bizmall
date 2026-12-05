@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Package, RotateCcw } from 'lucide-react';
 import { mediaSource } from '@/lib/api/content-body';
 import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
+import { CORE_CATEGORY_ORDER, LEGACY_CATEGORY_ALIAS } from '@/lib/utils/product-categories';
 import type { ProductCard, ProductCategoryItem } from '@/types/bmsolar-api';
 
 interface CategorySectionProps {
@@ -119,7 +120,7 @@ function CategoryCarouselRow({ category, products, english }: CategorySectionPro
   const scrollByCards = (direction: -1 | 1) => {
     const el = railRef.current;
     if (!el) return;
-    const distance = Math.max(320, Math.round(el.clientWidth * 0.72));
+    const distance = Math.max(280, Math.round(el.clientWidth * 0.72));
     el.scrollBy({ left: direction * distance, behavior: 'smooth' });
   };
 
@@ -151,7 +152,6 @@ function CategoryCarouselRow({ category, products, english }: CategorySectionPro
     if (!dragState.current.active) return;
     dragState.current.active = false;
     setIsDragging(false);
-    // Clear moved flag on next tick so click handler can suppress accidental navigation after drag
     window.setTimeout(() => {
       dragState.current.moved = false;
     }, 0);
@@ -162,28 +162,26 @@ function CategoryCarouselRow({ category, products, english }: CategorySectionPro
   return (
     <section
       aria-labelledby={`cat-row-${category.slug}`}
-      className="space-y-4"
+      className="solar-cat-section"
     >
-      {/* Top Category Header Bar (Orange tag + Per-category filters + Blue "Xem tất cả >" button) */}
-      <div className="flex flex-wrap items-stretch justify-between gap-2 rounded-xl bg-[#F4F6F9] border border-slate-200/80 overflow-hidden">
-        {/* Left Orange Skew/Curved Category Badge */}
-        <div className="flex items-center bg-[#F27B1D] text-white px-5 py-3 sm:py-0 sm:min-h-[48px] rounded-tr-[28px] shrink-0">
-          <h2
-            id={`cat-row-${category.slug}`}
-            className="text-xs sm:text-sm font-extrabold uppercase tracking-wide whitespace-nowrap"
-          >
+      {/* Unified BM SOLAR Category Header Bar */}
+      <div className="solar-cat-bar">
+        <div className="solar-cat-title-wrap">
+          <span className="solar-cat-title-accent" aria-hidden="true" />
+          <h2 id={`cat-row-${category.slug}`} className="solar-cat-title">
             {category.name}
           </h2>
+          <span className="solar-cat-count">{products.length}</span>
         </div>
 
-        {/* Center Per-Category Filter Dropdowns */}
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3 px-3 py-2 flex-1 min-w-0">
+        {/* Per-Category Filters */}
+        <div className="solar-cat-filters">
           {brandOptions.length > 0 && (
             <select
               aria-label={`${english ? 'Filter brand for' : 'Lọc hãng cho'} ${category.name}`}
               value={brandFilter}
               onChange={(e) => setBrandFilter(e.target.value)}
-              className="h-9 min-w-[116px] rounded-lg border border-transparent hover:border-slate-300 bg-transparent px-2.5 text-xs sm:text-[13px] font-semibold text-slate-700 focus:border-brand-primary focus:bg-white focus:outline-none cursor-pointer"
+              className="solar-cat-select"
             >
               <option value="">{english ? 'Brand' : 'Hãng'}</option>
               {brandOptions.map((b) => (
@@ -199,7 +197,7 @@ function CategoryCarouselRow({ category, products, english }: CategorySectionPro
               aria-label={`${english ? 'Filter type for' : 'Lọc loại cho'} ${category.name}`}
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="h-9 min-w-[116px] rounded-lg border border-transparent hover:border-slate-300 bg-transparent px-2.5 text-xs sm:text-[13px] font-semibold text-slate-700 focus:border-brand-primary focus:bg-white focus:outline-none cursor-pointer"
+              className="solar-cat-select"
             >
               <option value="">{english ? 'Type' : 'Loại'}</option>
               {typeOptions.map((t) => (
@@ -215,7 +213,7 @@ function CategoryCarouselRow({ category, products, english }: CategorySectionPro
               aria-label={`${english ? 'Filter power for' : 'Lọc công suất cho'} ${category.name}`}
               value={powerFilter}
               onChange={(e) => setPowerFilter(e.target.value)}
-              className="h-9 min-w-[126px] rounded-lg border border-transparent hover:border-slate-300 bg-transparent px-2.5 text-xs sm:text-[13px] font-semibold text-slate-700 focus:border-brand-primary focus:bg-white focus:outline-none cursor-pointer"
+              className="solar-cat-select"
             >
               <option value="">{english ? 'Power' : 'Công suất'}</option>
               {powerOptions.map((p) => (
@@ -234,7 +232,7 @@ function CategoryCarouselRow({ category, products, english }: CategorySectionPro
                 setTypeFilter('');
                 setPowerFilter('');
               }}
-              className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-white border border-slate-200 text-[11px] font-bold text-slate-600 hover:text-brand-primary hover:border-brand-primary/40"
+              className="solar-cat-reset"
             >
               <RotateCcw size={12} aria-hidden="true" />
               <span>{english ? 'Reset' : 'Xóa lọc'}</span>
@@ -242,41 +240,37 @@ function CategoryCarouselRow({ category, products, english }: CategorySectionPro
           )}
         </div>
 
-        {/* Right Blue "Xem tất cả >" Button */}
-        <div className="flex items-center p-1.5 shrink-0">
-          <Link
-            href={viewAllHref}
-            className="inline-flex items-center gap-1 h-9 px-4 rounded-lg bg-[#027DC2] hover:bg-[#0D4EA6] text-white text-xs sm:text-[13px] font-bold transition-colors whitespace-nowrap"
-          >
+        {/* Carousel Navigation Arrows + View All CTA (never overlaps cards) */}
+        <div className="solar-cat-actions">
+          {filtered.length > 1 && (
+            <div className="solar-rail-nav-group">
+              <button
+                type="button"
+                onClick={() => scrollByCards(-1)}
+                aria-label={english ? `Scroll ${category.name} left` : `Trượt trái ${category.name}`}
+                className="solar-rail-arrow"
+              >
+                <ChevronLeft size={17} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollByCards(1)}
+                aria-label={english ? `Scroll ${category.name} right` : `Trượt phải ${category.name}`}
+                className="solar-rail-arrow"
+              >
+                <ChevronRight size={17} aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          <Link href={viewAllHref} className="solar-cat-more">
             <span>{english ? 'View all' : 'Xem tất cả'}</span>
             <ChevronRight size={15} aria-hidden="true" />
           </Link>
         </div>
       </div>
 
-      {/* Horizontal Draggable Carousel Rail (Max 10 cards) */}
-      <div className="relative group/rail">
-        {filtered.length > 0 && (
-          <>
-            <button
-              type="button"
-              onClick={() => scrollByCards(-1)}
-              aria-label={english ? `Scroll ${category.name} left` : `Trượt trái ${category.name}`}
-              className="hidden sm:grid place-items-center absolute left-0 top-1/2 -translate-y-1/2 -translate-x-3 z-10 size-10 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-brand-primary hover:border-brand-primary/40 shadow-md transition-all"
-            >
-              <ChevronLeft size={20} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollByCards(1)}
-              aria-label={english ? `Scroll ${category.name} right` : `Trượt phải ${category.name}`}
-              className="hidden sm:grid place-items-center absolute right-0 top-1/2 -translate-y-1/2 translate-x-3 z-10 size-10 rounded-full bg-white border border-slate-200 text-slate-500 hover:text-brand-primary hover:border-brand-primary/40 shadow-md transition-all"
-            >
-              <ChevronRight size={20} aria-hidden="true" />
-            </button>
-          </>
-        )}
-
+      {/* Smooth Draggable Horizontal Product Rail (Max 10 items) */}
+      <div className="solar-cat-rail-wrap">
         {filtered.length > 0 ? (
           <div
             ref={railRef}
@@ -285,9 +279,7 @@ function CategoryCarouselRow({ category, products, english }: CategorySectionPro
             onPointerUp={finishDrag}
             onPointerCancel={finishDrag}
             onPointerLeave={finishDrag}
-            className={`flex gap-4 overflow-x-auto pb-2 pt-1 px-1 select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
-              isDragging ? 'cursor-grabbing' : 'cursor-grab scroll-smooth'
-            }`}
+            className={`solar-cat-rail${isDragging ? ' is-dragging' : ''}`}
           >
             {filtered.map(({ product, specs }) => {
               const cover = mediaSource(product.coverMediaUrl);
@@ -302,10 +294,9 @@ function CategoryCarouselRow({ category, products, english }: CategorySectionPro
                       e.preventDefault();
                     }
                   }}
-                  className="shrink-0 w-[300px] sm:w-[360px] lg:w-[390px] rounded-2xl border border-slate-200/90 bg-white p-4 sm:p-5 flex items-center gap-4 hover:border-brand-primary/45 hover:shadow-md transition-all group/card"
+                  className="solar-cat-card"
                 >
-                  {/* Left Product Photo */}
-                  <div className="w-24 h-28 sm:w-28 sm:h-32 shrink-0 rounded-xl bg-slate-50/70 flex items-center justify-center p-2 overflow-hidden">
+                  <div className="solar-cat-card-photo">
                     {cover ? (
                       <img
                         src={cover}
@@ -313,54 +304,45 @@ function CategoryCarouselRow({ category, products, english }: CategorySectionPro
                         loading="lazy"
                         decoding="async"
                         draggable={false}
-                        className="max-w-full max-h-full object-contain transition-transform duration-300 group-hover/card:scale-105"
                       />
                     ) : (
-                      <Package size={32} className="text-slate-300" aria-hidden="true" />
+                      <Package size={30} className="text-slate-300" aria-hidden="true" />
                     )}
                   </div>
 
-                  {/* Right Product Info (Matches reference screenshot layout) */}
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <h3 className="text-xs sm:text-[13px] font-bold uppercase leading-snug text-slate-800 group-hover/card:text-brand-primary line-clamp-3 transition-colors">
-                      {product.name}
-                    </h3>
-
-                    <div className="space-y-0.5 text-xs text-slate-600">
+                  <div className="solar-cat-card-body">
+                    <h3 className="solar-cat-card-title">{product.name}</h3>
+                    <div className="solar-cat-card-meta">
                       {specs.power && (
-                        <p className="truncate">
+                        <p>
                           <span>{english ? 'Power: ' : 'Công suất: '}</span>
-                          <strong className="font-bold text-slate-900">{specs.power}</strong>
+                          <strong>{specs.power}</strong>
                         </p>
                       )}
                       {product.brandName && (
-                        <p className="truncate">
+                        <p>
                           <span>{english ? 'Brand: ' : 'Hãng: '}</span>
-                          <strong className="font-bold text-slate-900">{product.brandName}</strong>
+                          <strong>{product.brandName}</strong>
                         </p>
                       )}
                     </div>
-
-                    {(product.priceMin || product.priceMax || product.salePrice || product.originalPrice) && (
-                      <div className="pt-0.5">
-                        <ProductPriceDisplay
-                          priceMin={product.priceMin}
-                          priceMax={product.priceMax}
-                          originalPrice={product.originalPrice}
-                          salePrice={product.salePrice}
-                          discountPercent={product.discountPercent}
-                          variant="card"
-                          english={english}
-                        />
-                      </div>
-                    )}
+                    <ProductPriceDisplay
+                      priceMin={product.priceMin}
+                      priceMax={product.priceMax}
+                      originalPrice={product.originalPrice}
+                      salePrice={product.salePrice}
+                      discountPercent={product.discountPercent}
+                      fallbackText={product.priceEstimate}
+                      variant="card"
+                      english={english}
+                    />
                   </div>
                 </Link>
               );
             })}
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 py-8 px-4 text-center text-xs text-slate-500">
+          <div className="solar-cat-empty">
             {hasRowFilter
               ? english
                 ? 'No products match the selected filter in this category.'
@@ -374,15 +356,6 @@ function CategoryCarouselRow({ category, products, english }: CategorySectionPro
     </section>
   );
 }
-
-const PREFERRED_CATEGORY_ORDER = [
-  'tam-pin-nang-luong-mat-troi',
-  'bien-tan-inverter',
-  'pin-luu-tru-lithium',
-  'tram-sac-xe-dien',
-  'phu-kien-he-thong-khung',
-  'den-nang-luong',
-];
 
 export function ProductCategoryCarousels({
   categories,
@@ -403,13 +376,7 @@ export function ProductCategoryCarousels({
     for (const p of products) {
       const slug = p.category?.slug;
       if (!slug) continue;
-      // Map legacy storage/accessory slugs cleanly into the 6 core categories if needed
-      const normalizedSlug =
-        slug === 'all-in-one-dong-bo' || slug === 'bess-luu-tru-lon'
-          ? 'pin-luu-tru-lithium'
-          : slug === 'phu-kien-solar'
-            ? 'phu-kien-he-thong-khung'
-            : slug;
+      const normalizedSlug = LEGACY_CATEGORY_ALIAS[slug] || slug;
       const list = productsByCat.get(normalizedSlug) ?? [];
       list.push(p);
       productsByCat.set(normalizedSlug, list);
@@ -418,7 +385,7 @@ export function ProductCategoryCarousels({
     const sections: Array<{ category: ProductCategoryItem; items: ProductCard[] }> = [];
     const seen = new Set<string>();
 
-    for (const slug of PREFERRED_CATEGORY_ORDER) {
+    for (const slug of CORE_CATEGORY_ORDER) {
       const cat = bySlug.get(slug);
       if (cat) {
         seen.add(slug);
@@ -426,9 +393,9 @@ export function ProductCategoryCarousels({
       }
     }
 
-    // Include any additional admin-created categories that have published products
+    // Include any newly created custom categories that have published products (excluding merged legacy aliases)
     for (const cat of categories) {
-      if (seen.has(cat.slug)) continue;
+      if (seen.has(cat.slug) || LEGACY_CATEGORY_ALIAS[cat.slug]) continue;
       const items = productsByCat.get(cat.slug) ?? [];
       if (items.length > 0) {
         sections.push({ category: cat, items });
@@ -439,7 +406,7 @@ export function ProductCategoryCarousels({
   }, [categories, products]);
 
   return (
-    <div id="danh-muc-san-pham" className="space-y-8">
+    <div id="danh-muc-san-pham" className="solar-cat-stack">
       {orderedSections.map(({ category, items }) => (
         <CategoryCarouselRow
           key={category.id}

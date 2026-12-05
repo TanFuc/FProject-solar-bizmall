@@ -34,15 +34,9 @@ import { CatalogPendingIndicator } from '@/components/ui/CatalogPendingIndicator
 import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
 import { ProductCategoryCarousels } from '@/components/blocks/ProductCategoryCarousels';
 import { ProductSuggestions } from '@/components/blocks/ProductSuggestions';
+import { CORE_CATEGORY_ORDER, LEGACY_CATEGORY_ALIAS } from '@/lib/utils/product-categories';
 
-const CORE_CATEGORY_SLUGS = new Set([
-  'tam-pin-nang-luong-mat-troi',
-  'bien-tan-inverter',
-  'pin-luu-tru-lithium',
-  'tram-sac-xe-dien',
-  'phu-kien-he-thong-khung',
-  'den-nang-luong',
-]);
+const CORE_CATEGORY_SLUGS = new Set<string>(CORE_CATEGORY_ORDER);
 
 import type { Metadata } from 'next';
 
@@ -140,19 +134,34 @@ export default async function ProductsPage({ searchParams }: Props) {
 
   const categoryCounts = new Map<string, number>();
   for (const item of allCatalogSample.data) {
-    const slug = item.category?.slug;
-    if (slug) {
-      categoryCounts.set(slug, (categoryCounts.get(slug) || 0) + 1);
+    const rawSlug = item.category?.slug;
+    if (rawSlug) {
+      const normalized = LEGACY_CATEGORY_ALIAS[rawSlug] || rawSlug;
+      categoryCounts.set(normalized, (categoryCounts.get(normalized) || 0) + 1);
     }
   }
 
   const allCategories = categoryRows
+    .filter(
+      (item) =>
+        (!LEGACY_CATEGORY_ALIAS[item.slug] || item.slug === resolvedSearchParams.category) &&
+        (CORE_CATEGORY_SLUGS.has(item.slug) ||
+          (categoryCounts.get(item.slug) || 0) > 0 ||
+          item.slug === resolvedSearchParams.category)
+    )
     .map((item) => ({
       ...item,
       name: translate(item.name),
       count: categoryCounts.get(item.slug) || 0,
     }))
-    .filter((item) => CORE_CATEGORY_SLUGS.has(item.slug) || item.count > 0 || item.slug === resolvedSearchParams.category);
+    .sort((a, b) => {
+      const idxA = (CORE_CATEGORY_ORDER as readonly string[]).indexOf(a.slug);
+      const idxB = (CORE_CATEGORY_ORDER as readonly string[]).indexOf(b.slug);
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+      if (idxA !== -1) return -1;
+      if (idxB !== -1) return 1;
+      return (a.sortOrder ?? 999) - (b.sortOrder ?? 999);
+    });
 
   const audiences = audienceRows.map((item) => ({
     ...item,
