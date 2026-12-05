@@ -13,6 +13,7 @@ import (
 
 	"bmsolar-backend/internal/common/errors"
 	"bmsolar-backend/internal/common/id"
+	"bmsolar-backend/internal/common/seoauto"
 	"bmsolar-backend/internal/common/slug"
 	"bmsolar-backend/internal/config"
 	"bmsolar-backend/internal/database/models"
@@ -677,9 +678,39 @@ func (h *Handler) ImportData(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if res.Created > 0 || res.Updated > 0 {
+		h.notifyPublicEntityChange(entity, "ContentPublished")
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": res})
+}
+
+func (h *Handler) notifyPublicEntityChange(entity, eventType string) {
+	pathByEntity := map[string]struct {
+		resourceType string
+		path         string
+	}{
+		"products":           {resourceType: "product", path: "/san-pham"},
+		"product_categories": {resourceType: "product", path: "/san-pham"},
+		"brands":             {resourceType: "product", path: "/san-pham"},
+		"articles":           {resourceType: "post", path: "/tin-tuc"},
+		"projects":           {resourceType: "project", path: "/du-an"},
+		"solutions":          {resourceType: "solution", path: "/giai-phap"},
+		"turnkey_packages":   {resourceType: "solution", path: "/gia-lap-tron-goi"},
+	}
+	target, ok := pathByEntity[entity]
+	if !ok {
+		return
+	}
+	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+		EventType:        eventType,
+		ResourceType:     target.resourceType,
+		ResourceID:       entity,
+		CanonicalPath:    target.path,
+		PublicationState: "published",
+	})
 }
 
 func parseIncomingRecordsWithMeta(r *http.Request) ([]map[string]any, []string, string, error) {
@@ -1668,6 +1699,16 @@ func (h *Handler) BulkAction(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		errors.WriteJSON(w, r, errors.Internal("Bulk action failed: "+err.Error()))
 		return
+	}
+
+	if affected > 0 {
+		evType := "ContentUpdated"
+		if action == "publish" {
+			evType = "ContentPublished"
+		} else if action == "draft" || action == "unpublish" || action == "delete" {
+			evType = "ContentUnpublished"
+		}
+		h.notifyPublicEntityChange(entity, evType)
 	}
 
 	w.Header().Set("Content-Type", "application/json")

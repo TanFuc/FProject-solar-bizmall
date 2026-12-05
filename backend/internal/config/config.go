@@ -66,11 +66,16 @@ type Config struct {
 	RedisDB       int
 
 	// SEO & Logging
-	LogLevel            string
-	SeoAIProvider       string
-	SeoAIKey            string
-	CMSRevalidateSecret string
-	IndexNowKey         string
+	LogLevel                 string
+	SeoAIProvider            string
+	SeoAIKey                 string
+	CMSRevalidateSecret      string
+	WebInternalURL           string
+	IndexNowKey              string
+	GSCSiteURL               string
+	GoogleServiceAccountJSON string
+	GoogleServiceAccountFile string
+	GoogleIndexingAPIEnabled bool
 }
 
 func Load() *Config {
@@ -176,11 +181,16 @@ func Load() *Config {
 		RedisDB:       getIntEnv("REDIS_DB", 0),
 
 		// Misc
-		LogLevel:            getEnv("LOG_LEVEL", "info"),
-		SeoAIProvider:       getEnv("SEO_AI_PROVIDER", "deterministic"),
-		SeoAIKey:            getEnv("SEO_AI_API_KEY", ""),
-		CMSRevalidateSecret: getEnv("CMS_REVALIDATE_SECRET", ""),
-		IndexNowKey:         getEnv("INDEXNOW_KEY", ""),
+		LogLevel:                 getEnv("LOG_LEVEL", "info"),
+		SeoAIProvider:            getEnv("SEO_AI_PROVIDER", "deterministic"),
+		SeoAIKey:                 getEnv("SEO_AI_API_KEY", ""),
+		CMSRevalidateSecret:      getEnv("CMS_REVALIDATE_SECRET", ""),
+		WebInternalURL:           getEnv("WEB_INTERNAL_URL", ""),
+		IndexNowKey:              getEnv("INDEXNOW_KEY", ""),
+		GSCSiteURL:               getEnv("GSC_SITE_URL", ""),
+		GoogleServiceAccountJSON: getEnv("GOOGLE_SERVICE_ACCOUNT_JSON", ""),
+		GoogleServiceAccountFile: getEnv("GOOGLE_SERVICE_ACCOUNT_FILE", ""),
+		GoogleIndexingAPIEnabled: getBoolEnv("GOOGLE_INDEXING_API_ENABLED", false),
 	}
 }
 

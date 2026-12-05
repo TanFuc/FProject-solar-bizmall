@@ -201,8 +201,85 @@ func SignPayload(body []byte, secret string) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
+func dispatchRevalidate(cfg *config.Config, ev OutboxEvent) IndexingLogEntry {
+	baseURL := strings.TrimRight(cfg.WebPublicURL, "/")
+	revalidateBase := baseURL
+	if strings.TrimSpace(cfg.WebInternalURL) != "" {
+		revalidateBase = strings.TrimRight(cfg.WebInternalURL, "/")
+	}
+	secret := strings.TrimSpace(cfg.CMSRevalidateSecret)
+	targetURL := baseURL
+	if ev.CanonicalPath != "/" {
+		targetURL += ev.CanonicalPath
+	}
+	if secret == "" {
+		return IndexingLogEntry{
+			Channel:   "revalidate",
+			EventType: ev.EventType,
+			URL:       targetURL,
+			Success:   false,
+			Message:   "Chưa cấu hình CMS_REVALIDATE_SECRET",
+		}
+	}
+
+	payload, err := json.Marshal(ev)
+	if err != nil {
+		return IndexingLogEntry{
+			Channel:   "revalidate",
+			EventType: ev.EventType,
+			URL:       targetURL,
+			Success:   false,
+			Message:   err.Error(),
+		}
+	}
+	endpoint := revalidateBase + "/api/cms/revalidate"
+	req, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(payload))
+	if err != nil {
+		return IndexingLogEntry{
+			Channel:   "revalidate",
+			EventType: ev.EventType,
+			URL:       targetURL,
+			Success:   false,
+			Message:   err.Error(),
+		}
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-BMSolar-Signature", SignPayload(payload, secret))
+	resp, err := httpClient.Do(req)
+	if err != nil {
+		slog.Debug("seo_revalidate_skipped", "path", ev.CanonicalPath, "error", err.Error())
+		entry := IndexingLogEntry{
+			Channel:   "revalidate",
+			EventType: ev.EventType,
+			URL:       targetURL,
+			Success:   false,
+			Message:   err.Error(),
+		}
+		recordIndexingLog(entry)
+		return entry
+	}
+	_ = resp.Body.Close()
+	ok := resp.StatusCode >= 200 && resp.StatusCode < 300
+	msg := "Đã làm mới cache & sitemap.xml trên Next.js"
+	if !ok {
+		msg = fmt.Sprintf("Next.js revalidate HTTP %d", resp.StatusCode)
+	}
+	entry := IndexingLogEntry{
+		Channel:    "revalidate",
+		EventType:  ev.EventType,
+		URL:        targetURL,
+		Success:    ok,
+		HTTPStatus: resp.StatusCode,
+		Message:    msg,
+	}
+	recordIndexingLog(entry)
+	slog.Info("seo_revalidate_dispatched", "event", ev.EventType, "path", ev.CanonicalPath, "status", resp.StatusCode)
+	return entry
+}
+
 // NotifyRevalidateAsync silently dispatches an HMAC-signed revalidation event to the Next.js frontend
-// and optionally submits newly published public URLs to IndexNow (Bing/Yandex/Naver/Seznam).
+// and automatically submits newly published/updated URLs to Google Search Console Sitemaps API,
+// Google Indexing API (if explicitly enabled), and IndexNow (Bing/Yandex/Naver/Seznam).
 // It runs in a background goroutine and never blocks or fails the admin API request.
 func NotifyRevalidateAsync(cfg *config.Config, ev OutboxEvent) {
 	if cfg == nil || strings.TrimSpace(cfg.WebPublicURL) == "" {
@@ -220,33 +297,39 @@ func NotifyRevalidateAsync(cfg *config.Config, ev OutboxEvent) {
 	ev.CanonicalPath = NormalizeCanonicalPath(ev.CanonicalPath)
 
 	baseURL := strings.TrimRight(cfg.WebPublicURL, "/")
-	secret := strings.TrimSpace(cfg.CMSRevalidateSecret)
+	fullURL := baseURL
+	if ev.CanonicalPath != "/" {
+		fullURL += ev.CanonicalPath
+	}
 	indexNowKey := strings.TrimSpace(cfg.IndexNowKey)
 
 	go func() {
 		// 1. Trigger Next.js on-demand ISR + Sitemap cache revalidation if secret is configured
-		if secret != "" {
-			payload, err := json.Marshal(ev)
-			if err == nil {
-				endpoint := baseURL + "/api/cms/revalidate"
-				req, err := http.NewRequest(http.MethodPost, endpoint, bytes.NewReader(payload))
-				if err == nil {
-					req.Header.Set("Content-Type", "application/json")
-					req.Header.Set("X-BMSolar-Signature", SignPayload(payload, secret))
-					resp, err := httpClient.Do(req)
-					if err != nil {
-						slog.Debug("seo_revalidate_skipped", "path", ev.CanonicalPath, "error", err.Error())
-					} else {
-						_ = resp.Body.Close()
-						slog.Info("seo_revalidate_dispatched", "event", ev.EventType, "path", ev.CanonicalPath, "status", resp.StatusCode)
-					}
-				}
+		if strings.TrimSpace(cfg.CMSRevalidateSecret) != "" {
+			_ = dispatchRevalidate(cfg, ev)
+		}
+
+		if isLocalURL(baseURL) {
+			return
+		}
+
+		isIndexableEvent := ev.PublicationState == "published" || ev.EventType == "ContentUnpublished"
+		if !isIndexableEvent {
+			return
+		}
+
+		// 2. Automatically resubmit sitemap.xml to Google Search Console Webmasters API (debounced 30s)
+		if sa, _ := loadGoogleServiceAccount(cfg); sa != nil {
+			_ = SubmitGoogleSearchConsoleSitemap(cfg, baseURL, ev.EventType, false)
+			// 3. Optional Google Indexing API notification when explicitly enabled via env
+			if cfg.GoogleIndexingAPIEnabled {
+				_ = SubmitGoogleIndexingAPI(cfg, fullURL, ev.EventType)
 			}
 		}
 
-		// 2. Submit published public URLs to IndexNow (compliant search discovery for Bing/Yandex/Naver)
-		if indexNowKey != "" && ev.PublicationState == "published" && !isLocalURL(baseURL) {
-			submitIndexNow(baseURL, ev.CanonicalPath, indexNowKey)
+		// 4. Submit published public URLs to IndexNow (Bing/Yandex/DuckDuckGo/Naver/Seznam)
+		if indexNowKey != "" && ev.PublicationState == "published" {
+			_ = submitIndexNow(baseURL, ev.CanonicalPath, indexNowKey)
 		}
 	}()
 }
@@ -260,10 +343,10 @@ func isLocalURL(raw string) bool {
 	return host == "" || host == "localhost" || host == "127.0.0.1" || strings.HasSuffix(host, ".local")
 }
 
-func submitIndexNow(baseURL, canonicalPath, key string) {
+func submitIndexNow(baseURL, canonicalPath, key string) IndexingLogEntry {
 	parsed, err := url.Parse(baseURL)
 	if err != nil {
-		return
+		return IndexingLogEntry{Channel: "indexnow", URL: baseURL, Success: false, Message: err.Error()}
 	}
 	fullURL := baseURL
 	if canonicalPath != "/" {
@@ -276,18 +359,35 @@ func submitIndexNow(baseURL, canonicalPath, key string) {
 		"urlList":     []string{fullURL, baseURL + "/sitemap.xml"},
 	})
 	if err != nil {
-		return
+		return IndexingLogEntry{Channel: "indexnow", URL: fullURL, Success: false, Message: err.Error()}
 	}
 	req, err := http.NewRequest(http.MethodPost, "https://api.indexnow.org/indexnow", bytes.NewReader(body))
 	if err != nil {
-		return
+		return IndexingLogEntry{Channel: "indexnow", URL: fullURL, Success: false, Message: err.Error()}
 	}
 	req.Header.Set("Content-Type", "application/json; charset=utf-8")
 	resp, err := httpClient.Do(req)
 	if err != nil {
 		slog.Debug("seo_indexnow_skipped", "url", fullURL, "error", err.Error())
-		return
+		entry := IndexingLogEntry{Channel: "indexnow", EventType: "IndexNow", URL: fullURL, Success: false, Message: err.Error()}
+		recordIndexingLog(entry)
+		return entry
 	}
 	_ = resp.Body.Close()
+	ok := resp.StatusCode >= 200 && resp.StatusCode < 300
+	msg := "Đã gửi URL & sitemap lên IndexNow (Bing/Yandex/DuckDuckGo)"
+	if !ok {
+		msg = fmt.Sprintf("IndexNow HTTP %d", resp.StatusCode)
+	}
+	entry := IndexingLogEntry{
+		Channel:    "indexnow",
+		EventType:  "IndexNow",
+		URL:        fullURL,
+		Success:    ok,
+		HTTPStatus: resp.StatusCode,
+		Message:    msg,
+	}
+	recordIndexingLog(entry)
 	slog.Info("seo_indexnow_submitted", "url", fullURL, "status", resp.StatusCode)
+	return entry
 }

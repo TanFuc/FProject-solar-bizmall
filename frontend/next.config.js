@@ -49,7 +49,9 @@ const nextConfig = {
     ];
   },
   async rewrites() {
+    const indexNowKey = (process.env.INDEXNOW_KEY || '').trim();
     return [
+      ...(indexNowKey ? [{ source: `/${indexNowKey}.txt`, destination: '/api/indexnow-key' }] : []),
       { source: '/home', destination: '/' },
       { source: '/trang-chu', destination: '/' },
       { source: '/about', destination: '/gioi-thieu' },

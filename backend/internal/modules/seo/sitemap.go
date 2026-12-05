@@ -58,6 +58,7 @@ func GenerateSitemap(db *gorm.DB, cfg *config.Config) ([]byte, error) {
 		Priority   string
 	}{
 		{"/", "daily", "1.0"},
+		{"/en", "daily", "0.9"},
 		{"/gioi-thieu", "monthly", "0.8"},
 		{"/giai-phap", "weekly", "0.9"},
 		{"/gia-lap-tron-goi", "weekly", "0.9"},
@@ -159,7 +160,7 @@ func ServeSitemap(db *gorm.DB, cfg *config.Config) http.HandlerFunc {
 		}
 
 		w.Header().Set("Content-Type", "application/xml; charset=utf-8")
-		w.Header().Set("Cache-Control", "public, max-age=1800")
+		w.Header().Set("Cache-Control", "public, max-age=60")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write(sitemapBytes)
 	}

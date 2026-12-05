@@ -570,6 +570,14 @@ func (h *Handler) AdminCreateCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+		EventType:        "ContentPublished",
+		ResourceType:     "product",
+		ResourceID:       c.ID,
+		CanonicalPath:    "/san-pham",
+		PublicationState: c.Status,
+	})
+
 	w.WriteHeader(http.StatusCreated)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": c})
@@ -615,6 +623,14 @@ func (h *Handler) AdminUpdateCategory(w http.ResponseWriter, r *http.Request) {
 		errors.WriteJSON(w, r, errors.Conflict("CATEGORY_EXISTS", "Slug danh mục đã tồn tại hoặc không thể lưu"))
 		return
 	}
+
+	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+		EventType:        "ContentUpdated",
+		ResourceType:     "product",
+		ResourceID:       existing.ID,
+		CanonicalPath:    "/san-pham",
+		PublicationState: existing.Status,
+	})
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": existing})
@@ -680,6 +696,14 @@ func (h *Handler) AdminCreateBrand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+		EventType:        "ContentPublished",
+		ResourceType:     "product",
+		ResourceID:       b.ID,
+		CanonicalPath:    "/san-pham",
+		PublicationState: "published",
+	})
+
 	w.WriteHeader(http.StatusCreated)
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": b})
@@ -703,6 +727,14 @@ func (h *Handler) AdminUpdateBrand(w http.ResponseWriter, r *http.Request) {
 		errors.WriteJSON(w, r, errors.Internal("Failed to save content"))
 		return
 	}
+
+	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+		EventType:        "ContentUpdated",
+		ResourceType:     "product",
+		ResourceID:       existing.ID,
+		CanonicalPath:    "/san-pham",
+		PublicationState: "published",
+	})
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": existing})

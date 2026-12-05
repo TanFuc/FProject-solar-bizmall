@@ -44,6 +44,8 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 		pr.Get("/admin/seo/{entityKind}/{entityId}", h.GetSeoMetadata)
 		pr.Get("/admin/seo/{entityKind}/{entityId}/keywords", h.GetAutomaticKeywords)
 		pr.Get("/admin/seo/automatic-keywords", h.ListAutomaticKeywords)
+		pr.Get("/admin/seo/indexing-status", h.GetIndexingStatus)
+		pr.Post("/admin/seo/ping-search-engines", h.PingSearchEngines)
 		pr.Put("/admin/seo/{entityKind}/{entityId}", h.UpdateSeoMetadata)
 
 		// Redirects
@@ -183,6 +185,51 @@ func (h *Handler) UpdateSeoMetadata(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": meta})
+}
+
+func (h *Handler) GetIndexingStatus(w http.ResponseWriter, r *http.Request) {
+	status := seoauto.GetIndexingStatus(h.cfg)
+	var productsCount, articlesCount, projectsCount, solutionsCount, pagesCount, packagesCount int64
+	h.db.Model(&models.Product{}).Where("status = 'published'").Count(&productsCount)
+	h.db.Model(&models.Article{}).Where("status = 'published'").Count(&articlesCount)
+	h.db.Model(&models.Project{}).Where("status = 'published'").Count(&projectsCount)
+	h.db.Model(&models.Solution{}).Where("status = 'published'").Count(&solutionsCount)
+	h.db.Model(&models.Page{}).Where("publication_state = 'published'").Count(&pagesCount)
+	h.db.Model(&models.TurnkeyPackage{}).Where("status = 'published'").Count(&packagesCount)
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"data": map[string]any{
+			"status": status,
+			"counts": map[string]int64{
+				"products":        productsCount,
+				"articles":        articlesCount,
+				"projects":        projectsCount,
+				"solutions":       solutionsCount,
+				"pages":           pagesCount,
+				"turnkeyPackages": packagesCount,
+				"staticCore":      17,
+			},
+		},
+	})
+}
+
+func (h *Handler) PingSearchEngines(w http.ResponseWriter, r *http.Request) {
+	var input struct {
+		CanonicalPath string `json:"canonicalPath"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&input)
+	if strings.TrimSpace(input.CanonicalPath) == "" {
+		input.CanonicalPath = "/"
+	}
+	results := seoauto.TriggerManualIndexing(h.cfg, input.CanonicalPath)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"data": map[string]any{
+			"results": results,
+			"status":  seoauto.GetIndexingStatus(h.cfg),
+		},
+	})
 }
 
 func (h *Handler) ListRedirects(w http.ResponseWriter, r *http.Request) {

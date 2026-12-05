@@ -44,6 +44,7 @@ export interface RevalidationResult {
  */
 export const ALLOWED_ROUTE_PATTERNS = [
   /^\/$/,
+  /^\/en$/,
   /^\/gioi-thieu$/,
   /^\/giai-phap$/,
   /^\/giai-phap\/[a-z0-9-]+$/,
@@ -117,19 +118,19 @@ export function processIndexingEvent(event: ContentOutboxEvent): RevalidationRes
   // Invalidate parent listing pages and homepage when items change
   switch (resourceType) {
     case 'product':
-      pathsToRevalidate.push('/san-pham', '/');
+      pathsToRevalidate.push('/san-pham', '/gia-thiet-bi', '/', '/en');
       break;
     case 'post':
-      pathsToRevalidate.push('/tin-tuc', '/');
+      pathsToRevalidate.push('/tin-tuc', '/', '/en');
       break;
     case 'project':
-      pathsToRevalidate.push('/du-an', '/');
+      pathsToRevalidate.push('/du-an', '/', '/en');
       break;
     case 'solution':
-      pathsToRevalidate.push('/giai-phap', '/');
+      pathsToRevalidate.push('/giai-phap', '/gia-lap-tron-goi', '/', '/en');
       break;
     default:
-      pathsToRevalidate.push('/');
+      pathsToRevalidate.push('/', '/en');
   }
 
   // Handle slug change / move: invalidate previous route as well
