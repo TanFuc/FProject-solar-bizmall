@@ -6,10 +6,11 @@ import Link from 'next/link';
 import { ContentTrack } from '@/components/ui/ContentTrack';
 import { ArrowRight } from 'lucide-react';
 import { ProductCard } from '@/types/bmsolar-api';
+import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
 import { useTranslation } from '@/lib/i18n';
 
 export function FeaturedProducts({ products, title }: { products?: ProductCard[]; title?: string }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
 
   if (!products?.length) return null;
 
@@ -47,6 +48,16 @@ export function FeaturedProducts({ products, title }: { products?: ProductCard[]
               )}
             </div>
             <h3>{product.name}</h3>
+            <ProductPriceDisplay
+              priceMin={product.priceMin}
+              priceMax={product.priceMax}
+              originalPrice={product.originalPrice}
+              salePrice={product.salePrice}
+              discountPercent={product.discountPercent}
+              fallbackText={product.priceEstimate}
+              variant="card"
+              english={locale === 'en'}
+            />
             <p>{product.summary}</p>
             <ArrowRight size={17} aria-hidden="true" className="transition-transform group-hover:translate-x-0.5" />
           </Link>

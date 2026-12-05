@@ -4,6 +4,7 @@ import (
 	"bmsolar-backend/internal/common/keywords"
 	"bmsolar-backend/internal/common/seoauto"
 	"encoding/json"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -137,18 +138,71 @@ func (h *Handler) GetPublicAudiences(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func normalizePositiveInt64(v *int64) *int64 {
+	if v == nil || *v <= 0 {
+		return nil
+	}
+	val := *v
+	return &val
+}
+
+func validateAndNormalizeProductPrices(priceMin, priceMax, originalPrice, salePrice **int64) string {
+	*priceMin = normalizePositiveInt64(*priceMin)
+	*priceMax = normalizePositiveInt64(*priceMax)
+	*originalPrice = normalizePositiveInt64(*originalPrice)
+	*salePrice = normalizePositiveInt64(*salePrice)
+
+	if *priceMin != nil && *priceMax != nil && **priceMin > **priceMax {
+		return "Giá thấp nhất không được lớn hơn giá cao nhất"
+	}
+	if *originalPrice != nil && *salePrice != nil && **salePrice > **originalPrice {
+		return "Giá giảm phải nhỏ hơn hoặc bằng giá gốc"
+	}
+	return ""
+}
+
+func computeProductDiscountPercent(priceMin, priceMax, originalPrice, salePrice *int64) int {
+	if originalPrice == nil || *originalPrice <= 0 {
+		return 0
+	}
+	orig := *originalPrice
+	var ref int64
+	if salePrice != nil && *salePrice > 0 && *salePrice < orig {
+		ref = *salePrice
+	} else if priceMin != nil && *priceMin > 0 && *priceMin < orig {
+		ref = *priceMin
+	} else if priceMax != nil && *priceMax > 0 && *priceMax < orig {
+		ref = *priceMax
+	} else {
+		return 0
+	}
+	pct := int(math.Round(float64(orig-ref) / float64(orig) * 100))
+	if pct < 1 {
+		pct = 1
+	}
+	if pct > 99 {
+		pct = 99
+	}
+	return pct
+}
+
 type ProductCardDTO struct {
-	HasEnglish   bool     `json:"hasEnglish"`
-	ID           string   `json:"id"`
-	SKU          string   `json:"sku"`
-	Slug         string   `json:"slug"`
-	Name         string   `json:"name"`
-	Summary      string   `json:"summary"`
-	CategorySlug string   `json:"categorySlug"`
-	CategoryName string   `json:"categoryName"`
-	BrandName    *string  `json:"brandName,omitempty"`
-	CoverURL     *string  `json:"coverUrl,omitempty"`
-	Audiences    []string `json:"audiences"`
+	HasEnglish      bool     `json:"hasEnglish"`
+	ID              string   `json:"id"`
+	SKU             string   `json:"sku"`
+	Slug            string   `json:"slug"`
+	Name            string   `json:"name"`
+	Summary         string   `json:"summary"`
+	CategorySlug    string   `json:"categorySlug"`
+	CategoryName    string   `json:"categoryName"`
+	BrandName       *string  `json:"brandName,omitempty"`
+	CoverURL        *string  `json:"coverUrl,omitempty"`
+	PriceMin        *int64   `json:"priceMin,omitempty"`
+	PriceMax        *int64   `json:"priceMax,omitempty"`
+	OriginalPrice   *int64   `json:"originalPrice,omitempty"`
+	SalePrice       *int64   `json:"salePrice,omitempty"`
+	DiscountPercent int      `json:"discountPercent,omitempty"`
+	Audiences       []string `json:"audiences"`
 }
 
 func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
@@ -190,6 +244,10 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 		dbQuery = dbQuery.Order("name asc")
 	case "name_desc":
 		dbQuery = dbQuery.Order("name desc")
+	case "price_asc":
+		dbQuery = dbQuery.Order("CASE WHEN COALESCE(sale_price, price_min, original_price, price_max) IS NULL THEN 1 ELSE 0 END asc, COALESCE(sale_price, price_min, original_price, price_max) asc, published_at desc")
+	case "price_desc":
+		dbQuery = dbQuery.Order("CASE WHEN COALESCE(sale_price, price_max, price_min, original_price) IS NULL THEN 1 ELSE 0 END asc, COALESCE(sale_price, price_max, price_min, original_price) desc, published_at desc")
 	default:
 		dbQuery = dbQuery.Order("published_at desc")
 	}
@@ -235,17 +293,22 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 			prod.Summary = models.LocalizedText(prod.Summary, prod.English.Summary)
 		}
 		cards = append(cards, ProductCardDTO{
-			HasEnglish:   prod.English.Available(),
-			ID:           prod.ID,
-			SKU:          prod.SKU,
-			Slug:         prod.Slug,
-			Name:         prod.Name,
-			Summary:      prod.Summary,
-			CategorySlug: catSlug,
-			CategoryName: catName,
-			BrandName:    brandName,
-			CoverURL:     coverURL,
-			Audiences:    audCodes,
+			HasEnglish:      prod.English.Available(),
+			ID:              prod.ID,
+			SKU:             prod.SKU,
+			Slug:            prod.Slug,
+			Name:            prod.Name,
+			Summary:         prod.Summary,
+			CategorySlug:    catSlug,
+			CategoryName:    catName,
+			BrandName:       brandName,
+			CoverURL:        coverURL,
+			PriceMin:        prod.PriceMin,
+			PriceMax:        prod.PriceMax,
+			OriginalPrice:   prod.OriginalPrice,
+			SalePrice:       prod.SalePrice,
+			DiscountPercent: computeProductDiscountPercent(prod.PriceMin, prod.PriceMax, prod.OriginalPrice, prod.SalePrice),
+			Audiences:       audCodes,
 		})
 	}
 
@@ -302,22 +365,27 @@ func (h *Handler) GetPublicProductDetail(w http.ResponseWriter, r *http.Request)
 	}
 
 	type ProductDetailResponse struct {
-		DocumentJSON   string     `json:"documentJson,omitempty"`
-		HasEnglish     bool       `json:"hasEnglish"`
-		ID             string     `json:"id"`
-		SKU            string     `json:"sku"`
-		Slug           string     `json:"slug"`
-		Name           string     `json:"name"`
-		Summary        string     `json:"summary"`
-		Description    string     `json:"description"`
-		CoverURL       *string    `json:"coverUrl,omitempty"`
-		Category       any        `json:"category,omitempty"`
-		Brand          any        `json:"brand,omitempty"`
-		Specifications any        `json:"specifications,omitempty"`
-		TabsJSON       *string    `json:"tabsJson,omitempty"`
-		Audiences      []string   `json:"audiences"`
-		Gallery        []string   `json:"gallery"`
-		PublishedAt    *time.Time `json:"publishedAt,omitempty"`
+		DocumentJSON    string     `json:"documentJson,omitempty"`
+		HasEnglish      bool       `json:"hasEnglish"`
+		ID              string     `json:"id"`
+		SKU             string     `json:"sku"`
+		Slug            string     `json:"slug"`
+		Name            string     `json:"name"`
+		Summary         string     `json:"summary"`
+		Description     string     `json:"description"`
+		CoverURL        *string    `json:"coverUrl,omitempty"`
+		PriceMin        *int64     `json:"priceMin,omitempty"`
+		PriceMax        *int64     `json:"priceMax,omitempty"`
+		OriginalPrice   *int64     `json:"originalPrice,omitempty"`
+		SalePrice       *int64     `json:"salePrice,omitempty"`
+		DiscountPercent int        `json:"discountPercent,omitempty"`
+		Category        any        `json:"category,omitempty"`
+		Brand           any        `json:"brand,omitempty"`
+		Specifications  any        `json:"specifications,omitempty"`
+		TabsJSON        *string    `json:"tabsJson,omitempty"`
+		Audiences       []string   `json:"audiences"`
+		Gallery         []string   `json:"gallery"`
+		PublishedAt     *time.Time `json:"publishedAt,omitempty"`
 	}
 
 	audCodes := make([]string, 0, len(prod.Audiences))
@@ -355,22 +423,27 @@ func (h *Handler) GetPublicProductDetail(w http.ResponseWriter, r *http.Request)
 		documentJSON = resolvedContent
 	}
 	resp := ProductDetailResponse{
-		HasEnglish:     prod.English.Available(),
-		ID:             prod.ID,
-		SKU:            prod.SKU,
-		Slug:           prod.Slug,
-		Name:           prod.Name,
-		Summary:        prod.Summary,
-		Description:    plainDescription,
-		DocumentJSON:   documentJSON,
-		CoverURL:       coverURL,
-		Category:       prod.Category,
-		Brand:          prod.Brand,
-		Specifications: specs,
-		TabsJSON:       prod.TabsJSON,
-		Audiences:      audCodes,
-		Gallery:        gallery,
-		PublishedAt:    prod.PublishedAt,
+		HasEnglish:      prod.English.Available(),
+		ID:              prod.ID,
+		SKU:             prod.SKU,
+		Slug:            prod.Slug,
+		Name:            prod.Name,
+		Summary:         prod.Summary,
+		Description:     plainDescription,
+		DocumentJSON:    documentJSON,
+		CoverURL:        coverURL,
+		PriceMin:        prod.PriceMin,
+		PriceMax:        prod.PriceMax,
+		OriginalPrice:   prod.OriginalPrice,
+		SalePrice:       prod.SalePrice,
+		DiscountPercent: computeProductDiscountPercent(prod.PriceMin, prod.PriceMax, prod.OriginalPrice, prod.SalePrice),
+		Category:        prod.Category,
+		Brand:           prod.Brand,
+		Specifications:  specs,
+		TabsJSON:        prod.TabsJSON,
+		Audiences:       audCodes,
+		Gallery:         gallery,
+		PublishedAt:     prod.PublishedAt,
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -581,6 +654,10 @@ type AdminCreateProductRequest struct {
 	Summary           string                 `json:"summary"`
 	Description       string                 `json:"description"`
 	CoverMediaID      *string                `json:"coverMediaId"`
+	PriceMin          *int64                 `json:"priceMin"`
+	PriceMax          *int64                 `json:"priceMax"`
+	OriginalPrice     *int64                 `json:"originalPrice"`
+	SalePrice         *int64                 `json:"salePrice"`
 	SpecificationJSON *string                `json:"specificationJson"`
 	TabsJSON          *string                `json:"tabsJson"`
 	AudienceCodes     []string               `json:"audienceCodes"`
@@ -603,6 +680,10 @@ func (h *Handler) AdminCreateProduct(w http.ResponseWriter, r *http.Request) {
 		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "sku, name, categoryId, and summary are required"))
 		return
 	}
+	if priceErr := validateAndNormalizeProductPrices(&req.PriceMin, &req.PriceMax, &req.OriginalPrice, &req.SalePrice); priceErr != "" {
+		errors.WriteJSON(w, r, errors.BadRequest("INVALID_PRICE", priceErr))
+		return
+	}
 
 	prodID := id.New()
 	pSlug := req.Slug
@@ -621,6 +702,10 @@ func (h *Handler) AdminCreateProduct(w http.ResponseWriter, r *http.Request) {
 		Summary:           req.Summary,
 		Description:       req.Description,
 		CoverMediaID:      req.CoverMediaID,
+		PriceMin:          req.PriceMin,
+		PriceMax:          req.PriceMax,
+		OriginalPrice:     req.OriginalPrice,
+		SalePrice:         req.SalePrice,
 		SpecificationJSON: req.SpecificationJSON,
 		TabsJSON:          req.TabsJSON,
 		Status:            "draft",
@@ -719,6 +804,10 @@ func (h *Handler) AdminUpdateProduct(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := richcontent.Validate(prod.Description, prod.English.ContentBody()); err != nil {
 		errors.WriteJSON(w, r, errors.Unprocessable("INVALID_DOCUMENT", err.Error()))
+		return
+	}
+	if priceErr := validateAndNormalizeProductPrices(&prod.PriceMin, &prod.PriceMax, &prod.OriginalPrice, &prod.SalePrice); priceErr != "" {
+		errors.WriteJSON(w, r, errors.BadRequest("INVALID_PRICE", priceErr))
 		return
 	}
 	prod.ID = prodID

@@ -221,6 +221,11 @@ export interface ProductCard {
   warrantyYears?: number;
   tier?: string;
   priceEstimate?: string;
+  priceMin?: number | null;
+  priceMax?: number | null;
+  originalPrice?: number | null;
+  salePrice?: number | null;
+  discountPercent?: number;
   category?: {
     id?: string;
     name: string;

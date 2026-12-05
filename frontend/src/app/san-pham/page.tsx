@@ -31,6 +31,7 @@ import { VisualImage } from '@/components/ui/VisualImage';
 import { AutoSubmitSelect } from '@/components/ui/AutoSubmitSelect';
 import { Pagination } from '@/components/ui/Pagination';
 import { CatalogPendingIndicator } from '@/components/ui/CatalogPendingIndicator';
+import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
 
 import type { Metadata } from 'next';
 
@@ -320,6 +321,8 @@ export default async function ProductsPage({ searchParams }: Props) {
                     label={ui('Sắp xếp', 'Sort by')}
                     options={[
                       { value: '', label: ui('Mới nhất', 'Newest') },
+                      { value: 'price_asc', label: ui('Giá thấp đến cao', 'Price: Low to High') },
+                      { value: 'price_desc', label: ui('Giá cao đến thấp', 'Price: High to Low') },
                       { value: 'name_asc', label: ui('Tên A–Z', 'Name A–Z') },
                       { value: 'name_desc', label: ui('Tên Z–A', 'Name Z–A') },
                     ]}
@@ -348,6 +351,16 @@ export default async function ProductsPage({ searchParams }: Props) {
                 </div>
                 <div>
                   <h3>{product.name}</h3>
+                  <ProductPriceDisplay
+                    priceMin={product.priceMin}
+                    priceMax={product.priceMax}
+                    originalPrice={product.originalPrice}
+                    salePrice={product.salePrice}
+                    discountPercent={product.discountPercent}
+                    fallbackText={product.priceEstimate}
+                    variant="card"
+                    english={visuals.page.locale === 'en-US'}
+                  />
                   <p>{product.summary}</p>
                   <span className="transition-transform group-hover:translate-x-1">
                     {copy.detailLink}

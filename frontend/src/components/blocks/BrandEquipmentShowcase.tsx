@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, ChevronRight } from 'lucide-react';
 import { findVerifiedBrand, resolveBrandLogo } from '@/lib/utils/brand-logos';
+import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
 import type { ProductCard } from '@/types/bmsolar-api';
 
 export interface RichBrandDTO {
@@ -201,6 +202,16 @@ export function BrandEquipmentShowcase({
                       </div>
                       <h4>{prod.name}</h4>
                       {prod.sku && <span className="solar-brand-frame-sku">{prod.sku}</span>}
+                      <ProductPriceDisplay
+                        priceMin={prod.priceMin}
+                        priceMax={prod.priceMax}
+                        originalPrice={prod.originalPrice}
+                        salePrice={prod.salePrice}
+                        discountPercent={prod.discountPercent}
+                        fallbackText={prod.priceEstimate}
+                        variant="compact"
+                        english={english}
+                      />
                       <span className="solar-brand-frame-more">
                         {ui('Chi tiết', 'Details')}
                         <ArrowRight size={12} aria-hidden="true" />

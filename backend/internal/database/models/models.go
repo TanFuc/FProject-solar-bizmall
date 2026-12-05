@@ -216,6 +216,10 @@ type Product struct {
 	Description       string            `gorm:"type:text;not null" json:"description"`
 	Status            string            `gorm:"size:20;not null;default:'draft';index:idx_product_filter" json:"status"`
 	CoverMediaID      *string           `gorm:"size:26" json:"coverMediaId"`
+	PriceMin          *int64            `json:"priceMin,omitempty"`
+	PriceMax          *int64            `json:"priceMax,omitempty"`
+	OriginalPrice     *int64            `json:"originalPrice,omitempty"`
+	SalePrice         *int64            `json:"salePrice,omitempty"`
 	SpecificationJSON *string           `gorm:"type:text" json:"specificationJson"`
 	TabsJSON          *string           `gorm:"type:text" json:"tabsJson,omitempty"`
 	SeoID             *string           `gorm:"size:26" json:"seoId"`

@@ -518,10 +518,16 @@ export async function fetchAdminProducts(token?: string) {
 export async function createAdminProduct(data: any, token?: string) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
+  const normalizePriceField = (v: unknown) =>
+    typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : null;
   const payload = {
     ...data,
     categoryId: data.categoryId || data.category?.id || '01M6RVG7W2G5C8TNNWWAEKY0BV',
     brandId: data.brandId || data.brand?.id || undefined,
+    priceMin: normalizePriceField(data.priceMin),
+    priceMax: normalizePriceField(data.priceMax),
+    originalPrice: normalizePriceField(data.originalPrice),
+    salePrice: normalizePriceField(data.salePrice),
     summary: data.summary || data.description || '',
     description: data.description || data.summary || '',
   };
@@ -530,7 +536,10 @@ export async function createAdminProduct(data: any, token?: string) {
     headers,
     body: JSON.stringify(payload),
   });
-  if (!res.ok) throw new Error(`Failed to create product: ${res.status}`);
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => null);
+    throw new Error(errBody?.error?.message || `Failed to create product: ${res.status}`);
+  }
   invalidatePublicCache();
   return res.json();
 }
@@ -538,10 +547,16 @@ export async function createAdminProduct(data: any, token?: string) {
 export async function updateAdminProduct(id: string, data: any, token?: string) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
+  const normalizePriceField = (v: unknown) =>
+    typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.round(v) : null;
   const payload = {
     ...data,
     categoryId: data.categoryId || data.category?.id || '01M6RVG7W2G5C8TNNWWAEKY0BV',
     brandId: data.brandId || data.brand?.id || undefined,
+    priceMin: normalizePriceField(data.priceMin),
+    priceMax: normalizePriceField(data.priceMax),
+    originalPrice: normalizePriceField(data.originalPrice),
+    salePrice: normalizePriceField(data.salePrice),
     summary: data.summary || data.description || '',
     description: data.description || data.summary || '',
   };
@@ -550,7 +565,10 @@ export async function updateAdminProduct(id: string, data: any, token?: string) 
     headers,
     body: JSON.stringify(payload),
   });
-  if (!res.ok) throw new Error(`Failed to update product: ${res.status}`);
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => null);
+    throw new Error(errBody?.error?.message || `Failed to update product: ${res.status}`);
+  }
   invalidatePublicCache();
   return res.json();
 }

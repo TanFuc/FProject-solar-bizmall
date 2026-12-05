@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { ArrowRight, Package, Sparkles } from 'lucide-react';
 import { getProducts } from '@/lib/api/client';
 import { mediaSource } from '@/lib/api/content-body';
+import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
 import type { ContentLocale, ProductCard } from '@/types/bmsolar-api';
 
 async function ProductSuggestionsInner({
@@ -88,6 +89,16 @@ async function ProductSuggestionsInner({
                   )}
                   <h3>{product.name}</h3>
                   {product.sku && <small className="solar-gps-sku">{product.sku}</small>}
+                  <ProductPriceDisplay
+                    priceMin={product.priceMin}
+                    priceMax={product.priceMax}
+                    originalPrice={product.originalPrice}
+                    salePrice={product.salePrice}
+                    discountPercent={product.discountPercent}
+                    fallbackText={product.priceEstimate}
+                    variant="card"
+                    english={english}
+                  />
                   {product.summary && <p>{product.summary}</p>}
                   <span className="solar-gps-cta">
                     {english ? 'View details' : 'Xem chi tiết'}

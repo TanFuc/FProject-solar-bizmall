@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { findVerifiedBrand, resolveBrandLogo } from '@/lib/utils/brand-logos';
+import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
 import type { ProductCard } from '@/types/bmsolar-api';
 
 interface BrandOption {
@@ -105,6 +106,16 @@ export function BrandProductRows({ brands, products, english = false, maxRows }:
                     </div>
                     <div className="solar-brand-row-body">
                       <h4>{product.name}</h4>
+                      <ProductPriceDisplay
+                        priceMin={product.priceMin}
+                        priceMax={product.priceMax}
+                        originalPrice={product.originalPrice}
+                        salePrice={product.salePrice}
+                        discountPercent={product.discountPercent}
+                        fallbackText={product.priceEstimate}
+                        variant="card"
+                        english={english}
+                      />
                       {product.summary && <p>{product.summary}</p>}
                       <span className="solar-brand-row-cta">
                         {ui('Xem chi tiết', 'View details')}

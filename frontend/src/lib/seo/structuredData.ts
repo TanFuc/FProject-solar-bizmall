@@ -1,4 +1,5 @@
 import { documentText } from '@/lib/api/content-body';
+import { resolveProductPricing } from '@/lib/utils/product-pricing';
 import {
   ProductDetail,
   ProductCard,
@@ -264,7 +265,32 @@ export function getProductSchema(product: ProductDetail | ProductCard) {
     schema.category = product.category.name;
   }
 
-  // No merchant Offer: this API does not provide a verified numeric price or inventory.
+  const pricing = resolveProductPricing({
+    priceMin: product.priceMin,
+    priceMax: product.priceMax,
+    originalPrice: product.originalPrice,
+    salePrice: product.salePrice,
+    discountPercent: product.discountPercent,
+  });
+
+  if (pricing.hasStructuredPrice && pricing.lowPrice) {
+    if (pricing.highPrice && pricing.highPrice > pricing.lowPrice) {
+      schema.offers = {
+        '@type': 'AggregateOffer',
+        priceCurrency: 'VND',
+        lowPrice: pricing.lowPrice,
+        highPrice: pricing.highPrice,
+        availability: 'https://schema.org/InStock',
+      };
+    } else {
+      schema.offers = {
+        '@type': 'Offer',
+        priceCurrency: 'VND',
+        price: pricing.lowPrice,
+        availability: 'https://schema.org/InStock',
+      };
+    }
+  }
 
   return schema;
 }

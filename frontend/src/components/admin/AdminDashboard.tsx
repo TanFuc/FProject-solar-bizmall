@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { ProductSpecifications } from './ProductSpecifications';
+import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
+import { computeDiscountPercent, formatVnd, parsePriceInput, validateProductPricing } from '@/lib/utils/product-pricing';
 import { productMediaSource } from '@/lib/api/public-adapters';
 import MediaManager from '@/components/admin/MediaManager';
 import { AdminContentNavigation } from '@/components/admin/AdminContentNavigation';
@@ -1399,7 +1401,11 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       capacityW: 550,
       warrantyYears: 12,
       tier: 'Tier 1 Bloomberg',
-      priceEstimate: 'Liên hệ báo giá tốt nhất',
+      priceEstimate: '',
+      priceMin: null,
+      priceMax: null,
+      originalPrice: null,
+      salePrice: null,
       category: catalogCategories[0] ?? {
         id: 'cat_panels',
         name: 'Tấm Pin NLMT',
@@ -1539,6 +1545,16 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProduct) return;
+    const pricingError = validateProductPricing({
+      priceMin: editingProduct.priceMin,
+      priceMax: editingProduct.priceMax,
+      originalPrice: editingProduct.originalPrice,
+      salePrice: editingProduct.salePrice,
+    });
+    if (pricingError) {
+      setRevalidateStatus(`❌ ${pricingError}`);
+      return;
+    }
     setSavingProduct(true);
     const originalProducts = [...products];
     try {
@@ -3803,9 +3819,16 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                           </span>
                         </div>
 
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="text-slate-400">Giá ước tính:</span>
-                          <span className="font-bold text-brand-primary">{p.priceEstimate || 'Liên hệ báo giá'}</span>
+                        <div className="pt-1">
+                          <ProductPriceDisplay
+                            priceMin={p.priceMin}
+                            priceMax={p.priceMax}
+                            originalPrice={p.originalPrice}
+                            salePrice={p.salePrice}
+                            discountPercent={p.discountPercent}
+                            fallbackText={p.priceEstimate}
+                            variant="compact"
+                          />
                         </div>
                       </div>
                     </div>
@@ -4812,16 +4835,212 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Giá Bán / Dự Kiến</label>
-                <input
-                  type="text"
-                  value={editingProduct.priceEstimate || ''}
-                  onChange={(e) => setEditingProduct({ ...editingProduct, priceEstimate: e.target.value })}
-                  placeholder="Liên hệ báo giá tốt nhất"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                />
-              </div>
+              {/* Product Pricing Section: Min - Max Range, Original Price, Sale Price & Auto Discount % */}
+              {(() => {
+                const liveDiscount = computeDiscountPercent({
+                  priceMin: editingProduct.priceMin,
+                  priceMax: editingProduct.priceMax,
+                  originalPrice: editingProduct.originalPrice,
+                  salePrice: editingProduct.salePrice,
+                });
+                const pricingValidationError = validateProductPricing({
+                  priceMin: editingProduct.priceMin,
+                  priceMax: editingProduct.priceMax,
+                  originalPrice: editingProduct.originalPrice,
+                  salePrice: editingProduct.salePrice,
+                });
+                const hasAnyPrice = Boolean(
+                  editingProduct.priceMin ||
+                    editingProduct.priceMax ||
+                    editingProduct.originalPrice ||
+                    editingProduct.salePrice
+                );
+                return (
+                  <div
+                    className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3"
+                    data-invalid-pricing={pricingValidationError ? 'true' : undefined}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-extrabold text-slate-800 uppercase">
+                          Giá Sản Phẩm &amp; Khuyến Mãi (VNĐ)
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Nhập mức giá thấp đến cao (hiển thị cách nhau bằng dấu &quot;-&quot;). Có thể thêm giá gốc và giá giảm để tự động tính %.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {liveDiscount > 0 && (
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-red-600 text-white text-xs font-extrabold tabular-nums">
+                            Tự tính giảm -{liveDiscount}%
+                          </span>
+                        )}
+                        {hasAnyPrice && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditingProduct({
+                                ...editingProduct,
+                                priceMin: null,
+                                priceMax: null,
+                                originalPrice: null,
+                                salePrice: null,
+                              })
+                            }
+                            className="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-[11px] font-bold text-slate-600 hover:bg-slate-100"
+                          >
+                            Xóa giá
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Row 1: Min Price - Max Price */}
+                    <div>
+                      <span className="block text-[11px] font-bold text-slate-700 uppercase mb-1.5">
+                        Khoảng giá hiển thị (Từ mức thấp — đến mức cao)
+                      </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-2">
+                        <div>
+                          <label className="sr-only" htmlFor="admin-product-price-min">
+                            Giá thấp nhất (VNĐ)
+                          </label>
+                          <input
+                            id="admin-product-price-min"
+                            type="text"
+                            inputMode="numeric"
+                            value={editingProduct.priceMin ? editingProduct.priceMin.toLocaleString('vi-VN') : ''}
+                            onChange={(e) =>
+                              setEditingProduct({
+                                ...editingProduct,
+                                priceMin: parsePriceInput(e.target.value) ?? null,
+                              })
+                            }
+                            placeholder="Giá thấp nhất (VD: 12.000.000)"
+                            className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                          />
+                          {editingProduct.priceMin ? (
+                            <span className="block mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                              Từ: {formatVnd(editingProduct.priceMin)}
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <span className="hidden sm:inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-200 text-slate-700 font-black text-sm">
+                          -
+                        </span>
+
+                        <div>
+                          <label className="sr-only" htmlFor="admin-product-price-max">
+                            Giá cao nhất (VNĐ)
+                          </label>
+                          <input
+                            id="admin-product-price-max"
+                            type="text"
+                            inputMode="numeric"
+                            value={editingProduct.priceMax ? editingProduct.priceMax.toLocaleString('vi-VN') : ''}
+                            onChange={(e) =>
+                              setEditingProduct({
+                                ...editingProduct,
+                                priceMax: parsePriceInput(e.target.value) ?? null,
+                              })
+                            }
+                            placeholder="Giá cao nhất (VD: 18.000.000)"
+                            className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                          />
+                          {editingProduct.priceMax ? (
+                            <span className="block mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                              Đến: {formatVnd(editingProduct.priceMax)}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Row 2: Original Price & Sale Price (optional) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      <div>
+                        <label
+                          htmlFor="admin-product-original-price"
+                          className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
+                        >
+                          Giá Gốc (nếu có — VNĐ)
+                        </label>
+                        <input
+                          id="admin-product-original-price"
+                          type="text"
+                          inputMode="numeric"
+                          value={
+                            editingProduct.originalPrice ? editingProduct.originalPrice.toLocaleString('vi-VN') : ''
+                          }
+                          onChange={(e) =>
+                            setEditingProduct({
+                              ...editingProduct,
+                              originalPrice: parsePriceInput(e.target.value) ?? null,
+                            })
+                          }
+                          placeholder="VD: 20.000.000"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                        />
+                        {editingProduct.originalPrice ? (
+                          <span className="block mt-0.5 text-[11px] text-slate-500 tabular-nums">
+                            Giá gốc: {formatVnd(editingProduct.originalPrice)}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="admin-product-sale-price"
+                          className="block text-[11px] font-bold text-slate-700 uppercase mb-1"
+                        >
+                          Giá Giảm (nếu có — VNĐ)
+                        </label>
+                        <input
+                          id="admin-product-sale-price"
+                          type="text"
+                          inputMode="numeric"
+                          value={editingProduct.salePrice ? editingProduct.salePrice.toLocaleString('vi-VN') : ''}
+                          onChange={(e) =>
+                            setEditingProduct({
+                              ...editingProduct,
+                              salePrice: parsePriceInput(e.target.value) ?? null,
+                            })
+                          }
+                          placeholder="VD: 15.000.000"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold tabular-nums focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                        />
+                        {editingProduct.salePrice ? (
+                          <span className="block mt-0.5 text-[11px] text-emerald-700 font-semibold tabular-nums">
+                            Giá giảm: {formatVnd(editingProduct.salePrice)}
+                            {liveDiscount > 0 ? ` (-${liveDiscount}%)` : ''}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    {pricingValidationError && (
+                      <p role="alert" className="text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                        {pricingValidationError}
+                      </p>
+                    )}
+
+                    {/* Live Customer Preview */}
+                    <div className="rounded-xl border border-slate-200 bg-white p-3">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                        Xem trước hiển thị giá trên website
+                      </span>
+                      <ProductPriceDisplay
+                        priceMin={editingProduct.priceMin}
+                        priceMax={editingProduct.priceMax}
+                        originalPrice={editingProduct.originalPrice}
+                        salePrice={editingProduct.salePrice}
+                        variant="detail"
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
                 <ImageUploadField

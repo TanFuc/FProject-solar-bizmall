@@ -48,7 +48,7 @@ type entitySpec struct {
 
 var entitySpecs = map[string]entitySpec{
 	"products": {
-		Headers: []string{"sku", "slug", "name", "categorySlug", "brandSlug", "brandName", "summary", "description", "status", "coverUrl", "specificationJson"},
+		Headers: []string{"sku", "slug", "name", "categorySlug", "brandSlug", "brandName", "priceMin", "priceMax", "originalPrice", "salePrice", "summary", "description", "status", "coverUrl", "specificationJson"},
 		Sample: []map[string]any{
 			{
 				"sku":               "BM-AIKO-650W-SAMPLE",
@@ -57,6 +57,10 @@ var entitySpecs = map[string]entitySpec{
 				"categorySlug":      "tam-pin-nang-luong-mat-troi",
 				"brandSlug":         "aiko",
 				"brandName":         "AIKO Solar",
+				"priceMin":          2850000,
+				"priceMax":          3450000,
+				"originalPrice":     3800000,
+				"salePrice":         2950000,
 				"summary":           "Tấm pin hiệu suất cao 24.2%, bảo hành 15 năm vật lý và 30 năm hiệu suất.",
 				"description":       "Mô tả chi tiết tấm pin AIKO N-Type ABC công suất 650Wp.",
 				"status":            "published",
@@ -332,9 +336,24 @@ func (h *Handler) queryExportRows(entity string) ([]map[string]any, error) {
 			if p.SpecificationJSON != nil {
 				specs = *p.SpecificationJSON
 			}
+			var priceMinVal, priceMaxVal, origPriceVal, salePriceVal any = "", "", "", ""
+			if p.PriceMin != nil && *p.PriceMin > 0 {
+				priceMinVal = *p.PriceMin
+			}
+			if p.PriceMax != nil && *p.PriceMax > 0 {
+				priceMaxVal = *p.PriceMax
+			}
+			if p.OriginalPrice != nil && *p.OriginalPrice > 0 {
+				origPriceVal = *p.OriginalPrice
+			}
+			if p.SalePrice != nil && *p.SalePrice > 0 {
+				salePriceVal = *p.SalePrice
+			}
 			rows = append(rows, map[string]any{
 				"sku": p.SKU, "slug": p.Slug, "name": p.Name,
 				"categorySlug": catSlug, "brandSlug": brandSlug, "brandName": brandName,
+				"priceMin": priceMinVal, "priceMax": priceMaxVal,
+				"originalPrice": origPriceVal, "salePrice": salePriceVal,
 				"summary": p.Summary, "description": p.Description, "status": p.Status,
 				"coverUrl": p.CoverMediaURL, "specificationJson": specs,
 			})
@@ -810,6 +829,25 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 			specPtr = &specs
 		}
 
+		parseOptionalPrice := func(keys ...string) *int64 {
+			raw := getStr(row, keys...)
+			if raw == "" {
+				return nil
+			}
+			v := parseInt64Str(raw, 0)
+			if v <= 0 {
+				return nil
+			}
+			return &v
+		}
+		priceMin := parseOptionalPrice("pricemin", "giathap", "minprice")
+		priceMax := parseOptionalPrice("pricemax", "giacao", "maxprice")
+		originalPrice := parseOptionalPrice("originalprice", "giagoc")
+		salePrice := parseOptionalPrice("saleprice", "giagiam", "discountprice")
+		if priceMin != nil && priceMax != nil && *priceMin > *priceMax {
+			priceMin, priceMax = priceMax, priceMin
+		}
+
 		var coverMediaID *string
 		if coverURL := getStr(row, "coverurl", "covermediaurl", "imageurl"); coverURL != "" {
 			var asset models.MediaAsset
@@ -831,6 +869,18 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 			existing.Summary = summary
 			existing.Description = desc
 			existing.Status = status
+			if priceMin != nil {
+				existing.PriceMin = priceMin
+			}
+			if priceMax != nil {
+				existing.PriceMax = priceMax
+			}
+			if originalPrice != nil {
+				existing.OriginalPrice = originalPrice
+			}
+			if salePrice != nil {
+				existing.SalePrice = salePrice
+			}
 			if specPtr != nil {
 				existing.SpecificationJSON = specPtr
 			}
@@ -849,6 +899,7 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 		item := models.Product{
 			ID: id.New(), SKU: sku, Slug: prodSlug, Name: name,
 			CategoryID: cat.ID, BrandID: brandID, Summary: summary, Description: desc,
+			PriceMin: priceMin, PriceMax: priceMax, OriginalPrice: originalPrice, SalePrice: salePrice,
 			Status: status, CoverMediaID: coverMediaID, SpecificationJSON: specPtr, PublishedAt: pubAt,
 		}
 		return true, h.db.Create(&item).Error

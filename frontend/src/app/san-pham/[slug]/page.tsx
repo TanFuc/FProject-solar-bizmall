@@ -11,6 +11,7 @@ import { JsonLd } from '@/components/seo/JsonLd';
 import { getProductSchema, getBreadcrumbSchema } from '@/lib/seo/structuredData';
 import { ProductQuoteButton } from '@/components/blocks/ProductQuoteButton';
 import { ProductGallery } from '@/components/blocks/ProductGallery';
+import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
 import { mediaSource } from '@/lib/api/content-body';
 import { Award, CheckCircle2, Download, ShieldCheck } from 'lucide-react';
 
@@ -325,7 +326,16 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
                   </div>
                 )}
               </dl>
-              {price && <strong className="solar-product-detail-price">{price}</strong>}
+              <ProductPriceDisplay
+                priceMin={product.priceMin}
+                priceMax={product.priceMax}
+                originalPrice={product.originalPrice}
+                salePrice={product.salePrice}
+                discountPercent={product.discountPercent}
+                fallbackText={price || product.priceEstimate}
+                variant="detail"
+                english={english}
+              />
 
               {/* Prominent Quote Request CTA Box */}
               <div className="solar-product-detail-actions">
