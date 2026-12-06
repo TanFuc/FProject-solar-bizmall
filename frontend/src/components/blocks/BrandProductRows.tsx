@@ -29,33 +29,34 @@ export function BrandProductRows({ brands, products, english = false, maxRows }:
   const ui = (vi: string, en: string) => (english ? en : vi);
   const hasCuratedHomeBrands = brands.some((b) => b.showOnHome);
 
-  // Match products to each verified brand that has a real logo
+  // Match products to each prioritized (or fallback) brand
   const candidateRows = brands
     .filter((b) => !hasCuratedHomeBrands || b.showOnHome)
     .flatMap((brand) => {
       const logo = resolveBrandLogo(brand.name, brand.logoUrl) || resolveBrandLogo(brand.slug, brand.logoUrl);
-      if (!logo) return [];
+      if (!hasCuratedHomeBrands && !logo) return [];
 
       const lowerName = brand.name.trim().toLowerCase();
       const firstToken = lowerName.split(/\s+/)[0] || lowerName;
 
       const matched = products.filter((p) => {
-        const bName = (p.brandName || '').toLowerCase();
+        if (p.brand?.id && p.brand.id === brand.id) return true;
+        if (p.brand?.slug && p.brand.slug.toLowerCase() === brand.slug.toLowerCase()) return true;
+        const bName = (p.brandName || p.brand?.name || '').toLowerCase();
         const pName = p.name.toLowerCase();
         return (
           bName === lowerName ||
-          bName.includes(firstToken) ||
-          pName.includes(firstToken)
+          (firstToken.length >= 3 && (bName.includes(firstToken) || pName.includes(firstToken)))
         );
       });
 
       if (!matched.length) return [];
       const meta = findVerifiedBrand(brand.name) ?? findVerifiedBrand(brand.slug);
       const limit = brand.homeProductLimit && brand.homeProductLimit > 0 ? brand.homeProductLimit : 4;
-      const priority = typeof brand.homePriority === 'number' ? brand.homePriority : 100;
-      return [{ brand, logo, meta, priority, products: matched.slice(0, limit), total: matched.length }];
+      const priority = typeof brand.homePriority === 'number' && brand.homePriority > 0 ? brand.homePriority : 100;
+      return [{ brand, logo: logo || '', meta, priority, products: matched.slice(0, limit), total: matched.length }];
     })
-    .sort((a, b) => (hasCuratedHomeBrands ? a.priority - b.priority || b.total - a.total : b.total - a.total));
+    .sort((a, b) => (hasCuratedHomeBrands ? a.priority - b.priority || a.brand.name.localeCompare(b.brand.name) : b.total - a.total));
 
   const brandRows = maxRows ? candidateRows.slice(0, maxRows) : candidateRows;
 
@@ -70,12 +71,16 @@ export function BrandProductRows({ brands, products, english = false, maxRows }:
               <div className="solar-brand-row-head">
                 <Link href={brandHref} className="solar-brand-row-identity" title={brand.name}>
                   <span className="solar-brand-row-logo">
-                    <img src={logo} alt={brand.name} width={118} height={36} loading="lazy" />
+                    {logo ? (
+                      <img src={logo} alt={brand.name} width={118} height={36} loading="lazy" />
+                    ) : (
+                      <span className="text-xs font-extrabold text-[#0d2e63] px-2">{brand.name}</span>
+                    )}
                   </span>
                   <div className="solar-brand-row-title">
                     <h3>{brand.name}</h3>
                     <p>
-                      {meta?.origin ? `${meta.origin} · ` : ''}
+                      {(brand.origin || meta?.origin) ? `${brand.origin || meta?.origin} · ` : ''}
                       {total} {ui('thiết bị chính hãng', 'certified products')}
                     </p>
                   </div>

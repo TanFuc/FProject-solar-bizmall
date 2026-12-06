@@ -1630,6 +1630,38 @@ func (h *Handler) BulkAction(w http.ResponseWriter, r *http.Request) {
 		case "delete":
 			res := h.db.Where("id IN ?", req.IDs).Delete(&models.Brand{})
 			affected, err = res.RowsAffected, res.Error
+		case "set_home_priority":
+			var maxPriority int
+			_ = h.db.Model(&models.Brand{}).Where("show_on_home = ?", true).Select("COALESCE(MAX(home_priority), 0)").Scan(&maxPriority).Error
+			var targets []models.Brand
+			if qErr := h.db.Where("id IN ?", req.IDs).Order("home_priority asc, name asc").Find(&targets).Error; qErr != nil {
+				err = qErr
+			} else {
+				for i := range targets {
+					nextPriority := targets[i].HomePriority
+					if !targets[i].ShowOnHome || nextPriority <= 0 || nextPriority >= 100 {
+						maxPriority++
+						nextPriority = maxPriority
+					}
+					limit := targets[i].HomeProductLimit
+					if limit <= 0 {
+						limit = 4
+					}
+					res := h.db.Model(&models.Brand{}).Where("id = ?", targets[i].ID).Updates(map[string]any{
+						"show_on_home":       true,
+						"home_priority":      nextPriority,
+						"home_product_limit": limit,
+					})
+					if res.Error != nil {
+						err = res.Error
+						break
+					}
+					affected += res.RowsAffected
+				}
+			}
+		case "unset_home_priority":
+			res := h.db.Model(&models.Brand{}).Where("id IN ?", req.IDs).Update("show_on_home", false)
+			affected, err = res.RowsAffected, res.Error
 		case "set_european":
 			res := h.db.Model(&models.Brand{}).Where("id IN ?", req.IDs).Update("is_european", true)
 			affected, err = res.RowsAffected, res.Error

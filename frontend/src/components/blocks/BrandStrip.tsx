@@ -10,13 +10,22 @@ export interface PublicBrand {
   slug: string;
   name: string;
   logoUrl?: string;
+  showOnHome?: boolean;
+  homePriority?: number;
 }
 
 export function BrandStrip({ brands, headline, english = false }: { brands: PublicBrand[]; headline?: string; english?: boolean }) {
   const ui = (vi: string, en: string) => english ? en : vi;
-  const visibleBrands = brands
+  const hasPrioritized = brands.some((b) => b.showOnHome);
+  const sourceBrands = hasPrioritized
+    ? [...brands]
+        .filter((b) => b.showOnHome)
+        .sort((a, b) => (a.homePriority || 999) - (b.homePriority || 999) || a.name.localeCompare(b.name))
+    : brands;
+
+  const visibleBrands = sourceBrands
     .map((brand) => ({ ...brand, logoUrl: resolveBrandLogo(brand.name, brand.logoUrl) || resolveBrandLogo(brand.slug, brand.logoUrl) }))
-    .filter((brand): brand is PublicBrand & { logoUrl: string } => Boolean(brand.logoUrl));
+    .filter((brand) => hasPrioritized || Boolean(brand.logoUrl));
   if (!visibleBrands.length) return null;
 
   return (

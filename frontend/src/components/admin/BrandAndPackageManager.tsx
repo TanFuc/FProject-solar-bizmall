@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ArrowDown,
+  ArrowUp,
   Award,
   CheckCircle2,
   AlertCircle,
@@ -11,6 +13,7 @@ import {
   RefreshCw,
   Save,
   Search,
+  Star,
   Trash2,
   Zap,
 } from 'lucide-react';
@@ -86,7 +89,7 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
   const [editingBrand, setEditingBrand] = useState<AdminBrand | null>(null);
   const [brandLocale, setBrandLocale] = useState<AdminEditLocale>('vi');
   const [brandSearch, setBrandSearch] = useState('');
-  const [brandEuroFilter, setBrandEuroFilter] = useState<'all' | 'eu' | 'other'>('all');
+  const [brandPriorityFilter, setBrandPriorityFilter] = useState<'all' | 'priority' | 'normal'>('all');
   const [selectedBrandIds, setSelectedBrandIds] = useState<string[]>([]);
 
   // Turnkey packages state
@@ -127,19 +130,35 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
 
   const filteredBrands = useMemo(() => {
     const q = brandSearch.trim().toLowerCase();
-    return brands.filter((b) => {
-      const matchSearch =
-        !q ||
-        b.name.toLowerCase().includes(q) ||
-        b.slug.toLowerCase().includes(q) ||
-        (b.origin || '').toLowerCase().includes(q);
-      const matchEuro =
-        brandEuroFilter === 'all' ||
-        (brandEuroFilter === 'eu' && b.isEuropean) ||
-        (brandEuroFilter === 'other' && !b.isEuropean);
-      return matchSearch && matchEuro;
-    });
-  }, [brands, brandSearch, brandEuroFilter]);
+    return brands
+      .filter((b) => {
+        const matchSearch =
+          !q ||
+          b.name.toLowerCase().includes(q) ||
+          b.slug.toLowerCase().includes(q) ||
+          (b.origin || '').toLowerCase().includes(q);
+        const matchPriority =
+          brandPriorityFilter === 'all' ||
+          (brandPriorityFilter === 'priority' && Boolean(b.showOnHome)) ||
+          (brandPriorityFilter === 'normal' && !b.showOnHome);
+        return matchSearch && matchPriority;
+      })
+      .sort((a, b) => {
+        const aHome = a.showOnHome ? 0 : 1;
+        const bHome = b.showOnHome ? 0 : 1;
+        if (aHome !== bHome) return aHome - bHome;
+        if (a.showOnHome && b.showOnHome) {
+          const pDiff = (a.homePriority ?? 100) - (b.homePriority ?? 100);
+          if (pDiff !== 0) return pDiff;
+        }
+        return a.name.localeCompare(b.name);
+      });
+  }, [brands, brandSearch, brandPriorityFilter]);
+
+  const prioritizedBrandsCount = useMemo(
+    () => brands.filter((b) => b.showOnHome).length,
+    [brands]
+  );
 
   const publishedPackagesCount = useMemo(
     () => packages.filter((p) => !isDraftStatus(p.status)).length,
@@ -357,6 +376,100 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
       setEditingBrand(json.data as AdminBrand);
       setNotice({ type: 'ok', text: isNew ? 'Đã thêm thương hiệu mới.' : 'Đã cập nhật thương hiệu.' });
       await loadAll();
+      notifyTaxonomyChanged();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const quickUpdateBrandPriority = async (
+    brand: AdminBrand,
+    patch: { showOnHome?: boolean; homePriority?: number; homeProductLimit?: number }
+  ) => {
+    const nextShow = patch.showOnHome ?? Boolean(brand.showOnHome);
+    const maxOrder = brands
+      .filter((b) => b.showOnHome)
+      .reduce((acc, b) => Math.max(acc, b.homePriority || 0), 0);
+    const nextPriority =
+      patch.homePriority ??
+      (nextShow ? (brand.showOnHome && brand.homePriority && brand.homePriority > 0 ? brand.homePriority : maxOrder + 1) : brand.homePriority || 100);
+    const nextLimit = patch.homeProductLimit ?? (brand.homeProductLimit && brand.homeProductLimit > 0 ? brand.homeProductLimit : 4);
+
+    const updatedPayload: AdminBrand = {
+      ...brand,
+      showOnHome: nextShow,
+      homePriority: Math.max(1, nextPriority),
+      homeProductLimit: Math.max(1, nextLimit),
+    };
+
+    // Optimistic UI update
+    setBrands((prev) => prev.map((b) => (b.id === brand.id ? updatedPayload : b)));
+    if (editingBrand?.id === brand.id) {
+      setEditingBrand(updatedPayload);
+    }
+
+    try {
+      const res = await authFetch(`/api/v1/admin/brands/${brand.id}`, {
+        method: 'PUT',
+        body: JSON.stringify(updatedPayload),
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => null);
+        setNotice({ type: 'err', text: json?.error?.message || 'Không thể cập nhật thứ tự ưu tiên.' });
+        await loadAll();
+        return;
+      }
+      setNotice({
+        type: 'ok',
+        text: nextShow
+          ? `Đã ưu tiên "${brand.name}" lên Trang Chủ (vị trí #${updatedPayload.homePriority}).`
+          : `Đã bỏ ưu tiên Trang Chủ cho "${brand.name}".`,
+      });
+      notifyTaxonomyChanged();
+    } catch {
+      await loadAll();
+    }
+  };
+
+  const nudgeBrandPriority = async (brand: AdminBrand, direction: -1 | 1) => {
+    const prioritized = brands
+      .filter((b) => b.showOnHome)
+      .sort((a, b) => (a.homePriority ?? 100) - (b.homePriority ?? 100) || a.name.localeCompare(b.name));
+    const idx = prioritized.findIndex((b) => b.id === brand.id);
+    if (idx < 0) return;
+    const swapIdx = idx + direction;
+    if (swapIdx < 0 || swapIdx >= prioritized.length) return;
+
+    const reordered = [...prioritized];
+    const [moved] = reordered.splice(idx, 1);
+    if (!moved) return;
+    reordered.splice(swapIdx, 0, moved);
+
+    // Re-index cleanly 1..N so order numbers never collide
+    const updates = reordered.map((item, index) => ({
+      ...item,
+      showOnHome: true,
+      homePriority: index + 1,
+      homeProductLimit: item.homeProductLimit && item.homeProductLimit > 0 ? item.homeProductLimit : 4,
+    }));
+
+    const updateMap = new Map(updates.map((u) => [u.id, u]));
+    setBrands((prev) => prev.map((b) => updateMap.get(b.id) || b));
+    if (editingBrand && updateMap.has(editingBrand.id)) {
+      setEditingBrand(updateMap.get(editingBrand.id)!);
+    }
+
+    setBusy(true);
+    try {
+      await Promise.all(
+        updates.map((item) =>
+          authFetch(`/api/v1/admin/brands/${item.id}`, {
+            method: 'PUT',
+            body: JSON.stringify(item),
+          })
+        )
+      );
+      setNotice({ type: 'ok', text: `Đã cập nhật thứ tự ưu tiên cho "${brand.name}" (#${swapIdx + 1}).` });
       notifyTaxonomyChanged();
     } finally {
       setBusy(false);
@@ -896,8 +1009,8 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
             selectedIds={selectedBrandIds}
             onSelectionChange={setSelectedBrandIds}
             bulkActions={[
-              { action: 'set_european', label: 'Đặt Châu Âu', tone: 'primary' },
-              { action: 'unset_european', label: 'Bỏ nhãn Châu Âu', tone: 'neutral' },
+              { action: 'set_home_priority', label: 'Ưu tiên trang chủ', tone: 'primary' },
+              { action: 'unset_home_priority', label: 'Bỏ ưu tiên trang chủ', tone: 'neutral' },
               {
                 action: 'delete',
                 label: 'Xóa đã chọn',
@@ -926,22 +1039,35 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                 />
               </div>
               <select
-                value={brandEuroFilter}
-                onChange={(e) => setBrandEuroFilter(e.target.value as 'all' | 'eu' | 'other')}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white"
+                value={brandPriorityFilter}
+                onChange={(e) => setBrandPriorityFilter(e.target.value as 'all' | 'priority' | 'normal')}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white font-semibold text-slate-700"
               >
-                <option value="all">Tất cả khu vực</option>
-                <option value="eu">Thương hiệu Châu Âu</option>
-                <option value="other">Khu vực khác</option>
+                <option value="all">Tất cả ({brands.length})</option>
+                <option value="priority">Ưu tiên trang chủ ({prioritizedBrandsCount})</option>
+                <option value="normal">Chưa ưu tiên ({brands.length - prioritizedBrandsCount})</option>
               </select>
             </div>
 
+            <p className="text-[11px] text-slate-500">
+              Bấm <strong className="text-[#d94e07]">★</strong> để ghim thương hiệu &amp; sản phẩm lên <strong>Trang Chủ</strong>, dùng số thứ tự hoặc <strong>↑ / ↓</strong> để sắp xếp vị trí hiển thị.
+            </p>
+
             <div className="divide-y divide-slate-100 max-h-[620px] overflow-y-auto">
-            {filteredBrands.map((brand) => (
+            {filteredBrands.map((brand) => {
+              const priorityOrderList = brands
+                .filter((b) => b.showOnHome)
+                .sort((a, b) => (a.homePriority ?? 100) - (b.homePriority ?? 100) || a.name.localeCompare(b.name));
+              const prioIdx = brand.showOnHome ? priorityOrderList.findIndex((b) => b.id === brand.id) : -1;
+              return (
               <div
                 key={brand.id}
-                className={`flex items-center justify-between gap-3 p-2.5 rounded-xl cursor-pointer ${
-                  editingBrand?.id === brand.id ? 'bg-[#edf4ff]' : 'hover:bg-slate-50'
+                className={`flex items-center justify-between gap-2 p-2.5 rounded-xl cursor-pointer transition-colors ${
+                  editingBrand?.id === brand.id
+                    ? 'bg-[#edf4ff]'
+                    : brand.showOnHome
+                      ? 'bg-orange-50/35 hover:bg-orange-50/70'
+                      : 'hover:bg-slate-50'
                 }`}
                 onClick={() => {
                   setBrandLocale('vi');
@@ -949,7 +1075,7 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                   setNotice(null);
                 }}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
                   <input
                     type="checkbox"
                     aria-label={`Chọn thương hiệu ${brand.name}`}
@@ -963,40 +1089,97 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                     }}
                     className="w-4 h-4 accent-[#0d4ea6] shrink-0"
                   />
-                  <div className="w-16 h-10 rounded-lg border border-slate-200 bg-white flex items-center justify-center p-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void quickUpdateBrandPriority(brand, { showOnHome: !brand.showOnHome });
+                    }}
+                    title={brand.showOnHome ? 'Đang ưu tiên Trang Chủ — bấm để bỏ' : 'Bấm để ưu tiên hiển thị lên Trang Chủ'}
+                    className={`p-1.5 rounded-lg transition-colors shrink-0 ${
+                      brand.showOnHome
+                        ? 'bg-orange-100 text-[#ff6b19] hover:bg-orange-200'
+                        : 'text-slate-300 hover:bg-slate-100 hover:text-amber-500'
+                    }`}
+                  >
+                    <Star size={14} className={brand.showOnHome ? 'fill-[#ff6b19]' : ''} />
+                  </button>
+                  <div className="w-14 h-9 rounded-lg border border-slate-200 bg-white flex items-center justify-center p-1 shrink-0">
                     {brand.logoUrl ? (
-                      <img src={brand.logoUrl} alt={brand.name} className="max-h-7 max-w-14 object-contain" />
+                      <img src={brand.logoUrl} alt={brand.name} className="max-h-7 max-w-12 object-contain" />
                     ) : (
-                      <Package size={16} className="text-slate-300" />
+                      <Package size={15} className="text-slate-300" />
                     )}
                   </div>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <p className="text-xs font-bold text-[#0d2e63] truncate">{brand.name}</p>
                       {brand.showOnHome && (
                         <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-orange-100 text-[#d94e07] text-[10px] font-extrabold tabular-nums">
-                          Trang chủ #{brand.homePriority ?? 1} · {brand.homeProductLimit || 4} SP
+                          #{brand.homePriority ?? 1} · {brand.homeProductLimit || 4} SP
                         </span>
                       )}
                     </div>
                     <p className="text-[11px] text-slate-500 truncate">
-                      {[brand.origin, brand.foundedYear, brand.revenue].filter(Boolean).join(' · ') || brand.slug}
+                      {[brand.origin, brand.foundedYear].filter(Boolean).join(' · ') || brand.slug}
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    deleteBrand(brand);
-                  }}
-                  className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
-                  title="Xóa thương hiệu"
-                >
-                  <Trash2 size={14} />
-                </button>
+
+                <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                  {brand.showOnHome && (
+                    <>
+                      <input
+                        type="number"
+                        min={1}
+                        max={999}
+                        aria-label={`Số thứ tự ưu tiên cho ${brand.name}`}
+                        value={brand.homePriority ?? 1}
+                        onChange={(e) => {
+                          const val = Math.max(1, Number(e.target.value) || 1);
+                          setBrands((prev) =>
+                            prev.map((b) => (b.id === brand.id ? { ...b, homePriority: val } : b))
+                          );
+                        }}
+                        onBlur={(e) => {
+                          const val = Math.max(1, Number(e.target.value) || 1);
+                          void quickUpdateBrandPriority(brand, { showOnHome: true, homePriority: val });
+                        }}
+                        className="w-11 h-7 px-1 text-center rounded-md border border-orange-200 bg-white text-[11px] font-extrabold text-[#0d2e63] tabular-nums"
+                        title="Số thứ tự hiển thị (nhỏ hiển thị trước)"
+                      />
+                      <button
+                        type="button"
+                        disabled={busy || prioIdx <= 0}
+                        onClick={() => void nudgeBrandPriority(brand, -1)}
+                        className="p-1 rounded-md border border-slate-200 bg-white text-slate-600 hover:border-[#0d4ea6] hover:text-[#0d4ea6] disabled:opacity-30"
+                        title="Đưa lên trên"
+                      >
+                        <ArrowUp size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy || prioIdx < 0 || prioIdx >= priorityOrderList.length - 1}
+                        onClick={() => void nudgeBrandPriority(brand, 1)}
+                        className="p-1 rounded-md border border-slate-200 bg-white text-slate-600 hover:border-[#0d4ea6] hover:text-[#0d4ea6] disabled:opacity-30"
+                        title="Đưa xuống dưới"
+                      >
+                        <ArrowDown size={12} />
+                      </button>
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => deleteBrand(brand)}
+                    className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                    title="Xóa thương hiệu"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
               </div>
-            ))}
+              );
+            })}
             </div>
           </div>
 
@@ -1038,53 +1221,50 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                   </div>
                 </div>
 
-                <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(editingBrand.isEuropean)}
-                    onChange={(e) => setEditingBrand({ ...editingBrand, isEuropean: e.target.checked })}
-                    className="accent-[#0d4ea6]"
-                  />
-                  Hiển thị trong nhóm Thương hiệu Châu Âu (gắn nhãn xuất xứ màu cam)
-                </label>
-
                 <div className="p-3.5 rounded-xl border border-orange-200 bg-orange-50/50 space-y-3">
                   <label className="flex items-center gap-2 text-xs font-extrabold text-[#0d2e63] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={Boolean(editingBrand.showOnHome)}
-                      onChange={(e) =>
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        const maxOrder = brands
+                          .filter((b) => b.showOnHome)
+                          .reduce((acc, b) => Math.max(acc, b.homePriority || 0), 0);
                         setEditingBrand({
                           ...editingBrand,
-                          showOnHome: e.target.checked,
-                          homePriority: editingBrand.homePriority ?? 10,
+                          showOnHome: checked,
+                          homePriority:
+                            checked && (!editingBrand.homePriority || editingBrand.homePriority >= 100)
+                              ? maxOrder + 1
+                              : editingBrand.homePriority ?? 1,
                           homeProductLimit: editingBrand.homeProductLimit || 4,
-                        })
-                      }
+                        });
+                      }}
                       className="w-4 h-4 accent-[#ff6b19]"
                     />
-                    Ưu tiên hiển thị dãy sản phẩm của thương hiệu này trên Trang Chủ
+                    Ưu tiên hiển thị thương hiệu &amp; sản phẩm của thương hiệu này lên Trang Chủ
                   </label>
                   {editingBrand.showOnHome && (
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                       <div>
                         <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                          Thứ tự ưu tiên (số nhỏ hiển thị trước)
+                          Số thứ tự ưu tiên (1, 2, 3… — số nhỏ lên trước)
                         </label>
                         <input
                           type="number"
                           min={1}
                           max={999}
-                          value={editingBrand.homePriority ?? 10}
+                          value={editingBrand.homePriority ?? 1}
                           onChange={(e) =>
-                            setEditingBrand({ ...editingBrand, homePriority: Number(e.target.value) || 1 })
+                            setEditingBrand({ ...editingBrand, homePriority: Math.max(1, Number(e.target.value) || 1) })
                           }
                           className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold tabular-nums"
                         />
                       </div>
                       <div>
                         <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                          Số sản phẩm hiển thị tối đa (thoải mái)
+                          Số sản phẩm hiển thị tối đa trên Trang Chủ
                         </label>
                         <input
                           type="number"

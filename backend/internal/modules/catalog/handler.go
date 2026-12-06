@@ -661,7 +661,7 @@ func (h *Handler) AdminDeleteCategory(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) AdminListBrands(w http.ResponseWriter, r *http.Request) {
 	var brands []models.Brand
-	h.db.Order("name asc").Find(&brands)
+	h.db.Order("show_on_home desc, home_priority asc, name asc").Find(&brands)
 
 	for i := range brands {
 		if (brands[i].LogoURL == nil || strings.TrimSpace(*brands[i].LogoURL) == "") && brands[i].LogoMediaID != nil {
@@ -707,6 +707,13 @@ func (h *Handler) AdminCreateBrand(w http.ResponseWriter, r *http.Request) {
 
 	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
 		EventType:        "ContentPublished",
+		ResourceType:     "page",
+		ResourceID:       b.ID,
+		CanonicalPath:    "/",
+		PublicationState: "published",
+	})
+	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+		EventType:        "ContentPublished",
 		ResourceType:     "product",
 		ResourceID:       b.ID,
 		CanonicalPath:    "/san-pham",
@@ -727,6 +734,10 @@ func (h *Handler) AdminUpdateBrand(w http.ResponseWriter, r *http.Request) {
 	}
 
 	_ = json.NewDecoder(r.Body).Decode(&existing)
+	existing.ID = brandID
+	if existing.ShowOnHome && existing.HomePriority <= 0 {
+		existing.HomePriority = 1
+	}
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
 		if err := tx.Save(&existing).Error; err != nil {
 			return err
@@ -737,6 +748,13 @@ func (h *Handler) AdminUpdateBrand(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+		EventType:        "ContentUpdated",
+		ResourceType:     "page",
+		ResourceID:       existing.ID,
+		CanonicalPath:    "/",
+		PublicationState: "published",
+	})
 	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
 		EventType:        "ContentUpdated",
 		ResourceType:     "product",
@@ -1215,7 +1233,7 @@ func (h *Handler) GetPublicBrands(w http.ResponseWriter, r *http.Request) {
 		query = query.Where("brands.id IN (?)", published)
 	}
 	var rows []models.Brand
-	if err := query.Order("name asc").Find(&rows).Error; err != nil {
+	if err := query.Order("show_on_home desc, home_priority asc, name asc").Find(&rows).Error; err != nil {
 		errors.WriteJSON(w, r, errors.Internal("Failed to list brands"))
 		return
 	}

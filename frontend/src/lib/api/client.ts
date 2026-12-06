@@ -906,14 +906,18 @@ export async function getBrands(category?: string, locale?: ContentLocale): Prom
   if (category) sp.set('category', category);
   if (locale === 'en-US') sp.set('locale', 'en-US');
   const query = sp.toString() ? '?' + sp.toString() : '';
+  const isDev = process.env.NODE_ENV === 'development';
   const cacheKey = 'meta:brands' + query;
   const generation=cacheGeneration;
-  const cached = getCached<RichBrandSummary[]>(cacheKey);
-  if (cached) return cached;
+  if (!isDev) {
+    const cached = getCached<RichBrandSummary[]>(cacheKey);
+    if (cached) return cached;
+  }
 
-  const res = await publicFetch(`${API_BASE_URL}/public/brands${query}`, {
-    next: { revalidate: process.env.NODE_ENV === 'development' ? 0 : 60 },
-  });
+  const res = await publicFetch(`${API_BASE_URL}/public/brands${query}`, isDev
+    ? { cache: 'no-store' }
+    : { next: { revalidate: 30 } }
+  );
   if (!res.ok) return [];
   const json: unknown = await res.json();
   if (!object(json) || !Array.isArray(json.data)) return [];
