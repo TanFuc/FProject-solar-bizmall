@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { ArrowRight, ArrowUpRight, MapPin, Phone } from 'lucide-react';
 import { getSiteShell } from '@/lib/api/client';
 import { getCurrentContentLocale } from '@/lib/api/localized-page';
-import { mediaSource } from '@/lib/api/content-body';
+import { mediaSource, videoEmbedUrl } from '@/lib/api/content-body';
 import { constructMetadata } from '@/lib/seo/metadata';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { getBreadcrumbSchema, getLocalBusinessSchema, getWebPageSchema } from '@/lib/seo/structuredData';
@@ -85,12 +85,24 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
         {shown.map(branch => {
           const image = mediaSource(branch.imageUrl);
           const video = mediaSource(branch.videoUrl);
+          const videoEmbed = video ? videoEmbedUrl(video) : undefined;
           const phone = branch.channels.find(channel => channel.type === 'phone' && channel.enabled);
           const maps = branch.streetAddress ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(branch.streetAddress) : undefined;
           const aboutHref = `/gioi-thieu/${encodeURIComponent(branch.slug)}${english ? '?lang=en' : ''}`;
           return <article key={branch.id} className="solar-location-card">
-            {video ? <video controls playsInline preload="none" src={video} poster={image} aria-label={branch.name} />
-              : image && <a href={aboutHref} target="_blank" rel="noopener noreferrer"><img src={image} alt={branch.name} width={620} height={330} loading="lazy" /></a>}
+            {video ? (
+              videoEmbed ? (
+                <iframe
+                  src={videoEmbed}
+                  title={branch.name}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  loading="lazy"
+                />
+              ) : (
+                <video controls playsInline preload="none" src={video} poster={image} aria-label={branch.name} />
+              )
+            ) : image && <a href={aboutHref} target="_blank" rel="noopener noreferrer"><img src={image} alt={branch.name} width={620} height={330} loading="lazy" /></a>}
             <div>
               <span><MapPin size={17} aria-hidden="true" />{branch.provinceName}</span>
               <h2><a href={aboutHref} target="_blank" rel="noopener noreferrer" className="hover:text-[#0d4ea6] transition-colors">{branch.name}</a></h2>

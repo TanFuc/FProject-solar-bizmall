@@ -10,7 +10,7 @@ export interface RichNode {
 
 const nodeTypes = new Set([
   'doc', 'paragraph', 'heading', 'bulletList', 'orderedList', 'listItem',
-  'blockquote', 'hardBreak', 'horizontalRule', 'codeBlock', 'image', 'text',
+  'blockquote', 'hardBreak', 'horizontalRule', 'codeBlock', 'image', 'video', 'text',
 ]);
 const markTypes = new Set(['bold', 'italic', 'strike', 'underline', 'code', 'link', 'textFormat']);
 
@@ -53,6 +53,43 @@ export function safeLink(value: unknown) {
   return mediaSource(value) || (typeof value === 'string' && /^(mailto:|tel:|#)[^\s]+$/i.test(value) ? value : undefined);
 }
 
+/**
+ * Converts YouTube / Vimeo watch/share links into safe iframe embed URLs.
+ * Returns undefined for direct video files (.mp4, .webm, .mov, local/R2 URLs)
+ * so callers render a native HTML5 <video> element instead.
+ */
+export function videoEmbedUrl(value: unknown): string | undefined {
+  const src = mediaSource(value);
+  if (!src || src.startsWith('/')) return undefined;
+  try {
+    const parsed = new URL(src);
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+    if (host === 'youtu.be') {
+      const id = parsed.pathname.replace(/^\/+/, '').split('/')[0];
+      return id && /^[A-Za-z0-9_-]{6,20}$/.test(id) ? `https://www.youtube.com/embed/${id}` : undefined;
+    }
+    if (host === 'youtube.com' || host === 'm.youtube.com' || host === 'youtube-nocookie.com') {
+      const watchId = parsed.searchParams.get('v');
+      if (watchId && /^[A-Za-z0-9_-]{6,20}$/.test(watchId)) {
+        return `https://www.youtube.com/embed/${watchId}`;
+      }
+      const match = parsed.pathname.match(/^\/(embed|shorts|live)\/([A-Za-z0-9_-]{6,20})/);
+      if (match?.[2]) {
+        return `https://www.youtube.com/embed/${match[2]}`;
+      }
+    }
+    if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+      const match = parsed.pathname.match(/\/(?:video\/)?(\d{6,14})/);
+      if (match?.[1]) {
+        return `https://player.vimeo.com/video/${match[1]}`;
+      }
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
 export function textAlign(value: unknown) {
   return value === 'center' || value === 'right' || value === 'justify' ? value : 'left';
 }
@@ -76,6 +113,17 @@ function readNode(value: unknown, depth: number): RichNode | undefined {
       src,
       alt: typeof attrs.alt === 'string' ? attrs.alt : '',
       title: typeof attrs.title === 'string' ? attrs.title : '',
+      caption: typeof attrs.caption === 'string' ? attrs.caption : '',
+      mediaId: typeof attrs.mediaId === 'string' ? attrs.mediaId : null,
+      placement: imagePlacement(attrs.placement),
+      widthPercent: imageWidth(attrs.widthPercent),
+    } };
+  }
+  if (type === 'video') {
+    const src = mediaSource(attrs.src);
+    if (!src) return;
+    return { type, attrs: {
+      src,
       caption: typeof attrs.caption === 'string' ? attrs.caption : '',
       mediaId: typeof attrs.mediaId === 'string' ? attrs.mediaId : null,
       placement: imagePlacement(attrs.placement),
@@ -136,14 +184,14 @@ export function readDocument(value: unknown, allowPlain = true): RichNode {
 
 export function documentText(value: unknown): string {
   function text(node: RichNode): string {
-    if (node.type === 'image') return typeof node.attrs?.caption === 'string' ? node.attrs.caption : '';
+    if (node.type === 'image' || node.type === 'video') return typeof node.attrs?.caption === 'string' ? node.attrs.caption : '';
     return node.text || (node.content ?? []).map(text).join(node.type === 'paragraph' || node.type === 'heading' ? '' : ' ');
   }
   return text(readDocument(value)).trim();
 }
 
 export function hasDocumentContent(doc: RichNode): boolean {
-  return Boolean(doc.text?.trim() || doc.type === 'image' || doc.content?.some(hasDocumentContent));
+  return Boolean(doc.text?.trim() || doc.type === 'image' || doc.type === 'video' || doc.content?.some(hasDocumentContent));
 }
 
 export function replaceDocument(value: string | undefined, document: RichNode): string {

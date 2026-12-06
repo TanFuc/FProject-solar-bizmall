@@ -11,7 +11,7 @@ import {
   Star,
 } from 'lucide-react';
 import { RichDocument } from '@/components/ui/RichDocument';
-import { mediaSource } from '@/lib/api/content-body';
+import { mediaSource, videoEmbedUrl } from '@/lib/api/content-body';
 import { channelUrl } from '@/lib/contacts/channelUrl';
 import type { BranchEnglishContent, BranchItem, ContactChannelItem } from '@/types/bmsolar-api';
 
@@ -127,6 +127,7 @@ export function BranchAboutView({ branch, english, preview = false }: BranchAbou
   const email = branch.channels?.find((c) => c.type === 'email' && c.enabled !== false);
   const image = mediaSource(branch.imageUrl);
   const video = mediaSource(branch.videoUrl);
+  const videoEmbed = video ? videoEmbedUrl(video) : undefined;
   const mapsUrl = branch.streetAddress
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(branch.streetAddress)}`
     : undefined;
@@ -248,14 +249,24 @@ export function BranchAboutView({ branch, english, preview = false }: BranchAbou
         {(video || image) && (
           <div className="solar-branch-detail-media">
             {video ? (
-              <video
-                controls
-                playsInline
-                preload="metadata"
-                src={video}
-                poster={image}
-                aria-label={branch.name}
-              />
+              videoEmbed ? (
+                <iframe
+                  src={videoEmbed}
+                  title={branch.name}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  loading="lazy"
+                />
+              ) : (
+                <video
+                  controls
+                  playsInline
+                  preload="metadata"
+                  src={video}
+                  poster={image}
+                  aria-label={branch.name}
+                />
+              )
             ) : (
               image && <img src={image} alt={branch.name} width={720} height={440} />
             )}

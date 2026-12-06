@@ -43,6 +43,8 @@ import { RichContentEditor } from '@/components/admin/RichContentEditor';
 import { AdminContentLanguages, AdminLocaleTabs, type AdminEditLocale } from '@/components/admin/AdminContentLanguages';
 import { BranchAboutView, buildBranchPreview } from '@/components/blocks/BranchAboutView';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
+import { BranchHoursEditor, hoursTextToRecord } from '@/components/admin/BranchHoursEditor';
+import { VideoUploadField } from '@/components/admin/VideoUploadField';
 import {
   Users,
   Package,
@@ -921,13 +923,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
     if (!editingBranch) return;
     setSavingBranch(true);
 
-    const hoursMap: Record<string, string> = {};
-    branchHoursText.split('|').forEach((part) => {
-      const [k, v] = part.split(':');
-      if (k && v) {
-        hoursMap[k.trim()] = v.trim();
-      }
-    });
+    const hoursMap = hoursTextToRecord(branchHoursText);
 
     const hasBranchEn = Object.values(branchEnglish).some(
       (v) => typeof v === 'string' && v.trim().length > 0
@@ -4848,7 +4844,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div className="space-y-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Link Google Maps (Embed hoặc URL)</label>
                   <input
@@ -4859,32 +4855,24 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-600 font-mono"
                   />
                 </div>
-                <div>
-                  <ImageUploadField label="Ảnh showroom / văn phòng" value={editingBranch.imageUrl}
-  getToken={ensureValidToken}
-  onUpload={({ url }) => setEditingBranch(current => current && ({ ...current, imageUrl: url }))}
-  onUrlChange={url => setEditingBranch(current => current && ({ ...current, imageUrl: url }))} />
-                  <label className="block text-sm font-medium">
-                    Video trung tâm / cửa hàng
-                    <input type="url" value={editingBranch.videoUrl ?? ''} placeholder="https://…/video.mp4"
-                      onChange={event => setEditingBranch(current => current && ({ ...current, videoUrl: event.currentTarget.value }))}
-                      className="mt-1 block w-full rounded-lg border border-slate-200 px-3 py-2" />
-                  </label>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
+                  <ImageUploadField
+                    label="Ảnh showroom / văn phòng"
+                    value={editingBranch.imageUrl}
+                    getToken={ensureValidToken}
+                    onUpload={({ url }) => setEditingBranch((current) => current && ({ ...current, imageUrl: url }))}
+                    onUrlChange={(url) => setEditingBranch((current) => current && ({ ...current, imageUrl: url }))}
+                  />
+                  <VideoUploadField
+                    label="Video trung tâm / cửa hàng"
+                    value={editingBranch.videoUrl ?? ''}
+                    getToken={ensureValidToken}
+                    onChange={(url) => setEditingBranch((current) => current && ({ ...current, videoUrl: url }))}
+                  />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                  Giờ Làm Việc (Định dạng: Thứ: Giờ | Thứ: Giờ)
-                </label>
-                <input
-                  type="text"
-                  value={branchHoursText}
-                  onChange={(e) => setBranchHoursText(e.target.value)}
-                  placeholder="T2-T7: 07:30 - 17:30 | CN: Trực hotline 24/7"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 font-mono"
-                />
-              </div>
+              <BranchHoursEditor value={branchHoursText} onChange={setBranchHoursText} />
 
               <div className="grid grid-cols-2 gap-3">
                 <div>

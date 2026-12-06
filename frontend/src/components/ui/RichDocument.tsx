@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import { documentTextStyle, hasDocumentContent, imagePlacement, imageWidth, mediaSource, readDocument, safeLink, textAlign, type RichNode } from '@/lib/api/content-body';
+import { documentTextStyle, hasDocumentContent, imagePlacement, imageWidth, mediaSource, readDocument, safeLink, textAlign, videoEmbedUrl, type RichNode } from '@/lib/api/content-body';
 
 function render(node: RichNode): ReactNode {
   const children = node.content?.map((child, index) => <Fragment key={index}>{render(child)}</Fragment>);
@@ -45,6 +45,34 @@ function render(node: RichNode): ReactNode {
         <img src={src} alt={alt} loading="lazy" decoding="async" />
         {caption && <figcaption>{caption}</figcaption>}
       </figure>;
+    }
+    case 'video': {
+      const src = mediaSource(node.attrs?.src);
+      if (!src) return null;
+      const caption = typeof node.attrs?.caption === 'string' ? node.attrs.caption : '';
+      const embed = videoEmbedUrl(src);
+      return (
+        <figure
+          className="solar-video-figure"
+          data-placement={imagePlacement(node.attrs?.placement)}
+          style={{ width: imageWidth(node.attrs?.widthPercent) + '%' }}
+        >
+          {embed ? (
+            <div className="solar-video-embed">
+              <iframe
+                src={embed}
+                title={caption || 'Video'}
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                loading="lazy"
+              />
+            </div>
+          ) : (
+            <video src={src} controls playsInline preload="metadata" />
+          )}
+          {caption && <figcaption>{caption}</figcaption>}
+        </figure>
+      );
     }
     default: return null;
   }

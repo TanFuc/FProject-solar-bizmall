@@ -74,14 +74,14 @@ func (n *node) walk(depth int, remaining *int, resolve func(string) (string, err
 	}
 	switch n.Type {
 	case "doc", "paragraph", "heading", "bulletList", "orderedList", "listItem", "blockquote", "hardBreak", "horizontalRule", "codeBlock", "text":
-	case "image":
+	case "image", "video":
 		if n.Attrs == nil || !allowedURL(n.Attrs.Src, false) {
-			return errors.New("document contains an invalid image URL")
+			return fmt.Errorf("document contains an invalid %s URL", n.Type)
 		}
 		if n.Attrs.MediaID != "" && resolve != nil {
 			publicURL, err := resolve(n.Attrs.MediaID)
 			if err != nil {
-				return fmt.Errorf("resolve document image: %w", err)
+				return fmt.Errorf("resolve document %s: %w", n.Type, err)
 			}
 			if publicURL != "" {
 				n.Attrs.Src = publicURL
@@ -184,7 +184,7 @@ func PlainText(value string) (string, bool) {
 		if current.Type == "text" && current.Text != "" {
 			parts = append(parts, current.Text)
 		}
-		if current.Type == "image" && current.Attrs != nil && current.Attrs.Caption != "" {
+		if (current.Type == "image" || current.Type == "video") && current.Attrs != nil && current.Attrs.Caption != "" {
 			parts = append(parts, current.Attrs.Caption)
 		}
 		for _, child := range current.Content {

@@ -62,11 +62,16 @@ func (h *Handler) Upload(w http.ResponseWriter, r *http.Request) {
 	if maxMB <= 0 {
 		maxMB = 25
 	}
-	maxBytes := int64(maxMB) << 20
+	// Allow larger uploads (up to 100MB) so showroom/product videos upload smoothly
+	effectiveMaxMB := maxMB
+	if effectiveMaxMB < 100 {
+		effectiveMaxMB = 100
+	}
+	maxBytes := int64(effectiveMaxMB) << 20
 
 	r.Body = http.MaxBytesReader(w, r.Body, maxBytes+(1<<20))
-	if err := r.ParseMultipartForm(maxBytes); err != nil {
-		errors.WriteJSON(w, r, errors.BadRequest("UPLOAD_TOO_LARGE", fmt.Sprintf("File exceeds maximum upload size (%dMB)", maxMB)))
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		errors.WriteJSON(w, r, errors.BadRequest("UPLOAD_TOO_LARGE", fmt.Sprintf("File exceeds maximum upload size (%dMB)", effectiveMaxMB)))
 		return
 	}
 
@@ -80,8 +85,14 @@ func (h *Handler) Upload(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	if header.Size > maxBytes {
-		errors.WriteJSON(w, r, errors.BadRequest("UPLOAD_TOO_LARGE", fmt.Sprintf("File size exceeds maximum upload size (%dMB)", maxMB)))
+	ext := strings.ToLower(filepath.Ext(header.Filename))
+	isVideoExt := ext == ".mp4" || ext == ".webm" || ext == ".ogg" || ext == ".mov" || ext == ".m4v"
+	limitMB := maxMB
+	if isVideoExt && limitMB < 100 {
+		limitMB = 100
+	}
+	if header.Size > int64(limitMB)<<20 {
+		errors.WriteJSON(w, r, errors.BadRequest("UPLOAD_TOO_LARGE", fmt.Sprintf("File size exceeds maximum upload size (%dMB)", limitMB)))
 		return
 	}
 

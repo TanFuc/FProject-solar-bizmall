@@ -70,6 +70,10 @@ func (s *Service) SaveUploadedFile(file multipart.File, header *multipart.FileHe
 	if maxMB <= 0 {
 		maxMB = 25
 	}
+	ext := strings.ToLower(filepath.Ext(header.Filename))
+	if (ext == ".mp4" || ext == ".webm" || ext == ".ogg" || ext == ".mov" || ext == ".m4v") && maxMB < 100 {
+		maxMB = 100
+	}
 	maxBytes := int64(maxMB) << 20
 	if header.Size > maxBytes {
 		return nil, fmt.Errorf("file exceeds %dMB upload limit", maxMB)
@@ -82,7 +86,6 @@ func (s *Service) SaveUploadedFile(file multipart.File, header *multipart.FileHe
 		return nil, fmt.Errorf("file exceeds %dMB upload limit", maxMB)
 	}
 	assetID := id.New()
-	ext := strings.ToLower(filepath.Ext(header.Filename))
 	mimeType := http.DetectContentType(data)
 	var source image.Image
 	var width, height *int
@@ -129,6 +132,14 @@ func (s *Service) SaveUploadedFile(file multipart.File, header *multipart.FileHe
 		width, height = &w, &h
 	} else if ext == ".svg" {
 		mimeType = "image/svg+xml"
+	} else if ext == ".mp4" || ext == ".m4v" {
+		mimeType = "video/mp4"
+	} else if ext == ".webm" {
+		mimeType = "video/webm"
+	} else if ext == ".mov" {
+		mimeType = "video/quicktime"
+	} else if ext == ".ogg" {
+		mimeType = "video/ogg"
 	} else if ext == "" {
 		ext = ".bin"
 	}

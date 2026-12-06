@@ -24,8 +24,10 @@ import { hasDocumentContent } from '@/lib/api/content-body';
 import { removeVietnameseDiacritics } from '@/lib/seo/hashtagPipeline';
 import { BranchAboutView, buildBranchPreview } from '@/components/blocks/BranchAboutView';
 import { AdminLocaleTabs, type AdminEditLocale } from './AdminContentLanguages';
+import { BranchHoursEditor } from './BranchHoursEditor';
 import { ImageUploadField } from './ImageUploadField';
 import { RichContentEditor } from './RichContentEditor';
+import { VideoUploadField } from './VideoUploadField';
 import type { BranchEnglishContent, BranchItem } from '@/types/bmsolar-api';
 
 function slugifyBranch(input: string): string {
@@ -680,7 +682,7 @@ export function BranchAboutManager({ token }: { token: string }) {
                     </label>
                   </div>
 
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 items-start">
                     <ImageUploadField
                       label="Ảnh showroom / văn phòng"
                       value={editing.imageUrl}
@@ -692,36 +694,23 @@ export function BranchAboutManager({ token }: { token: string }) {
                         setEditing((cur) => (cur ? { ...cur, imageUrl: url } : cur))
                       }
                     />
-                    <div className="space-y-2">
-                      <label className="block text-xs font-bold text-slate-700">
-                        Video chi nhánh (URL)
-                        <input
-                          type="url"
-                          value={editing.videoUrl || ''}
-                          onChange={(e) => setEditing({ ...editing, videoUrl: e.target.value })}
-                          placeholder="https://.../video.mp4"
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"
-                        />
-                      </label>
-                      <label className="block text-xs font-bold text-slate-700">
-                        Link Google Maps Embed
-                        <input
-                          type="text"
-                          value={editing.mapEmbedUrl || ''}
-                          onChange={(e) => setEditing({ ...editing, mapEmbedUrl: e.target.value })}
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs"
-                        />
-                      </label>
-                    </div>
+                    <VideoUploadField
+                      label="Video trung tâm / cửa hàng"
+                      value={editing.videoUrl || ''}
+                      getToken={async () => token}
+                      onChange={(url) =>
+                        setEditing((cur) => (cur ? { ...cur, videoUrl: url } : cur))
+                      }
+                    />
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <label className="sm:col-span-2 block text-xs font-bold text-slate-700">
-                      Giờ làm việc (Thứ: Giờ | Thứ: Giờ)
+                      Link Google Maps Embed
                       <input
                         type="text"
-                        value={hoursText}
-                        onChange={(e) => setHoursText(e.target.value)}
+                        value={editing.mapEmbedUrl || ''}
+                        onChange={(e) => setEditing({ ...editing, mapEmbedUrl: e.target.value })}
                         className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs"
                       />
                     </label>
@@ -737,6 +726,8 @@ export function BranchAboutManager({ token }: { token: string }) {
                       />
                     </label>
                   </div>
+
+                  <BranchHoursEditor value={hoursText} onChange={setHoursText} />
                 </div>
               </details>
               </>
