@@ -28,6 +28,7 @@ import { BranchHoursEditor } from './BranchHoursEditor';
 import { ImageUploadField } from './ImageUploadField';
 import { RichContentEditor } from './RichContentEditor';
 import { VideoUploadField } from './VideoUploadField';
+import { QuickSeoActions } from './QuickSeoActions';
 import type { BranchEnglishContent, BranchItem } from '@/types/bmsolar-api';
 
 function slugifyBranch(input: string): string {
@@ -321,6 +322,7 @@ export function BranchAboutManager({ token }: { token: string }) {
                   <p className="mt-1 font-mono text-[11px] text-slate-400">
                     /gioi-thieu/{branch.slug}
                   </p>
+                  <QuickSeoActions path={`/gioi-thieu/${branch.slug}`} getToken={async () => token} />
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 border-t border-slate-200/80 pt-3">

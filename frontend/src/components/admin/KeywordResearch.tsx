@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { API_BASE_URL } from '@/lib/api/client';
 import { object } from '@/lib/api/blocks';
 import { listKeywordSources, readKeywordSource, sourceLabels, type KeywordSource } from '@/lib/seo/keywordSources';
+import { SeoPagesAuditPanel } from './SeoPagesAuditPanel';
 import type { ContentLocale } from '@/types/bmsolar-api';
 
 type Suggestions = { keywords: string[]; hashtags: string[] };
@@ -172,7 +173,24 @@ export function KeywordResearch({ getToken }: { getToken: () => Promise<string> 
   }, [source, locale, page]);
 
   return <section className="media-manager !m-0 !max-w-none !p-0">
-    <h1 className="mb-4 text-xl font-bold">SEO, Tự Động Index Google &amp; Từ Khóa</h1>
+    <h1 className="mb-4 text-xl font-bold">SEO, Kiểm Tra Toàn Trang &amp; Tự Động Index Google</h1>
+
+    <SeoPagesAuditPanel
+      getToken={getToken}
+      onIndexed={() => {
+        void (async () => {
+          try {
+            const res = await fetch(`${API_BASE_URL}/admin/seo/indexing-status`, {
+              headers: { Authorization: 'Bearer ' + (await token.current()) },
+              cache: 'no-store',
+            });
+            if (!res.ok) return;
+            const json = await res.json();
+            if (json?.data?.status) setIndexingData(json.data as IndexingStatusPayload);
+          } catch {}
+        })();
+      }}
+    />
 
     {indexingData && (
       <section className="media-panel mb-5 space-y-4">

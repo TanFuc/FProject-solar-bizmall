@@ -3,6 +3,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { SiteTranslationEditor } from '@/components/admin/SiteTranslationEditor';
 import { PageLanguageEditor, type CmsPageRow } from '@/components/admin/PageLanguageEditor';
 import { BranchAboutManager } from '@/components/admin/BranchAboutManager';
+import { QuickSeoActions } from '@/components/admin/QuickSeoActions';
 import { API_BASE_URL } from '@/lib/api/client';
 import { VisualImage } from '@/components/ui/VisualImage';
 import { object } from '@/lib/api/blocks';
@@ -70,7 +71,7 @@ export default function MediaManager({ aboutOnly, token }: { aboutOnly: boolean;
   await call(`/admin/pages/${pageId}/publish`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
   await readPage(pageId);setSelected(null);setMessage('Đã lưu bản mới và xuất bản. Website sẽ sử dụng dữ liệu vừa cập nhật.');
  });}
- return <section className="media-manager min-w-0 !m-0 !max-w-none !p-0"><header><h1>{aboutOnly ? "Quản lý Giới thiệu" : "Ảnh & nội dung"}</h1></header>
+ return <section className="media-manager min-w-0 !m-0 !max-w-none !p-0"><header className="flex flex-wrap items-center justify-between gap-3"><h1>{aboutOnly ? "Quản lý Giới thiệu" : "Ảnh & nội dung"}</h1>{aboutOnly && <QuickSeoActions path="/gioi-thieu" getToken={async () => token} />}</header>
   {error&&<p role="alert" className="media-error">{error}</p>}{message&&<p role="status" className="media-success">{message}</p>}
   <PageLanguageEditor initialPageKey={aboutOnly ? "about" : undefined} pages={pages} call={call} reload={load} getToken={async () => token} />
   {aboutOnly && <BranchAboutManager token={token} />}

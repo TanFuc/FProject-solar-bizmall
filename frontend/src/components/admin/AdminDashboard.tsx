@@ -45,6 +45,7 @@ import { BranchAboutView, buildBranchPreview } from '@/components/blocks/BranchA
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
 import { BranchHoursEditor, hoursTextToRecord } from '@/components/admin/BranchHoursEditor';
 import { VideoUploadField } from '@/components/admin/VideoUploadField';
+import { QuickSeoActions } from '@/components/admin/QuickSeoActions';
 import {
   Users,
   Package,
@@ -2196,7 +2197,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
               <span className="font-medium text-white/50">Hệ Thống</span>
               <span className="text-white/30">/</span>
               <span className="font-bold text-white bg-white/10 border border-white/15 px-3 py-1 rounded-lg backdrop-blur-xs shadow-xs">
-                {section === 'vault' ? 'Kho Ảnh & Lấy Link' : section === 'categories' ? 'Danh mục sản phẩm' : section === 'brands' ? 'Thương hiệu & Logo' : section === 'packages' ? 'Gói Trọn Gói (Hóa đơn)' : section === 'assistant' ? 'Trợ lý BM SOLAR' : section === 'navigation' ? 'Menu đầu trang' : section === 'seo' ? 'Từ khóa & hashtag' : section === 'account' ? 'Tài khoản của tôi' : section === 'banner' ? 'Banner trang chủ' : section === 'about' ? 'Giới thiệu' : section === 'media' ? 'Ảnh & nội dung' : TAB_TITLES[activeTab]}
+                {section === 'vault' ? 'Kho Ảnh & Lấy Link' : section === 'categories' ? 'Danh mục sản phẩm' : section === 'brands' ? 'Thương hiệu & Logo' : section === 'packages' ? 'Gói Trọn Gói (Hóa đơn)' : section === 'assistant' ? 'Trợ lý BM SOLAR' : section === 'navigation' ? 'Menu đầu trang' : section === 'seo' ? 'SEO & Index toàn trang' : section === 'account' ? 'Tài khoản của tôi' : section === 'banner' ? 'Banner trang chủ' : section === 'about' ? 'Giới thiệu' : section === 'media' ? 'Ảnh & nội dung' : TAB_TITLES[activeTab]}
               </span>
             </div>
           </div>
@@ -3148,6 +3149,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                           <span>•</span>
                           <span>{sol.processSteps?.length || 0} Bước quy trình</span>
                         </div>
+                        <QuickSeoActions path={`/giai-phap/${sol.slug}`} getToken={ensureValidToken} />
 
                         {/* Action Buttons */}
                         <div className="pt-2 flex items-center justify-between gap-2 border-t border-slate-100">
@@ -3448,6 +3450,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                             <span className="text-[10px] text-slate-400 italic">Dùng hotline toàn quốc ({b.phone || '0901 234 567'})</span>
                           )}
                         </div>
+                        <QuickSeoActions path={`/gioi-thieu/${b.slug}`} getToken={ensureValidToken} />
                       </div>
                     </div>
 
@@ -4124,6 +4127,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                             </span>
                           )}
                         </div>
+                        <QuickSeoActions path={`/san-pham/${p.slug}`} getToken={ensureValidToken} />
                       </div>
                     </div>
 
@@ -4296,6 +4300,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                         </p>
                         <h4 className="text-sm font-bold text-slate-900 line-clamp-2 leading-snug">{proj.title}</h4>
                         <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">{proj.summary}</p>
+                        <QuickSeoActions path={`/du-an/${proj.slug}`} getToken={ensureValidToken} />
                       </div>
                     </div>
 
@@ -4459,6 +4464,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                           <Clock className="w-3.5 h-3.5" />
                           <span>{art.readTimeMinutes || 5} phút đọc</span>
                         </p>
+                        <QuickSeoActions path={`/tin-tuc/${art.slug}`} getToken={ensureValidToken} />
                       </div>
                     </div>
 

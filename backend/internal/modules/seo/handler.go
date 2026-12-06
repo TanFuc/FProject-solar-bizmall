@@ -45,6 +45,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 		pr.Get("/admin/seo/{entityKind}/{entityId}/keywords", h.GetAutomaticKeywords)
 		pr.Get("/admin/seo/automatic-keywords", h.ListAutomaticKeywords)
 		pr.Get("/admin/seo/indexing-status", h.GetIndexingStatus)
+		pr.Get("/admin/seo/pages-catalog", h.ListAllSeoPages)
 		pr.Post("/admin/seo/ping-search-engines", h.PingSearchEngines)
 		pr.Put("/admin/seo/{entityKind}/{entityId}", h.UpdateSeoMetadata)
 
@@ -216,18 +217,223 @@ func (h *Handler) GetIndexingStatus(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) PingSearchEngines(w http.ResponseWriter, r *http.Request) {
 	var input struct {
-		CanonicalPath string `json:"canonicalPath"`
+		CanonicalPath  string   `json:"canonicalPath"`
+		CanonicalPaths []string `json:"canonicalPaths"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&input)
-	if strings.TrimSpace(input.CanonicalPath) == "" {
-		input.CanonicalPath = "/"
+
+	paths := make([]string, 0, len(input.CanonicalPaths)+1)
+	seen := make(map[string]struct{})
+	addPath := func(raw string) {
+		p := strings.TrimSpace(raw)
+		if p == "" {
+			return
+		}
+		if !strings.HasPrefix(p, "/") {
+			p = "/" + p
+		}
+		if _, ok := seen[p]; ok {
+			return
+		}
+		seen[p] = struct{}{}
+		paths = append(paths, p)
 	}
-	results := seoauto.TriggerManualIndexing(h.cfg, input.CanonicalPath)
+	for _, p := range input.CanonicalPaths {
+		addPath(p)
+	}
+	if len(paths) == 0 {
+		if strings.TrimSpace(input.CanonicalPath) != "" {
+			addPath(input.CanonicalPath)
+		} else {
+			addPath("/")
+		}
+	}
+
+	allResults := make([]seoauto.IndexingLogEntry, 0, len(paths)*2)
+	for _, p := range paths {
+		res := seoauto.TriggerManualIndexing(h.cfg, p)
+		allResults = append(allResults, res...)
+	}
+
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"data": map[string]any{
-			"results": results,
+			"paths":   paths,
+			"results": allResults,
 			"status":  seoauto.GetIndexingStatus(h.cfg),
+		},
+	})
+}
+
+type seoPageCatalogItem struct {
+	Path       string `json:"path"`
+	Label      string `json:"label"`
+	Category   string `json:"category"`
+	EntityKind string `json:"entityKind"`
+	EntityID   string `json:"entityId,omitempty"`
+	UpdatedAt  string `json:"updatedAt,omitempty"`
+	HasEnglish bool   `json:"hasEnglish"`
+}
+
+func (h *Handler) ListAllSeoPages(w http.ResponseWriter, r *http.Request) {
+	items := make([]seoPageCatalogItem, 0, 128)
+	seen := make(map[string]struct{})
+	push := func(item seoPageCatalogItem) {
+		if item.Path == "" {
+			return
+		}
+		if _, ok := seen[item.Path]; ok {
+			return
+		}
+		seen[item.Path] = struct{}{}
+		items = append(items, item)
+	}
+
+	// 1. Core static routes
+	corePages := []struct {
+		path  string
+		label string
+	}{
+		{"/", "Trang chủ (VI)"},
+		{"/en", "Trang chủ (EN)"},
+		{"/gioi-thieu", "Giới thiệu BM SOLAR"},
+		{"/giai-phap", "Giải pháp điện mặt trời"},
+		{"/gia-lap-tron-goi", "Bảng giá lắp trọn gói"},
+		{"/gia-thiet-bi", "Bảng giá thiết bị"},
+		{"/san-pham", "Danh mục thiết bị & sản phẩm"},
+		{"/dia-diem", "Hệ thống chi nhánh & địa điểm"},
+		{"/du-an", "Dự án tiêu biểu"},
+		{"/tin-tuc", "Tin tức & Kiến thức"},
+		{"/lien-he", "Liên hệ & Yêu cầu khảo sát"},
+	}
+	for _, cp := range corePages {
+		push(seoPageCatalogItem{
+			Path:       cp.path,
+			Label:      cp.label,
+			Category:   "core",
+			EntityKind: "page",
+			HasEnglish: cp.path != "/en",
+		})
+	}
+
+	// 2. Turnkey service sub-pages
+	turnkeyServices := []struct {
+		slug  string
+		label string
+	}{
+		{"ho-gia-dinh", "Giá trọn gói — Hộ gia đình"},
+		{"doanh-nghiep", "Giá trọn gói — Doanh nghiệp"},
+		{"nha-xuong", "Giá trọn gói — Nhà xưởng"},
+		{"bom-nuoc-nang-luong-mat-troi", "Giá trọn gói — Bơm nước NLMT"},
+		{"van-hanh-va-bao-tri", "Dịch vụ — Vận hành & bảo trì (O&M)"},
+		{"ve-sinh-va-kiem-tra", "Dịch vụ — Vệ sinh & kiểm tra hệ thống"},
+	}
+	for _, ts := range turnkeyServices {
+		push(seoPageCatalogItem{
+			Path:       "/gia-lap-tron-goi/" + ts.slug,
+			Label:      ts.label,
+			Category:   "turnkey",
+			EntityKind: "page",
+			HasEnglish: true,
+		})
+	}
+
+	// 3. Active Branch About pages (/gioi-thieu/{slug})
+	var branches []models.Branch
+	h.db.Where("is_active = ?", true).Order("sort_order asc, name asc").Find(&branches)
+	for _, b := range branches {
+		if strings.TrimSpace(b.Slug) == "" {
+			continue
+		}
+		push(seoPageCatalogItem{
+			Path:       "/gioi-thieu/" + b.Slug,
+			Label:      b.Name,
+			Category:   "branch",
+			EntityKind: "branch",
+			EntityID:   b.ID,
+			UpdatedAt:  b.UpdatedAt.Format(time.RFC3339),
+			HasEnglish: strings.TrimSpace(b.EnglishJSON) != "",
+		})
+	}
+
+	// 4. Published Solutions
+	var solutions []models.Solution
+	h.db.Where("status = ?", "published").Order("sort_order asc, created_at desc").Find(&solutions)
+	for _, s := range solutions {
+		if strings.TrimSpace(s.Slug) == "" {
+			continue
+		}
+		push(seoPageCatalogItem{
+			Path:       "/giai-phap/" + s.Slug,
+			Label:      s.Title,
+			Category:   "solution",
+			EntityKind: "solution",
+			EntityID:   s.ID,
+			UpdatedAt:  s.UpdatedAt.Format(time.RFC3339),
+			HasEnglish: s.English != nil && strings.TrimSpace(s.English.Title) != "",
+		})
+	}
+
+	// 5. Published Products
+	var products []models.Product
+	h.db.Where("status = ?", "published").Order("updated_at desc").Find(&products)
+	for _, p := range products {
+		if strings.TrimSpace(p.Slug) == "" {
+			continue
+		}
+		push(seoPageCatalogItem{
+			Path:       "/san-pham/" + p.Slug,
+			Label:      p.Name,
+			Category:   "product",
+			EntityKind: "product",
+			EntityID:   p.ID,
+			UpdatedAt:  p.UpdatedAt.Format(time.RFC3339),
+			HasEnglish: p.English != nil && strings.TrimSpace(p.English.Title) != "",
+		})
+	}
+
+	// 6. Published Articles
+	var articles []models.Article
+	h.db.Where("status = ?", "published").Order("updated_at desc").Find(&articles)
+	for _, a := range articles {
+		if strings.TrimSpace(a.Slug) == "" {
+			continue
+		}
+		push(seoPageCatalogItem{
+			Path:       "/tin-tuc/" + a.Slug,
+			Label:      a.Title,
+			Category:   "article",
+			EntityKind: "article",
+			EntityID:   a.ID,
+			UpdatedAt:  a.UpdatedAt.Format(time.RFC3339),
+			HasEnglish: a.English != nil && strings.TrimSpace(a.English.Title) != "",
+		})
+	}
+
+	// 7. Published Projects
+	var projects []models.Project
+	h.db.Where("status = ?", "published").Order("updated_at desc").Find(&projects)
+	for _, prj := range projects {
+		if strings.TrimSpace(prj.Slug) == "" {
+			continue
+		}
+		push(seoPageCatalogItem{
+			Path:       "/du-an/" + prj.Slug,
+			Label:      prj.Title,
+			Category:   "project",
+			EntityKind: "project",
+			EntityID:   prj.ID,
+			UpdatedAt:  prj.UpdatedAt.Format(time.RFC3339),
+			HasEnglish: prj.English != nil && strings.TrimSpace(prj.English.Title) != "",
+		})
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"data": map[string]any{
+			"total":  len(items),
+			"items":  items,
+			"status": seoauto.GetIndexingStatus(h.cfg),
 		},
 	})
 }

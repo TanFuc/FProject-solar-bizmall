@@ -14,7 +14,7 @@ export function AdminContentNavigation({ current, showDashboard = false }: { cur
     { key: 'banner', href: '/admin/banner', label: 'Banner trang chủ', Icon: Images },
     { key: 'media', href: '/admin/media', label: 'Ảnh & nội dung', Icon: Images },
     { key: 'account', href: '/admin/tai-khoan', label: 'Tài khoản của tôi', Icon: UserRound },
-    { key: 'seo', href: '/admin/seo', label: 'Từ khóa & hashtag', Icon: FileText },
+    { key: 'seo', href: '/admin/seo', label: 'SEO & Index toàn trang', Icon: FileText },
   ];
   return <div className="mb-3 space-y-1 border-b border-slate-100 pb-3">
     <p className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Nội dung website</p>
