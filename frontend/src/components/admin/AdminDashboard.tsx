@@ -29,6 +29,7 @@ import Image from 'next/image';
 import { hasDocumentContent, replaceDocument } from '@/lib/api/content-body';
 import { RichContentEditor } from '@/components/admin/RichContentEditor';
 import { AdminContentLanguages, AdminLocaleTabs, type AdminEditLocale } from '@/components/admin/AdminContentLanguages';
+import { BranchAboutView, buildBranchPreview } from '@/components/blocks/BranchAboutView';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
 import {
   Users,
@@ -338,6 +339,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>([]);
   const [branchHoursText, setBranchHoursText] = useState('T2-T7: 07:30 - 18:00 | CN: Trực hotline 24/7');
   const [branchEditLocale, setBranchEditLocale] = useState<AdminEditLocale>('vi');
+  const [branchModalView, setBranchModalView] = useState<'edit' | 'preview'>('edit');
   const [branchEnglish, setBranchEnglish] = useState<{
     name?: string;
     provinceName?: string;
@@ -784,6 +786,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const handleOpenAddBranch = () => {
     setIsNewBranch(true);
     setBranchEditLocale('vi');
+    setBranchModalView('edit');
     setBranchEnglish({});
     setBranchHoursText('T2-T7: 07:30 - 18:00 | CN: Trực hotline 24/7');
     setEditingBranch({
@@ -813,6 +816,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const handleOpenEditBranch = (branch: BranchItem) => {
     setIsNewBranch(false);
     setBranchEditLocale('vi');
+    setBranchModalView('edit');
     if (branch.english && typeof branch.english === 'object') {
       setBranchEnglish({ ...branch.english });
     } else if (branch.englishJson) {
@@ -4514,25 +4518,76 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       {editingBranch && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+            <div className="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
               <div className="flex items-center gap-2">
                 <Building2 className="w-5 h-5 text-indigo-600" />
                 <h3 className="text-base font-extrabold text-slate-900">
                   {isNewBranch ? 'Thêm Chi Nhánh / Trụ Sở Mới' : `Chỉnh Sửa Chi Nhánh: ${editingBranch.name}`}
                 </h3>
               </div>
-              <button
-                onClick={() => setEditingBranch(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                <div className="inline-flex rounded-xl bg-slate-200/80 p-0.5" role="tablist" aria-label="Chế độ soạn thảo hoặc xem trước chi nhánh">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={branchModalView === 'edit'}
+                    onClick={() => setBranchModalView('edit')}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
+                      branchModalView === 'edit'
+                        ? 'bg-white text-brand-primary shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>Soạn thảo</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={branchModalView === 'preview'}
+                    onClick={() => setBranchModalView('preview')}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
+                      branchModalView === 'preview'
+                        ? 'bg-white text-[#FF6B19] shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Xem trước trang web</span>
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingBranch(null)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             <form onSubmit={event => {
               if (event.currentTarget.querySelector('[data-image-upload="pending"]')) event.preventDefault();
               else void handleSaveBranch(event);
             }} className="p-6 space-y-4 overflow-y-auto flex-1">
+              {branchModalView === 'preview' ? (
+                <div className="space-y-4">
+                  <AdminLocaleTabs
+                    locale={branchEditLocale}
+                    onChange={setBranchEditLocale}
+                    hasVi={Boolean(editingBranch.name.trim() || editingBranch.aboutContent?.trim())}
+                    hasEn={Object.values(branchEnglish).some((v) => typeof v === 'string' && v.trim().length > 0)}
+                  />
+                  <div className="solar-branch-preview-frame">
+                    <BranchAboutView
+                      branch={buildBranchPreview(editingBranch, branchEnglish, branchHoursText, branchEditLocale)}
+                      english={branchEditLocale === 'en'}
+                      preview
+                    />
+                  </div>
+                </div>
+              ) : (
+              <>
               {/* Headquarters Toggle */}
               <div className="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
@@ -4814,6 +4869,8 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   />
                 </div>
               </div>
+              </>
+              )}
 
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
                 <button

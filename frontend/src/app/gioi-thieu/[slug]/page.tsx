@@ -1,21 +1,9 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import {
-  ArrowLeft,
-  Clock,
-  Mail,
-  MapPin,
-  MessageCircle,
-  Navigation,
-  Phone,
-  Star,
-} from 'lucide-react';
-import { RichDocument } from '@/components/ui/RichDocument';
 import { BranchAboutDirectory } from '@/components/blocks/BranchAboutDirectory';
+import { BranchAboutView } from '@/components/blocks/BranchAboutView';
 import { getPublicBranchBySlug, getPublicBranches, getSiteShell } from '@/lib/api/client';
 import { getCurrentContentLocale } from '@/lib/api/localized-page';
 import { mediaSource } from '@/lib/api/content-body';
-import { channelUrl } from '@/lib/contacts/channelUrl';
 import { constructMetadata } from '@/lib/seo/metadata';
 import { JsonLd } from '@/components/seo/JsonLd';
 import {
@@ -82,15 +70,6 @@ export default async function BranchAboutPage({
     notFound();
   }
 
-  const phone = branch.channels?.find((c) => c.type === 'phone' && c.enabled);
-  const zalo = branch.channels?.find((c) => c.type === 'zalo' && c.enabled);
-  const email = branch.channels?.find((c) => c.type === 'email' && c.enabled);
-  const image = mediaSource(branch.imageUrl);
-  const video = mediaSource(branch.videoUrl);
-  const mapsUrl = branch.streetAddress
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(branch.streetAddress)}`
-    : undefined;
-  const hoursEntries = branch.hours ? Object.entries(branch.hours) : [];
   const mainAboutHref = english ? '/gioi-thieu?lang=en' : '/gioi-thieu';
 
   const jsonLd: Record<string, unknown>[] = [
@@ -114,131 +93,7 @@ export default async function BranchAboutPage({
       <JsonLd data={jsonLd} />
 
       <div className="solar-branch-detail-shell">
-        {/* Breadcrumb & Back Link */}
-        <nav
-          className="solar-branch-breadcrumb"
-          aria-label={ui('Điều hướng trang', 'Breadcrumb')}
-        >
-          <Link href={mainAboutHref} className="solar-branch-back-link">
-            <ArrowLeft size={15} aria-hidden="true" />
-            <span>{ui('Quay lại Giới thiệu BM SOLAR', 'Back to About BM SOLAR')}</span>
-          </Link>
-        </nav>
-
-        {/* Branch Header Card */}
-        <header className="solar-branch-detail-header">
-          <div className="solar-branch-detail-info">
-            <div className="solar-branch-about-badges">
-              {branch.provinceName && (
-                <span className="solar-branch-province-tag">
-                  <MapPin size={13} aria-hidden="true" />
-                  {branch.provinceName}
-                </span>
-              )}
-              {branch.isHeadquarters && (
-                <span className="solar-branch-hq-tag">
-                  <Star size={12} aria-hidden="true" />
-                  {ui('Trụ sở chính', 'Headquarters')}
-                </span>
-              )}
-            </div>
-
-            <h1 className="solar-branch-detail-title">{branch.name}</h1>
-
-            <p className="solar-branch-detail-address">
-              <MapPin size={16} aria-hidden="true" className="shrink-0 text-[#ff6b19]" />
-              <span>{branch.streetAddress}</span>
-            </p>
-
-            {branch.aboutSummary && (
-              <p className="solar-branch-detail-summary">{branch.aboutSummary}</p>
-            )}
-
-            <div className="solar-branch-detail-pills">
-              {phone && (
-                <a href={channelUrl(phone)} className="solar-branch-pill-cta">
-                  <Phone size={14} aria-hidden="true" />
-                  <span>{phone.formatted || phone.target}</span>
-                </a>
-              )}
-              {zalo && (
-                <a
-                  href={channelUrl(zalo)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="solar-branch-pill-outline"
-                >
-                  <MessageCircle size={14} aria-hidden="true" />
-                  <span>Zalo</span>
-                </a>
-              )}
-              {email && (
-                <a href={channelUrl(email)} className="solar-branch-pill-outline">
-                  <Mail size={14} aria-hidden="true" />
-                  <span>{email.target}</span>
-                </a>
-              )}
-              {mapsUrl && (
-                <a
-                  href={mapsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="solar-branch-pill-outline"
-                >
-                  <Navigation size={14} aria-hidden="true" />
-                  <span>{ui('Chỉ đường Google Maps', 'Google Maps Directions')}</span>
-                </a>
-              )}
-            </div>
-
-            {hoursEntries.length > 0 && (
-              <div className="solar-branch-detail-hours">
-                <Clock size={14} aria-hidden="true" className="shrink-0 text-[#0d4ea6]" />
-                <div className="solar-branch-hours-list">
-                  {hoursEntries.map(([day, time]) => (
-                    <span key={day}>
-                      <strong>{day}:</strong> {time}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {(video || image) && (
-            <div className="solar-branch-detail-media">
-              {video ? (
-                <video
-                  controls
-                  playsInline
-                  preload="metadata"
-                  src={video}
-                  poster={image}
-                  aria-label={branch.name}
-                />
-              ) : (
-                image && <img src={image} alt={branch.name} width={720} height={440} />
-              )}
-            </div>
-          )}
-        </header>
-
-        {/* Dedicated Branch About Article */}
-        <article className="solar-about-word-single solar-branch-detail-article" aria-label={branch.name}>
-          {branch.aboutContent?.trim() ? (
-            <RichDocument value={branch.aboutContent} className="solar-word-fullwidth" />
-          ) : (
-            <div className="solar-word-fullwidth">
-              <h2>{ui('Giới thiệu chi nhánh', 'About this branch')}</h2>
-              <p>
-                {ui(
-                  `${branch.name} tại ${branch.streetAddress} là đơn vị trực thuộc hệ thống BM SOLAR, cung cấp tư vấn giải pháp điện mặt trời, khảo sát thực địa, lắp đặt trọn gói và hỗ trợ bảo hành chính hãng cho khách hàng khu vực.`,
-                  `${branch.name} at ${branch.streetAddress} is an official BM SOLAR office providing rooftop solar consultation, site surveys, turnkey EPC installation, and direct manufacturer warranty support.`
-                )}
-              </p>
-            </div>
-          )}
-        </article>
+        <BranchAboutView branch={branch} english={english} />
 
         {/* Other Branches */}
         <BranchAboutDirectory

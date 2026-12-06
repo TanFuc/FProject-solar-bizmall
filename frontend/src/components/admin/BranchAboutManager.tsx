@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   Building2,
   ExternalLink,
+  Eye,
   MapPin,
   Pencil,
   Plus,
@@ -21,6 +22,7 @@ import {
 } from '@/lib/api/client';
 import { hasDocumentContent } from '@/lib/api/content-body';
 import { removeVietnameseDiacritics } from '@/lib/seo/hashtagPipeline';
+import { BranchAboutView, buildBranchPreview } from '@/components/blocks/BranchAboutView';
 import { AdminLocaleTabs, type AdminEditLocale } from './AdminContentLanguages';
 import { ImageUploadField } from './ImageUploadField';
 import { RichContentEditor } from './RichContentEditor';
@@ -94,6 +96,7 @@ export function BranchAboutManager({ token }: { token: string }) {
   const [editing, setEditing] = useState<BranchItem | null>(null);
   const [isNew, setIsNew] = useState(false);
   const [editLocale, setEditLocale] = useState<AdminEditLocale>('vi');
+  const [modalView, setModalView] = useState<'edit' | 'preview'>('edit');
   const [englishDraft, setEnglishDraft] = useState<BranchEnglishContent>({});
   const [hoursText, setHoursText] = useState('');
   const [saving, setSaving] = useState(false);
@@ -118,6 +121,7 @@ export function BranchAboutManager({ token }: { token: string }) {
   const openCreate = () => {
     setIsNew(true);
     setEditLocale('vi');
+    setModalView('edit');
     setEnglishDraft({});
     setHoursText('T2 - T7: 07:30 - 18:00 | Chủ Nhật: Trực hotline 24/7');
     setEditing({
@@ -146,6 +150,7 @@ export function BranchAboutManager({ token }: { token: string }) {
   const openEdit = (branch: BranchItem) => {
     setIsNew(false);
     setEditLocale('vi');
+    setModalView('edit');
     setEnglishDraft(parseBranchEnglish(branch));
     setHoursText(formatHoursText(branch));
     setEditing({ ...branch });
@@ -340,7 +345,7 @@ export function BranchAboutManager({ token }: { token: string }) {
       {editing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
           <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-5 py-4">
               <div className="flex items-center gap-2">
                 <Building2 className="w-5 h-5 text-brand-primary" />
                 <h3 className="text-base font-extrabold text-slate-900">
@@ -349,20 +354,70 @@ export function BranchAboutManager({ token }: { token: string }) {
                     : `Chỉnh sửa bài giới thiệu: ${editing.name}`}
                 </h3>
               </div>
-              <button
-                type="button"
-                onClick={() => setEditing(null)}
-                className="rounded-lg p-1 text-slate-400 hover:text-slate-700"
-                aria-label="Đóng"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                <div className="inline-flex rounded-xl bg-slate-200/80 p-0.5" role="tablist" aria-label="Chế độ soạn thảo hoặc xem trước">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={modalView === 'edit'}
+                    onClick={() => setModalView('edit')}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
+                      modalView === 'edit'
+                        ? 'bg-white text-brand-primary shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    <span>Soạn thảo</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={modalView === 'preview'}
+                    onClick={() => setModalView('preview')}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
+                      modalView === 'preview'
+                        ? 'bg-white text-[#FF6B19] shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    <span>Xem trước trang web</span>
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditing(null)}
+                  className="rounded-lg p-1 text-slate-400 hover:text-slate-700"
+                  aria-label="Đóng"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             <form
               onSubmit={handleSave}
               className="flex-1 space-y-4 overflow-y-auto p-5"
             >
+              {modalView === 'preview' ? (
+                <div className="space-y-4">
+                  <AdminLocaleTabs
+                    locale={editLocale}
+                    onChange={setEditLocale}
+                    hasVi={Boolean(editing.name.trim() || editing.aboutContent?.trim())}
+                    hasEn={hasEnValues}
+                  />
+                  <div className="solar-branch-preview-frame">
+                    <BranchAboutView
+                      branch={buildBranchPreview(editing, englishDraft, hoursText, editLocale)}
+                      english={editLocale === 'en'}
+                      preview
+                    />
+                  </div>
+                </div>
+              ) : (
+              <>
               {/* Shared Branch Configuration */}
               <div className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 md:grid-cols-3">
                 <label className="block text-xs font-bold text-slate-700">
@@ -672,6 +727,8 @@ export function BranchAboutManager({ token }: { token: string }) {
                   </div>
                 </div>
               </details>
+              </>
+              )}
 
               <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-4">
                 <button
