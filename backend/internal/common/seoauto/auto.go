@@ -111,14 +111,14 @@ func SyncMetadata(tx *gorm.DB, cfg *config.Config, in SyncInput) error {
 		return nil
 	}
 
-	autoTitle := OptimizeTitle(in.Title, 65)
+	autoTitle := OptimizeTitle(in.Title, 48)
 	autoDesc := OptimizeDescription(in.Description, in.BodyText, in.Title)
 
 	var canonicalPtr *string
 	if in.CanonicalPath != "" {
 		base := "https://bmsolar.vn"
 		if cfg != nil && strings.TrimSpace(cfg.WebPublicURL) != "" {
-			base = strings.TrimRight(cfg.WebPublicURL, "/")
+			base = SanitizePublicBaseURL(cfg.WebPublicURL)
 		}
 		path := NormalizeCanonicalPath(in.CanonicalPath)
 		full := base
@@ -202,7 +202,7 @@ func SignPayload(body []byte, secret string) string {
 }
 
 func dispatchRevalidate(cfg *config.Config, ev OutboxEvent) IndexingLogEntry {
-	baseURL := strings.TrimRight(cfg.WebPublicURL, "/")
+	baseURL := SanitizePublicBaseURL(cfg.WebPublicURL)
 	revalidateBase := baseURL
 	if strings.TrimSpace(cfg.WebInternalURL) != "" {
 		revalidateBase = strings.TrimRight(cfg.WebInternalURL, "/")
@@ -296,7 +296,7 @@ func NotifyRevalidateAsync(cfg *config.Config, ev OutboxEvent) {
 	}
 	ev.CanonicalPath = NormalizeCanonicalPath(ev.CanonicalPath)
 
-	baseURL := strings.TrimRight(cfg.WebPublicURL, "/")
+	baseURL := SanitizePublicBaseURL(cfg.WebPublicURL)
 	fullURL := baseURL
 	if ev.CanonicalPath != "/" {
 		fullURL += ev.CanonicalPath

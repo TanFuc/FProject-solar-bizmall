@@ -1,19 +1,7 @@
 import { MetadataRoute } from 'next';
+import { resolvePublicSiteUrl } from '@/lib/seo/siteUrl';
 
-function getSiteUrl(): string {
-  if (process.env.NEXT_PUBLIC_SITE_URL) {
-    return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '');
-  }
-  if (process.env.VERCEL_URL) {
-    return `https://${process.env.VERCEL_URL}`.replace(/\/$/, '');
-  }
-  if (process.env.NODE_ENV === 'development') {
-    return 'http://localhost:3000';
-  }
-  return 'https://bmsolar.vn';
-}
-
-const SITE_URL = getSiteUrl();
+const SITE_URL = resolvePublicSiteUrl();
 
 export default function robots(): MetadataRoute.Robots {
   return {

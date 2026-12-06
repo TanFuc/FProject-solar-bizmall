@@ -2,31 +2,18 @@ import { MetadataRoute } from 'next';
 import {
   getProducts,
   getArticles,
-  getProjects,
   getSolutions,
   getPageBySlug,
   getSiteShell,
 } from '@/lib/api/client';
 import { TURNKEY_SERVICE_PAGES } from '@/lib/data/turnkey-services';
 import { equipmentCategories, equipmentLink, isEquipmentDirectoryEntry } from '@/lib/utils/equipment-directory';
+import { resolvePublicSiteUrl } from '@/lib/seo/siteUrl';
 import { NavigationItemTree, PaginatedResponse } from '@/types/bmsolar-api';
 
 export const dynamic = 'force-dynamic';
 
-function getSiteUrl(): string {
-  if (process.env.NEXT_PUBLIC_SITE_URL) {
-    return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '');
-  }
-  if (process.env.VERCEL_URL) {
-    return `https://${process.env.VERCEL_URL}`.replace(/\/$/, '');
-  }
-  if (process.env.NODE_ENV === 'development') {
-    return 'http://localhost:3000';
-  }
-  return 'https://bmsolar.vn';
-}
-
-const SITE_URL = getSiteUrl();
+const SITE_URL = resolvePublicSiteUrl();
 
 function parseValidDate(value?: string | null): Date | undefined {
   if (!value) return undefined;
@@ -81,15 +68,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/gia-thiet-bi`, changeFrequency: 'weekly', priority: 0.8, ...withBilingualAlternates(`${SITE_URL}/gia-thiet-bi`) },
     { url: `${SITE_URL}/san-pham`, changeFrequency: 'daily', priority: 0.9, ...withBilingualAlternates(`${SITE_URL}/san-pham`) },
     { url: `${SITE_URL}/dia-diem`, changeFrequency: 'weekly', priority: 0.8, ...withBilingualAlternates(`${SITE_URL}/dia-diem`) },
-    { url: `${SITE_URL}/du-an`, changeFrequency: 'weekly', priority: 0.8, ...withBilingualAlternates(`${SITE_URL}/du-an`) },
     { url: `${SITE_URL}/tin-tuc`, changeFrequency: 'daily', priority: 0.8, ...withBilingualAlternates(`${SITE_URL}/tin-tuc`) },
     { url: `${SITE_URL}/lien-he`, changeFrequency: 'monthly', priority: 0.7, ...withBilingualAlternates(`${SITE_URL}/lien-he`) },
   ];
 
-  const [productsList, articlesList, projectsList, solutions, siteShell] = await Promise.all([
+  const [productsList, articlesList, solutions, siteShell] = await Promise.all([
     listForSitemap(getProducts).catch(() => []),
     listForSitemap(getArticles).catch(() => []),
-    listForSitemap(getProjects).catch(() => []),
     getSolutions('vi-VN', true).catch(() => []),
     getSiteShell('vi-VN').catch(() => null),
   ]);
@@ -125,18 +110,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url,
       ...(lastModified ? { lastModified } : {}),
       changeFrequency: 'weekly',
-      priority: 0.7,
-      ...withBilingualAlternates(url),
-    };
-  });
-
-  const projectRoutes: MetadataRoute.Sitemap = projectsList.map((p) => {
-    const lastModified = parseValidDate(p.completedAt);
-    const url = `${SITE_URL}/du-an/${p.slug}`;
-    return {
-      url,
-      ...(lastModified ? { lastModified } : {}),
-      changeFrequency: 'monthly',
       priority: 0.7,
       ...withBilingualAlternates(url),
     };
@@ -205,7 +178,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...equipmentDirectoryRoutes,
     ...solutionRoutes,
     ...productRoutes,
-    ...projectRoutes,
     ...articleRoutes,
   ]) {
     const existing = byUrl.get(entry.url);

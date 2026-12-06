@@ -399,11 +399,30 @@ func SubmitGoogleIndexingAPI(cfg *config.Config, fullURL, eventType string) Inde
 	return entry
 }
 
+// SanitizePublicBaseURL blocks temporary tunnel hosts (ngrok, trycloudflare, etc.) from leaking into SEO canonicals, sitemaps, or search engine pings.
+func SanitizePublicBaseURL(raw string) string {
+	trimmed := strings.TrimRight(strings.TrimSpace(raw), "/")
+	if trimmed == "" {
+		return ""
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil {
+		return trimmed
+	}
+	host := strings.ToLower(u.Hostname())
+	for _, suffix := range []string{"ngrok-free.dev", "ngrok-free.app", "ngrok.io", "trycloudflare.com", "loca.lt", "serveo.net"} {
+		if host == suffix || strings.HasSuffix(host, "."+suffix) {
+			return "https://solar.bizmallgroup.com"
+		}
+	}
+	return trimmed
+}
+
 // GetIndexingStatus returns live configuration status and recent auto-indexing dispatches for Admin UI.
 func GetIndexingStatus(cfg *config.Config) IndexingStatus {
 	baseURL := ""
 	if cfg != nil {
-		baseURL = strings.TrimRight(cfg.WebPublicURL, "/")
+		baseURL = SanitizePublicBaseURL(cfg.WebPublicURL)
 	}
 	sa, _ := loadGoogleServiceAccount(cfg)
 	hint := ""
@@ -434,7 +453,7 @@ func TriggerManualIndexing(cfg *config.Config, canonicalPath string) []IndexingL
 		return nil
 	}
 	path := NormalizeCanonicalPath(canonicalPath)
-	baseURL := strings.TrimRight(cfg.WebPublicURL, "/")
+	baseURL := SanitizePublicBaseURL(cfg.WebPublicURL)
 	fullURL := baseURL
 	if path != "/" {
 		fullURL += path

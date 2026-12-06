@@ -1,19 +1,7 @@
 import { Metadata } from 'next';
+import { resolvePublicSiteUrl } from './siteUrl';
 
-function getSiteUrl(): string {
-  if (process.env.NEXT_PUBLIC_SITE_URL) {
-    return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '');
-  }
-  if (process.env.VERCEL_URL) {
-    return `https://${process.env.VERCEL_URL}`.replace(/\/$/, '');
-  }
-  if (process.env.NODE_ENV === 'development') {
-    return 'http://localhost:3000';
-  }
-  return 'https://bmsolar.vn';
-}
-
-const SITE_URL = getSiteUrl();
+const SITE_URL = resolvePublicSiteUrl();
 
 interface SEOProps {
   title?: string;
@@ -50,15 +38,44 @@ const DEFAULT_KEYWORDS_EN = [
   'BESS energy storage',
 ];
 
+function clampOnWordBoundary(text: string, maxLen: number, suffix = ''): string {
+  const trimmed = text.trim();
+  if (trimmed.length <= maxLen) return trimmed;
+  const budget = Math.max(12, maxLen - suffix.length);
+  const cut = trimmed.slice(0, budget);
+  const lastSpace = cut.lastIndexOf(' ');
+  const base = (lastSpace > Math.floor(budget * 0.55) ? cut.slice(0, lastSpace) : cut).replace(/[\s\-–—|,;:]+$/, '').trim();
+  return suffix ? `${base}${suffix}` : base;
+}
+
+function sanitizeTitle(raw: string, canonicalPath: string): string {
+  // Strip trailing BM SOLAR brand suffixes to prevent double-branding with '%s | BM SOLAR Việt Nam'
+  const stripped = raw
+    .replace(/\s*(?:\||—|–|-)\s*BM\s+SOLAR(?:\s+Việt\s+Nam)?$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const base = stripped.length > 0 ? stripped : raw.trim();
+  // Root layout renders default title directly; child pages get ' | BM SOLAR Việt Nam' (+21 chars) appended
+  const isRoot = canonicalPath === '/' || canonicalPath === '/en';
+  const maxChars = isRoot ? 66 : 47;
+  return clampOnWordBoundary(base, maxChars);
+}
+
 function sanitizeDescription(raw: string | undefined, locale: 'vi-VN' | 'en-US'): string {
   const cleaned = (raw || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
   if (!cleaned) {
     return locale === 'en-US' ? DEFAULT_DESCRIPTION_EN : DEFAULT_DESCRIPTION_VI;
   }
+  if (cleaned.length < 65) {
+    const tail =
+      locale === 'en-US'
+        ? ' — Genuine Tier-1 solar equipment with full CO/CQ, manufacturer warranty, and turnkey EPC consultation by BM SOLAR Vietnam.'
+        : ' — Thiết bị điện mặt trời chính hãng đầy đủ CO/CQ, bảo hành tiêu chuẩn hãng và tư vấn báo giá trọn gói tại BM SOLAR.';
+    const enriched = `${cleaned.replace(/[.。]+$/, '')}${tail}`;
+    return clampOnWordBoundary(enriched, 162, '…');
+  }
   if (cleaned.length <= 165) return cleaned;
-  const cut = cleaned.slice(0, 162);
-  const lastSpace = cut.lastIndexOf(' ');
-  return (lastSpace > 100 ? cut.slice(0, lastSpace) : cut).trim() + '…';
+  return clampOnWordBoundary(cleaned, 162, '…');
 }
 
 /**
@@ -96,9 +113,8 @@ export function constructMetadata({
   const imageUrl = new URL(resolvedOg, SITE_URL).toString();
   const isDefaultSocialCard = resolvedOg === fallbackImage;
 
-  // Prevent title/template duplication: remove trailing ' | BM SOLAR...' from child page titles
-  const cleanTitle = title.replace(/\s*\|\s*BM\s+SOLAR(?:\s+Việt\s+Nam)?$/i, '').trim();
-  const effectiveTitle = cleanTitle.length > 0 ? cleanTitle : title;
+  // Prevent title/template duplication and clamp cleanly so final <title> stays within Google's optimal <= 68 chars
+  const effectiveTitle = sanitizeTitle(title, cleanPath);
   const effectiveDescription = sanitizeDescription(description, contentLocale);
   const baseKeywords = contentLocale === 'en-US' ? DEFAULT_KEYWORDS_EN : DEFAULT_KEYWORDS_VI;
   const mergedKeywords = Array.from(

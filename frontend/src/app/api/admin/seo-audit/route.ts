@@ -163,7 +163,8 @@ async function auditSinglePage(origin: string, path: string): Promise<PageSeoAud
   const descLen = description.length;
   const titleOk = titleLen >= 20 && titleLen <= 75;
   const descOk = descLen >= 60 && descLen <= 175;
-  const canonicalOk = Boolean(canonical);
+  const isTunnelCanonical = /ngrok-free\.(dev|app)|ngrok\.io|trycloudflare\.com|loca\.lt|serveo\.net/i.test(canonical);
+  const canonicalOk = Boolean(canonical) && !isTunnelCanonical;
   const ogMetaOk = Boolean(ogTitle && ogDesc);
   const ogImageOk = Boolean(ogImage) && !ogImage.endsWith('/images/logo.png');
   const h1Ok = h1Count === 1;
@@ -214,7 +215,9 @@ async function auditSinglePage(origin: string, path: string): Promise<PageSeoAud
       label: 'URL chuẩn (Canonical)',
       passed: canonicalOk,
       weight: 10,
-      detail: canonical || 'Thiếu link rel="canonical"',
+      detail: isTunnelCanonical
+        ? `Đang dùng link tunnel tạm (${canonical}) — cần đổi sang domain chính thức`
+        : canonical || 'Thiếu link rel="canonical"',
     },
     {
       key: 'ogMeta',

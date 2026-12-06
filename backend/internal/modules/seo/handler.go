@@ -302,7 +302,6 @@ func (h *Handler) ListAllSeoPages(w http.ResponseWriter, r *http.Request) {
 		{"/gia-thiet-bi", "Bảng giá thiết bị"},
 		{"/san-pham", "Danh mục thiết bị & sản phẩm"},
 		{"/dia-diem", "Hệ thống chi nhánh & địa điểm"},
-		{"/du-an", "Dự án tiêu biểu"},
 		{"/tin-tuc", "Tin tức & Kiến thức"},
 		{"/lien-he", "Liên hệ & Yêu cầu khảo sát"},
 	}
@@ -407,24 +406,6 @@ func (h *Handler) ListAllSeoPages(w http.ResponseWriter, r *http.Request) {
 			EntityID:   a.ID,
 			UpdatedAt:  a.UpdatedAt.Format(time.RFC3339),
 			HasEnglish: a.English != nil && strings.TrimSpace(a.English.Title) != "",
-		})
-	}
-
-	// 7. Published Projects
-	var projects []models.Project
-	h.db.Where("status = ?", "published").Order("updated_at desc").Find(&projects)
-	for _, prj := range projects {
-		if strings.TrimSpace(prj.Slug) == "" {
-			continue
-		}
-		push(seoPageCatalogItem{
-			Path:       "/du-an/" + prj.Slug,
-			Label:      prj.Title,
-			Category:   "project",
-			EntityKind: "project",
-			EntityID:   prj.ID,
-			UpdatedAt:  prj.UpdatedAt.Format(time.RFC3339),
-			HasEnglish: prj.English != nil && strings.TrimSpace(prj.English.Title) != "",
 		})
 	}
 

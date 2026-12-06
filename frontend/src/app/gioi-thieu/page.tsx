@@ -1,6 +1,12 @@
 import { RichDocument } from '@/components/ui/RichDocument';
 import { BranchAboutDirectory } from '@/components/blocks/BranchAboutDirectory';
+import { readDocument, type RichNode } from '@/lib/api/content-body';
 import { getPublicBranches } from '@/lib/api/client';
+
+function docHasH1(node: RichNode): boolean {
+  if (node.type === 'heading' && node.attrs?.level === 1) return true;
+  return Boolean(node.content?.some(docHasH1));
+}
 import { getPageVisuals } from '@/lib/api/visuals';
 import { visualMetadata } from '@/lib/api/visual-metadata';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -22,6 +28,9 @@ export default async function AboutPage() {
   );
   const brandStoryDoc = visuals.copy.brandStoryDocument;
   const hasAnyDoc = Boolean(brandStoryDoc) || docBlocks.length > 0;
+  const hasEmbeddedH1 =
+    (brandStoryDoc ? docHasH1(readDocument(brandStoryDoc)) : false) ||
+    docBlocks.some((block) => docHasH1(readDocument(block.data?.document)));
 
   const jsonLd: Record<string, unknown>[] = [
     getWebPageSchema({
@@ -45,6 +54,9 @@ export default async function AboutPage() {
         className="solar-about-word-single"
         aria-label={visuals.page.title || ui('Giới thiệu BM SOLAR', 'About BM SOLAR')}
       >
+        {hasAnyDoc && !hasEmbeddedH1 && (
+          <h1 className="sr-only">{visuals.page.title || ui('Giới thiệu BM SOLAR', 'About BM SOLAR')}</h1>
+        )}
         {brandStoryDoc && <RichDocument value={brandStoryDoc} className="solar-word-fullwidth" />}
         {docBlocks.map((block) => (
           <RichDocument key={block.id} value={block.data.document} className="solar-word-fullwidth" />

@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       : `${branch.name} — ${branch.streetAddress}. Trung tâm tư vấn, lắp đặt và bảo hành điện mặt trời chính hãng BM SOLAR.`);
 
   return constructMetadata({
-    title: english ? `${branch.name} — About BM SOLAR` : `${branch.name} — Giới thiệu BM SOLAR`,
+    title: branch.name,
     description,
     canonicalPath: `/gioi-thieu/${branch.slug}`,
     contentLocale: locale,

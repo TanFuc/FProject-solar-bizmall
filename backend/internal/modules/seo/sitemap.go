@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"bmsolar-backend/internal/common/seoauto"
 	"bmsolar-backend/internal/config"
 	"bmsolar-backend/internal/database/models"
 
@@ -29,7 +30,7 @@ type URLSet struct {
 
 // GenerateSitemap builds dynamic XML sitemap containing only canonical published indexable pages (deduplicated).
 func GenerateSitemap(db *gorm.DB, cfg *config.Config) ([]byte, error) {
-	baseURL := strings.TrimRight(cfg.WebPublicURL, "/")
+	baseURL := seoauto.SanitizePublicBaseURL(cfg.WebPublicURL)
 	now := time.Now().UTC().Format("2006-01-02")
 
 	urls := make([]URL, 0)
@@ -71,7 +72,6 @@ func GenerateSitemap(db *gorm.DB, cfg *config.Config) ([]byte, error) {
 		{"/gia-thiet-bi", "weekly", "0.8"},
 		{"/san-pham", "daily", "0.9"},
 		{"/dia-diem", "weekly", "0.8"},
-		{"/du-an", "weekly", "0.8"},
 		{"/tin-tuc", "daily", "0.8"},
 		{"/lien-he", "monthly", "0.7"},
 	}
@@ -89,9 +89,10 @@ func GenerateSitemap(db *gorm.DB, cfg *config.Config) ([]byte, error) {
 	db.Where("publication_state = ? AND locale = ?", "published", "vi-VN").Find(&pages)
 	for _, p := range pages {
 		slugPath := strings.TrimLeft(strings.TrimSpace(p.RouteSlug), "/")
-		if slugPath != "" {
-			addURL(fmt.Sprintf("%s/%s", baseURL, slugPath), p.UpdatedAt.Format("2006-01-02"), "weekly", "0.8")
+		if slugPath == "" || slugPath == "du-an" || strings.HasPrefix(slugPath, "du-an/") {
+			continue
 		}
+		addURL(fmt.Sprintf("%s/%s", baseURL, slugPath), p.UpdatedAt.Format("2006-01-02"), "weekly", "0.8")
 	}
 
 	// Published solutions
@@ -114,15 +115,13 @@ func GenerateSitemap(db *gorm.DB, cfg *config.Config) ([]byte, error) {
 		addURL(fmt.Sprintf("%s/san-pham/%s", baseURL, prod.Slug), lastmod, "weekly", "0.8")
 	}
 
-	// Published projects
-	var projects []models.Project
-	db.Where("status = 'published'").Find(&projects)
-	for _, proj := range projects {
-		lastmod := proj.UpdatedAt.Format("2006-01-02")
-		if proj.PublishedAt != nil {
-			lastmod = proj.PublishedAt.Format("2006-01-02")
+	// Active branch about pages
+	var branches []models.Branch
+	db.Where("is_active = ?", true).Order("sort_order asc, name asc").Find(&branches)
+	for _, br := range branches {
+		if strings.TrimSpace(br.Slug) != "" {
+			addURL(fmt.Sprintf("%s/gioi-thieu/%s", baseURL, br.Slug), br.UpdatedAt.Format("2006-01-02"), "monthly", "0.8")
 		}
-		addURL(fmt.Sprintf("%s/du-an/%s", baseURL, proj.Slug), lastmod, "monthly", "0.7")
 	}
 
 	// Published articles

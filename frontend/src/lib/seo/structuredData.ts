@@ -1,5 +1,6 @@
 import { documentText } from '@/lib/api/content-body';
 import { resolveProductPricing } from '@/lib/utils/product-pricing';
+import { resolvePublicSiteUrl } from './siteUrl';
 import {
   ProductDetail,
   ProductCard,
@@ -10,20 +11,7 @@ import {
   DetailedSolution,
 } from '@/types/bmsolar-api';
 
-function getSiteUrl(): string {
-  if (process.env.NEXT_PUBLIC_SITE_URL) {
-    return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '');
-  }
-  if (process.env.VERCEL_URL) {
-    return `https://${process.env.VERCEL_URL}`.replace(/\/$/, '');
-  }
-  if (process.env.NODE_ENV === 'development') {
-    return 'http://localhost:3000';
-  }
-  return 'https://bmsolar.vn';
-}
-
-const SITE_URL = getSiteUrl();
+const SITE_URL = resolvePublicSiteUrl();
 
 export interface BreadcrumbItem {
   name: string;

@@ -22,8 +22,8 @@ export async function generateMetadata() {
   } catch {}
   return constructMetadata({
     title: english
-      ? 'BM SOLAR Branch Network & Nationwide Service Centers'
-      : 'Hệ Thống Chi Nhánh & Trung Tâm Bảo Hành BM SOLAR Toàn Quốc',
+      ? 'Branch Network & Service Centers'
+      : 'Hệ Thống Chi Nhánh & Bảo Hành Toàn Quốc',
     description: english
       ? 'Locate BM SOLAR engineering offices and showrooms in Ho Chi Minh City, Gia Lai, Da Nang, and Hanoi for direct consultation and warranty support.'
       : 'Tra cứu địa chỉ hệ thống chi nhánh, showroom và trung tâm bảo hành BM SOLAR tại TP.HCM, Gia Lai, Đà Nẵng, Hà Nội kèm hotline và chỉ đường Google Maps.',

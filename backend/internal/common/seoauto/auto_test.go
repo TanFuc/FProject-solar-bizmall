@@ -106,3 +106,12 @@ func TestSignPayloadDeterministic(t *testing.T) {
 		t.Fatalf("expected deterministic 64-char hex HMAC, got %q", sig1)
 	}
 }
+
+func TestSanitizePublicBaseURLBlocksTunnelHosts(t *testing.T) {
+	if got := SanitizePublicBaseURL("https://cinnamoyl-propagational-cristobal.ngrok-free.dev/"); got != "https://solar.bizmallgroup.com" {
+		t.Fatalf("expected ngrok host to fallback to production domain, got %q", got)
+	}
+	if got := SanitizePublicBaseURL("https://solar.bizmallgroup.com/"); got != "https://solar.bizmallgroup.com" {
+		t.Fatalf("expected production domain preserved, got %q", got)
+	}
+}
