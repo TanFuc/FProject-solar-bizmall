@@ -261,7 +261,19 @@ export function BranchAboutManager({ token }: { token: string }) {
             return (
               <div
                 key={branch.id}
-                className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-4"
+                onClick={(e) => {
+                  const target = e.target;
+                  if (
+                    target instanceof HTMLElement &&
+                    target.closest('button, a, input, select, textarea, label, [role="button"]')
+                  ) {
+                    return;
+                  }
+                  const sel = typeof window !== 'undefined' ? window.getSelection()?.toString() : '';
+                  if (sel && sel.trim().length > 0) return;
+                  openEdit(branch);
+                }}
+                className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-4 cursor-pointer transition-all hover:border-brand-primary/50 hover:shadow-sm"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">

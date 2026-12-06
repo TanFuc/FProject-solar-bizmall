@@ -27,6 +27,18 @@ import { AdminMediaVault } from '@/components/admin/AdminMediaVault';
 import { generateVietnameseSlug } from '@/lib/admin/data-io';
 import Image from 'next/image';
 import { hasDocumentContent, replaceDocument } from '@/lib/api/content-body';
+
+function shouldIgnoreRowClick(e: React.MouseEvent): boolean {
+  const target = e.target;
+  if (
+    target instanceof HTMLElement &&
+    target.closest('button, a, input, select, textarea, label, [role="button"]')
+  ) {
+    return true;
+  }
+  const selectedText = typeof window !== 'undefined' ? window.getSelection()?.toString() : '';
+  return Boolean(selectedText && selectedText.trim().length > 0);
+}
 import { RichContentEditor } from '@/components/admin/RichContentEditor';
 import { AdminContentLanguages, AdminLocaleTabs, type AdminEditLocale } from '@/components/admin/AdminContentLanguages';
 import { BranchAboutView, buildBranchPreview } from '@/components/blocks/BranchAboutView';
@@ -2840,7 +2852,13 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-xs">
                       {filteredLeads.map((lead) => (
-                        <tr key={lead.id} className="hover:bg-slate-50/80 transition-colors">
+                        <tr
+                          key={lead.id}
+                          onClick={(e) => {
+                            if (!shouldIgnoreRowClick(e)) handleOpenEditLead(lead);
+                          }}
+                          className="hover:bg-slate-50/80 transition-colors cursor-pointer"
+                        >
                           <td className="py-3.5 px-3">
                             <input
                               type="checkbox"
@@ -3034,7 +3052,10 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   {filteredSolutions.map((sol) => (
                     <div
                       key={sol.id || sol.slug}
-                      className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col"
+                      onClick={(e) => {
+                        if (!shouldIgnoreRowClick(e)) handleOpenEditSolution(sol);
+                      }}
+                      className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md hover:border-brand-primary/50 transition-all flex flex-col cursor-pointer"
                     >
                       {/* Hero Image & Badges */}
                       <div className="h-44 relative bg-slate-900">
@@ -3296,7 +3317,10 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 {filteredBranches.map((b) => (
                   <div
                     key={b.id}
-                    className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
+                    onClick={(e) => {
+                      if (!shouldIgnoreRowClick(e)) handleOpenEditBranch(b);
+                    }}
+                    className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md hover:border-brand-primary/50 transition-all flex flex-col justify-between cursor-pointer"
                   >
                     <div className="p-5 space-y-3">
                       <div className="flex items-start justify-between gap-2">
@@ -3681,7 +3705,13 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                         </thead>
                         <tbody className="divide-y divide-slate-100 text-xs">
                           {displayedChannels.map((ch) => (
-                            <tr key={ch.id} className="hover:bg-slate-50/80 transition-colors">
+                            <tr
+                              key={ch.id}
+                              onClick={(e) => {
+                                if (!shouldIgnoreRowClick(e)) handleOpenEditChannel(ch);
+                              }}
+                              className="hover:bg-slate-50/80 transition-colors cursor-pointer"
+                            >
                               <td className="py-3.5 px-3">
                                 <input
                                   type="checkbox"
@@ -4018,7 +4048,10 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 {filteredProducts.map((p) => (
                   <div
                     key={p.id}
-                    className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
+                    onClick={(e) => {
+                      if (!shouldIgnoreRowClick(e)) handleOpenEditProduct(p);
+                    }}
+                    className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md hover:border-brand-primary/50 transition-all flex flex-col justify-between cursor-pointer"
                   >
                     <div>
                       <div className="h-44 relative bg-slate-100">
@@ -4224,7 +4257,10 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 {filteredProjects.map((proj) => (
                   <div
                     key={proj.id}
-                    className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
+                    onClick={(e) => {
+                      if (!shouldIgnoreRowClick(e)) handleOpenEditProject(proj);
+                    }}
+                    className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md hover:border-brand-primary/50 transition-all flex flex-col justify-between cursor-pointer"
                   >
                     <div>
                       <div className="h-44 relative bg-slate-100">
@@ -4385,7 +4421,10 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 {filteredArticles.map((art) => (
                   <div
                     key={art.id}
-                    className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between"
+                    onClick={(e) => {
+                      if (!shouldIgnoreRowClick(e)) handleOpenEditArticle(art);
+                    }}
+                    className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md hover:border-brand-primary/50 transition-all flex flex-col justify-between cursor-pointer"
                   >
                     <div>
                       <div className="h-44 relative bg-slate-100">
