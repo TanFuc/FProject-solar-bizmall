@@ -54,6 +54,9 @@ type Branch struct {
 	MapEmbedURL    string           `gorm:"size:500" json:"mapEmbedUrl"`
 	ImageURL       string           `gorm:"size:255" json:"imageUrl"`
 	VideoURL       string           `gorm:"size:500" json:"videoUrl"`
+	AboutSummary   string           `gorm:"type:text" json:"aboutSummary"`
+	AboutContent   string           `gorm:"type:text" json:"aboutContent"`
+	EnglishJSON    string           `gorm:"type:text" json:"englishJson"`
 	GeoLat         *float64         `json:"geoLat"`
 	GeoLng         *float64         `json:"geoLng"`
 	IsActive       bool             `gorm:"not null;default:true" json:"isActive"`

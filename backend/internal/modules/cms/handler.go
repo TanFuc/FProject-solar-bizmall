@@ -38,6 +38,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 	// Public routes
 	r.Get("/public/site-shell", h.GetPublicSiteShell)
 	r.Get("/public/branches", h.GetPublicBranches)
+	r.Get("/public/branches/{slug}", h.GetPublicBranchBySlug)
 	r.Get("/public/branches/{id}/channels", h.GetBranchChannels)
 	r.Get("/public/pages/{pageKey}", h.GetPublicPage)
 	r.Get("/public/solutions", h.ListPublicSolutions)
@@ -123,12 +124,13 @@ func (h *Handler) GetPublicSiteShell(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	locale := r.URL.Query().Get("locale")
 	var branches []models.Branch
 	h.db.Preload("Channels").Where("is_active = true").Order("sort_order asc").Find(&branches)
 
 	branchDTOs := make([]BranchDTO, 0, len(branches))
 	for _, b := range branches {
-		branchDTOs = append(branchDTOs, mapBranchToDTO(b))
+		branchDTOs = append(branchDTOs, mapBranchToPublicDTO(b, locale, false))
 	}
 
 	// Global channels
@@ -268,6 +270,64 @@ func parseHoursJSON(hoursJSON *string) any {
 	}
 }
 
+func parseBranchEnglish(raw string) *BranchEnglishContent {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || trimmed == "{}" {
+		return nil
+	}
+	var en BranchEnglishContent
+	if err := json.Unmarshal([]byte(trimmed), &en); err != nil {
+		return nil
+	}
+	if strings.TrimSpace(en.Name) == "" &&
+		strings.TrimSpace(en.ProvinceName) == "" &&
+		strings.TrimSpace(en.StreetAddress) == "" &&
+		strings.TrimSpace(en.AboutSummary) == "" &&
+		strings.TrimSpace(en.AboutContent) == "" {
+		return nil
+	}
+	return &en
+}
+
+func pickLocalizedBranchText(primary, secondary string) string {
+	if strings.TrimSpace(primary) != "" {
+		return primary
+	}
+	return secondary
+}
+
+func mapBranchToPublicDTO(b models.Branch, locale string, includeAboutContent bool) BranchDTO {
+	dto := mapBranchToDTO(b)
+	en := dto.English
+	if locale == "en-US" {
+		if en != nil {
+			dto.Name = pickLocalizedBranchText(en.Name, dto.Name)
+			dto.ProvinceName = pickLocalizedBranchText(en.ProvinceName, dto.ProvinceName)
+			dto.StreetAddress = pickLocalizedBranchText(en.StreetAddress, dto.StreetAddress)
+			dto.AboutSummary = pickLocalizedBranchText(en.AboutSummary, dto.AboutSummary)
+			if includeAboutContent {
+				dto.AboutContent = pickLocalizedBranchText(en.AboutContent, dto.AboutContent)
+			}
+		}
+	} else if en != nil {
+		// Bi-directional fallback: if VI field is empty, fall back to EN
+		dto.Name = pickLocalizedBranchText(dto.Name, en.Name)
+		dto.ProvinceName = pickLocalizedBranchText(dto.ProvinceName, en.ProvinceName)
+		dto.StreetAddress = pickLocalizedBranchText(dto.StreetAddress, en.StreetAddress)
+		dto.AboutSummary = pickLocalizedBranchText(dto.AboutSummary, en.AboutSummary)
+		if includeAboutContent {
+			dto.AboutContent = pickLocalizedBranchText(dto.AboutContent, en.AboutContent)
+		}
+	}
+	if !includeAboutContent {
+		dto.AboutContent = ""
+	}
+	// Public responses do not need raw englishJson blob
+	dto.EnglishJSON = ""
+	dto.English = nil
+	return dto
+}
+
 func mapBranchToDTO(b models.Branch) BranchDTO {
 	chans := make([]ChannelDTO, 0, len(b.Channels))
 	phone := b.Phone
@@ -374,6 +434,10 @@ func mapBranchToDTO(b models.Branch) BranchDTO {
 		MapEmbedURL:    mapURL,
 		ImageURL:       b.ImageURL,
 		VideoURL:       b.VideoURL,
+		AboutSummary:   b.AboutSummary,
+		AboutContent:   b.AboutContent,
+		EnglishJSON:    b.EnglishJSON,
+		English:        parseBranchEnglish(b.EnglishJSON),
 		GeoLat:         b.GeoLat,
 		GeoLng:         b.GeoLng,
 		IsActive:       b.IsActive,
@@ -447,6 +511,8 @@ func (h *Handler) syncBranchChannels(b *models.Branch) {
 
 func (h *Handler) GetPublicBranches(w http.ResponseWriter, r *http.Request) {
 	activeOnly := r.URL.Query().Get("active") != "false"
+	locale := r.URL.Query().Get("locale")
+	includeFull := r.URL.Query().Get("full") == "1" || r.URL.Query().Get("full") == "true"
 
 	query := h.db.Preload("Channels").Order("sort_order asc")
 	if activeOnly {
@@ -461,13 +527,34 @@ func (h *Handler) GetPublicBranches(w http.ResponseWriter, r *http.Request) {
 
 	dtos := make([]BranchDTO, 0, len(branches))
 	for _, b := range branches {
-		dtos = append(dtos, mapBranchToDTO(b))
+		dtos = append(dtos, mapBranchToPublicDTO(b, locale, includeFull))
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"data": dtos,
+	})
+}
+
+func (h *Handler) GetPublicBranchBySlug(w http.ResponseWriter, r *http.Request) {
+	slug := strings.TrimSpace(chi.URLParam(r, "slug"))
+	if slug == "" {
+		errors.WriteJSON(w, r, errors.NotFound("Branch not found"))
+		return
+	}
+	locale := r.URL.Query().Get("locale")
+
+	var branch models.Branch
+	if err := h.db.Preload("Channels").Where("slug = ? AND is_active = true", slug).First(&branch).Error; err != nil {
+		errors.WriteJSON(w, r, errors.NotFound("Branch not found"))
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-cache, no-store, must-revalidate")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"data": mapBranchToPublicDTO(branch, locale, true),
 	})
 }
 
@@ -797,6 +884,15 @@ func (h *Handler) CreateBranch(w http.ResponseWriter, r *http.Request) {
 
 	h.syncBranchChannels(&b)
 	h.db.Preload("Channels").First(&b, "id = ?", b.ID)
+	if b.IsActive && b.Slug != "" {
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        "ContentPublished",
+			ResourceType:     "page",
+			ResourceID:       b.ID,
+			CanonicalPath:    "/gioi-thieu/" + b.Slug,
+			PublicationState: "published",
+		})
+	}
 
 	w.WriteHeader(http.StatusCreated)
 	w.Header().Set("Content-Type", "application/json")
@@ -812,11 +908,13 @@ func (h *Handler) UpdateBranch(w http.ResponseWriter, r *http.Request) {
 		errors.WriteJSON(w, r, errors.NotFound("Branch not found"))
 		return
 	}
+	prevSlug := existing.Slug
 
 	if err := json.NewDecoder(r.Body).Decode(&existing); err != nil {
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_JSON", "Malformed body"))
 		return
 	}
+	existing.ID = idParam
 	if existing.Phone != "" {
 		existing.Phone = NormalizePhone(existing.Phone)
 	}
@@ -824,6 +922,26 @@ func (h *Handler) UpdateBranch(w http.ResponseWriter, r *http.Request) {
 	h.db.Save(&existing)
 	h.syncBranchChannels(&existing)
 	h.db.Preload("Channels").First(&existing, "id = ?", existing.ID)
+	if existing.Slug != "" {
+		pubState := "unpublished"
+		eventType := "ContentUnpublished"
+		if existing.IsActive {
+			pubState = "published"
+			eventType = "ContentUpdated"
+		}
+		prevPath := ""
+		if prevSlug != "" && prevSlug != existing.Slug {
+			prevPath = "/gioi-thieu/" + prevSlug
+		}
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        eventType,
+			ResourceType:     "page",
+			ResourceID:       existing.ID,
+			CanonicalPath:    "/gioi-thieu/" + existing.Slug,
+			PreviousPath:     prevPath,
+			PublicationState: pubState,
+		})
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
@@ -832,9 +950,20 @@ func (h *Handler) UpdateBranch(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) DeleteBranch(w http.ResponseWriter, r *http.Request) {
-	id := chi.URLParam(r, "id")
-	h.db.Where("branch_id = ?", id).Delete(&models.ContactChannel{})
-	h.db.Delete(&models.Branch{}, "id = ?", id)
+	idParam := chi.URLParam(r, "id")
+	var existing models.Branch
+	_ = h.db.Where("id = ?", idParam).First(&existing).Error
+	h.db.Where("branch_id = ?", idParam).Delete(&models.ContactChannel{})
+	h.db.Delete(&models.Branch{}, "id = ?", idParam)
+	if existing.Slug != "" {
+		seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+			EventType:        "ContentUnpublished",
+			ResourceType:     "page",
+			ResourceID:       idParam,
+			CanonicalPath:    "/gioi-thieu/" + existing.Slug,
+			PublicationState: "unpublished",
+		})
+	}
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{

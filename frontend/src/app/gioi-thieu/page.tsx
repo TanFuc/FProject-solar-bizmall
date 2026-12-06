@@ -1,8 +1,10 @@
 import { RichDocument } from '@/components/ui/RichDocument';
+import { BranchAboutDirectory } from '@/components/blocks/BranchAboutDirectory';
+import { getPublicBranches } from '@/lib/api/client';
 import { getPageVisuals } from '@/lib/api/visuals';
 import { visualMetadata } from '@/lib/api/visual-metadata';
 import { JsonLd } from '@/components/seo/JsonLd';
-import { getBreadcrumbSchema, getWebPageSchema } from '@/lib/seo/structuredData';
+import { getBreadcrumbSchema, getLocalBusinessSchema, getWebPageSchema } from '@/lib/seo/structuredData';
 
 export async function generateMetadata() {
   return visualMetadata('about', '/gioi-thieu');
@@ -12,6 +14,7 @@ export default async function AboutPage() {
   const visuals = await getPageVisuals('about');
   const english = visuals.page.locale === 'en-US';
   const ui = (vi: string, en: string) => (english ? en : vi);
+  const branches = await getPublicBranches(visuals.page.locale);
 
   // Render all Admin-managed Word content inside ONE continuous pure-white 100%-width page
   const docBlocks = visuals.page.blocks.filter(
@@ -20,7 +23,7 @@ export default async function AboutPage() {
   const brandStoryDoc = visuals.copy.brandStoryDocument;
   const hasAnyDoc = Boolean(brandStoryDoc) || docBlocks.length > 0;
 
-  const jsonLd = [
+  const jsonLd: Record<string, unknown>[] = [
     getWebPageSchema({
       type: 'AboutPage',
       name: ui('Giới thiệu BM SOLAR — Tổng thầu EPC điện mặt trời', 'About BM SOLAR — Tier-1 Solar EPC'),
@@ -32,6 +35,7 @@ export default async function AboutPage() {
       { name: ui('Trang chủ', 'Home'), url: '/' },
       { name: ui('Giới thiệu', 'About'), url: '/gioi-thieu' },
     ]),
+    ...branches.filter((b) => b.isActive).map((b) => getLocalBusinessSchema(b) as unknown as Record<string, unknown>),
   ];
 
   return (
@@ -57,6 +61,8 @@ export default async function AboutPage() {
           </div>
         )}
       </article>
+
+      <BranchAboutDirectory branches={branches} english={english} />
     </div>
   );
 }

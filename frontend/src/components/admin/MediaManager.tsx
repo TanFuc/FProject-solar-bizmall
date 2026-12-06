@@ -2,6 +2,7 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { SiteTranslationEditor } from '@/components/admin/SiteTranslationEditor';
 import { PageLanguageEditor, type CmsPageRow } from '@/components/admin/PageLanguageEditor';
+import { BranchAboutManager } from '@/components/admin/BranchAboutManager';
 import { API_BASE_URL } from '@/lib/api/client';
 import { VisualImage } from '@/components/ui/VisualImage';
 import { object } from '@/lib/api/blocks';
@@ -72,6 +73,7 @@ export default function MediaManager({ aboutOnly, token }: { aboutOnly: boolean;
  return <section className="media-manager min-w-0 !m-0 !max-w-none !p-0"><header><h1>{aboutOnly ? "Quản lý Giới thiệu" : "Ảnh & nội dung"}</h1></header>
   {error&&<p role="alert" className="media-error">{error}</p>}{message&&<p role="status" className="media-success">{message}</p>}
   <PageLanguageEditor initialPageKey={aboutOnly ? "about" : undefined} pages={pages} call={call} reload={load} getToken={async () => token} />
+  {aboutOnly && <BranchAboutManager token={token} />}
   {!aboutOnly && <SiteTranslationEditor call={call} />}
   {!aboutOnly && <details open><summary className="mb-4 cursor-pointer rounded-lg border bg-white px-4 py-3 font-semibold">Thư viện và thay ảnh</summary>
   <div className="media-workspace"><div><form onSubmit={upload} className="media-panel"><h2>Upload ảnh</h2><label>Chọn ảnh (tối đa 25 MB)<input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/svg+xml" required /></label><button disabled={busy} type="submit">Upload vào thư viện</button></form>

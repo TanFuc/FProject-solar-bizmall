@@ -26,9 +26,9 @@ import { AdminStatusVaultTabs, type AdminPublishVaultMode } from '@/components/a
 import { AdminMediaVault } from '@/components/admin/AdminMediaVault';
 import { generateVietnameseSlug } from '@/lib/admin/data-io';
 import Image from 'next/image';
-import { replaceDocument } from '@/lib/api/content-body';
+import { hasDocumentContent, replaceDocument } from '@/lib/api/content-body';
 import { RichContentEditor } from '@/components/admin/RichContentEditor';
-import { AdminContentLanguages } from '@/components/admin/AdminContentLanguages';
+import { AdminContentLanguages, AdminLocaleTabs, type AdminEditLocale } from '@/components/admin/AdminContentLanguages';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
 import {
   Users,
@@ -337,6 +337,14 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const [savingBranch, setSavingBranch] = useState(false);
   const [selectedBranchIds, setSelectedBranchIds] = useState<string[]>([]);
   const [branchHoursText, setBranchHoursText] = useState('T2-T7: 07:30 - 18:00 | CN: Trực hotline 24/7');
+  const [branchEditLocale, setBranchEditLocale] = useState<AdminEditLocale>('vi');
+  const [branchEnglish, setBranchEnglish] = useState<{
+    name?: string;
+    provinceName?: string;
+    streetAddress?: string;
+    aboutSummary?: string;
+    aboutContent?: string;
+  }>({});
 
   // 4. CONTACT CHANNELS STATE (FLOATING DOCK + BULK API)
   const [channels, setChannels] = useState<ContactChannelItem[]>(INITIAL_FALLBACK_CHANNELS);
@@ -775,6 +783,8 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   // ---------------- Handlers for Branches (CRUD + Bulk) ----------------
   const handleOpenAddBranch = () => {
     setIsNewBranch(true);
+    setBranchEditLocale('vi');
+    setBranchEnglish({});
     setBranchHoursText('T2-T7: 07:30 - 18:00 | CN: Trực hotline 24/7');
     setEditingBranch({
       id: `br_${Date.now()}`,
@@ -789,6 +799,9 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       zalo: '0901234567',
       mapEmbedUrl: '',
       imageUrl: '',
+      aboutSummary: '',
+      aboutContent: '',
+      englishJson: '',
       hours: { 'T2 - T7': '07:30 - 18:00', 'Chủ Nhật': 'Trực hotline 24/7' },
       hoursJson: JSON.stringify({ 'T2 - T7': '07:30 - 18:00', 'Chủ Nhật': 'Trực hotline 24/7' }),
       isActive: true,
@@ -799,6 +812,19 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
 
   const handleOpenEditBranch = (branch: BranchItem) => {
     setIsNewBranch(false);
+    setBranchEditLocale('vi');
+    if (branch.english && typeof branch.english === 'object') {
+      setBranchEnglish({ ...branch.english });
+    } else if (branch.englishJson) {
+      try {
+        const parsedEn = JSON.parse(branch.englishJson);
+        setBranchEnglish(parsedEn && typeof parsedEn === 'object' ? parsedEn : {});
+      } catch {
+        setBranchEnglish({});
+      }
+    } else {
+      setBranchEnglish({});
+    }
     if (branch.hours && typeof branch.hours === 'object') {
       setBranchHoursText(
         Object.entries(branch.hours)
@@ -887,10 +913,14 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       }
     });
 
+    const hasBranchEn = Object.values(branchEnglish).some(
+      (v) => typeof v === 'string' && v.trim().length > 0
+    );
     const payload: BranchItem = {
       ...editingBranch,
       hours: Object.keys(hoursMap).length > 0 ? hoursMap : undefined,
       hoursJson: JSON.stringify(hoursMap),
+      englishJson: hasBranchEn ? JSON.stringify(branchEnglish) : '',
     };
 
     const originalBranches = [...branches];
@@ -3409,6 +3439,15 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                       </button>
 
                       <div className="flex items-center gap-1.5">
+                        <a
+                          href={`/gioi-thieu/${encodeURIComponent(b.slug)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-brand-primary hover:bg-brand-light transition-colors"
+                          title="Mở trang giới thiệu chi nhánh"
+                        >
+                          <ExternalLink className="w-4 h-4" />
+                        </a>
                         <button
                           onClick={() => handleOpenEditBranch(b)}
                           className="p-1.5 rounded-lg text-brand-primary hover:bg-brand-light transition-colors"
@@ -4474,7 +4513,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       {/* 1. BRANCH MODAL (NEW) */}
       {editingBranch && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
+          <div className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[90vh]">
             <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
               <div className="flex items-center gap-2">
                 <Building2 className="w-5 h-5 text-indigo-600" />
@@ -4493,7 +4532,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
             <form onSubmit={event => {
               if (event.currentTarget.querySelector('[data-image-upload="pending"]')) event.preventDefault();
               else void handleSaveBranch(event);
-            }} className="p-6 space-y-4 overflow-y-auto max-h-[75vh]">
+            }} className="p-6 space-y-4 overflow-y-auto flex-1">
               {/* Headquarters Toggle */}
               <div className="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
@@ -4518,30 +4557,6 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </label>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Tên Chi Nhánh / Văn Phòng</label>
-                  <input
-                    type="text"
-                    required
-                    value={editingBranch.name}
-                    onChange={(e) => setEditingBranch({ ...editingBranch, name: e.target.value })}
-                    placeholder="Ví dụ: Trụ Sở Chính — TP. Hồ Chí Minh"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Khu Vực / Tỉnh Thành</label>
-                  <input
-                    type="text"
-                    value={editingBranch.provinceName || ''}
-                    onChange={(e) => setEditingBranch({ ...editingBranch, provinceName: e.target.value })}
-                    placeholder="TP. Hồ Chí Minh, Bình Định, Đà Nẵng, Hà Nội..."
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
-                  />
-                </div>
-              </div>
-
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Mã Chi Nhánh (Code)</label>
@@ -4555,29 +4570,155 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Slug URL</label>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Slug URL (/gioi-thieu/…)</label>
                   <input
                     type="text"
                     required
                     value={editingBranch.slug}
                     onChange={(e) => setEditingBranch({ ...editingBranch, slug: e.target.value })}
-                    placeholder="ho-chi-minh, quy-nhon, da-nang"
+                    placeholder="go-vap, quy-nhon, da-nang"
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 font-mono"
                   />
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Địa Chỉ Chi Tiết</label>
-                <input
-                  type="text"
-                  required
-                  value={editingBranch.streetAddress}
-                  onChange={(e) => setEditingBranch({ ...editingBranch, streetAddress: e.target.value })}
-                  placeholder="01 Lê Duẩn, P. Lý Thường Kiệt, TP. Quy Nhơn, Bình Định"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
-                />
-              </div>
+              {/* Compact Bilingual VI / EN Switcher for Text & Branch About Article */}
+              <AdminLocaleTabs
+                locale={branchEditLocale}
+                onChange={setBranchEditLocale}
+                hasVi={Boolean(editingBranch.name.trim() || editingBranch.aboutContent?.trim())}
+                hasEn={Object.values(branchEnglish).some((v) => typeof v === 'string' && v.trim().length > 0)}
+              />
+
+              {branchEditLocale === 'vi' ? (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Tên Chi Nhánh / Văn Phòng (VI)</label>
+                      <input
+                        type="text"
+                        required
+                        value={editingBranch.name}
+                        onChange={(e) => setEditingBranch({ ...editingBranch, name: e.target.value })}
+                        placeholder="Ví dụ: Trụ Sở Chính — TP. Hồ Chí Minh"
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Khu Vực / Tỉnh Thành (VI)</label>
+                      <input
+                        type="text"
+                        value={editingBranch.provinceName || ''}
+                        onChange={(e) => setEditingBranch({ ...editingBranch, provinceName: e.target.value })}
+                        placeholder="TP. Hồ Chí Minh, Gia Lai, Đà Nẵng, Hà Nội..."
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Địa Chỉ Chi Tiết (VI)</label>
+                    <input
+                      type="text"
+                      required
+                      value={editingBranch.streetAddress}
+                      onChange={(e) => setEditingBranch({ ...editingBranch, streetAddress: e.target.value })}
+                      placeholder="01 Lê Duẩn, P. Lý Thường Kiệt, TP. Quy Nhơn, Bình Định"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Mô Tả Ngắn Chi Nhánh (VI — Thẻ & SEO)</label>
+                    <textarea
+                      rows={2}
+                      value={editingBranch.aboutSummary || ''}
+                      onChange={(e) => setEditingBranch({ ...editingBranch, aboutSummary: e.target.value })}
+                      placeholder="Tóm tắt năng lực kỹ thuật, khu vực phục vụ và dịch vụ trọng tâm..."
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                    />
+                  </div>
+
+                  <RichContentEditor
+                    key={`dash-branch-vi-${editingBranch.id}`}
+                    label="Bài Giới Thiệu Riêng Của Chi Nhánh (Tiếng Việt — Word Editor)"
+                    value={editingBranch.aboutContent}
+                    getToken={ensureValidToken}
+                    documentLayout
+                    onChange={(doc) =>
+                      setEditingBranch((current) =>
+                        current
+                          ? { ...current, aboutContent: hasDocumentContent(doc) ? JSON.stringify(doc) : '' }
+                          : current
+                      )
+                    }
+                  />
+                </div>
+              ) : (
+                <div lang="en" className="space-y-3 rounded-2xl border border-orange-200/80 bg-orange-50/20 p-4">
+                  <p className="text-xs text-slate-600">
+                    <strong>English Edition:</strong> Shared fields (code, slug, contacts, photos, map) are reused automatically. Leave blank to fall back to Vietnamese.
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Branch Name (EN)</label>
+                      <input
+                        type="text"
+                        value={branchEnglish.name || ''}
+                        onChange={(e) => setBranchEnglish({ ...branchEnglish, name: e.target.value })}
+                        placeholder={editingBranch.name}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Province / City (EN)</label>
+                      <input
+                        type="text"
+                        value={branchEnglish.provinceName || ''}
+                        onChange={(e) => setBranchEnglish({ ...branchEnglish, provinceName: e.target.value })}
+                        placeholder={editingBranch.provinceName || ''}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Street Address (EN)</label>
+                    <input
+                      type="text"
+                      value={branchEnglish.streetAddress || ''}
+                      onChange={(e) => setBranchEnglish({ ...branchEnglish, streetAddress: e.target.value })}
+                      placeholder={editingBranch.streetAddress}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Short Summary (EN — Card & SEO)</label>
+                    <textarea
+                      rows={2}
+                      value={branchEnglish.aboutSummary || ''}
+                      onChange={(e) => setBranchEnglish({ ...branchEnglish, aboutSummary: e.target.value })}
+                      placeholder={editingBranch.aboutSummary || ''}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600"
+                    />
+                  </div>
+
+                  <RichContentEditor
+                    key={`dash-branch-en-${editingBranch.id}`}
+                    label="Branch Introduction Article (English — Word Editor)"
+                    value={branchEnglish.aboutContent}
+                    getToken={ensureValidToken}
+                    documentLayout
+                    onChange={(doc) =>
+                      setBranchEnglish((current) => ({
+                        ...current,
+                        aboutContent: hasDocumentContent(doc) ? JSON.stringify(doc) : '',
+                      }))
+                    }
+                  />
+                </div>
+              )}
 
               {/* Direct Branch Contacts */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 bg-slate-50 rounded-xl border border-slate-200">

@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowRight, MapPin, Phone } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, MapPin, Phone } from 'lucide-react';
 import { getSiteShell } from '@/lib/api/client';
 import { getCurrentContentLocale } from '@/lib/api/localized-page';
 import { mediaSource } from '@/lib/api/content-body';
@@ -87,14 +87,16 @@ export default async function LocationsPage({ searchParams }: { searchParams: Pr
           const video = mediaSource(branch.videoUrl);
           const phone = branch.channels.find(channel => channel.type === 'phone' && channel.enabled);
           const maps = branch.streetAddress ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(branch.streetAddress) : undefined;
+          const aboutHref = `/gioi-thieu/${encodeURIComponent(branch.slug)}${english ? '?lang=en' : ''}`;
           return <article key={branch.id} className="solar-location-card">
             {video ? <video controls playsInline preload="none" src={video} poster={image} aria-label={branch.name} />
-              : image && <img src={image} alt={branch.name} width={620} height={330} loading="lazy" />}
+              : image && <a href={aboutHref} target="_blank" rel="noopener noreferrer"><img src={image} alt={branch.name} width={620} height={330} loading="lazy" /></a>}
             <div>
               <span><MapPin size={17} aria-hidden="true" />{branch.provinceName}</span>
-              <h2>{branch.name}</h2>
+              <h2><a href={aboutHref} target="_blank" rel="noopener noreferrer" className="hover:text-[#0d4ea6] transition-colors">{branch.name}</a></h2>
               <p>{branch.streetAddress}</p>
               <div className="solar-location-actions">
+                <a href={aboutHref} target="_blank" rel="noopener noreferrer">{ui('Giới thiệu chi nhánh', 'Branch profile')}<ArrowUpRight size={15} aria-hidden="true" /></a>
                 {phone && <a href={channelUrl(phone)}><Phone size={15} aria-hidden="true" />{phone.formatted || phone.target}</a>}
                 {maps && <a href={maps} target="_blank" rel="noopener noreferrer">{ui('Chỉ đường', 'Directions')}<ArrowRight size={16} aria-hidden="true" /></a>}
               </div>

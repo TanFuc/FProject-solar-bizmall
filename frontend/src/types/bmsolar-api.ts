@@ -72,6 +72,14 @@ export interface ContactChannelItem {
   metadata?: Record<string, unknown>;
 }
 
+export interface BranchEnglishContent {
+  name?: string;
+  provinceName?: string;
+  streetAddress?: string;
+  aboutSummary?: string;
+  aboutContent?: string;
+}
+
 export interface BranchItem {
   id: string;
   code: string;
@@ -87,6 +95,10 @@ export interface BranchItem {
   hoursJson?: string;
   mapEmbedUrl?: string;
   imageUrl?: string;
+  aboutSummary?: string;
+  aboutContent?: string;
+  englishJson?: string;
+  english?: BranchEnglishContent | null;
   sortOrder?: number;
   videoUrl?: string;
   geoLat?: number;

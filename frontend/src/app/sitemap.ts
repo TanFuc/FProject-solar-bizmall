@@ -183,10 +183,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     };
   });
 
+  const branchAboutRoutes: MetadataRoute.Sitemap = (siteShell?.utilityBar?.branches ?? [])
+    .filter((branch) => branch.isActive && branch.slug)
+    .map((branch) => {
+      const url = `${SITE_URL}/gioi-thieu/${branch.slug}`;
+      return {
+        url,
+        changeFrequency: 'monthly',
+        priority: 0.8,
+        ...withBilingualAlternates(url),
+      };
+    });
+
   // Deduplicate by URL, preferring richer entries (with lastModified) when present
   const byUrl = new Map<string, MetadataRoute.Sitemap[number]>();
   for (const entry of [
     ...staticRoutes,
+    ...branchAboutRoutes,
     ...pricingRoutes.flat(),
     ...turnkeyServiceRoutes,
     ...equipmentDirectoryRoutes,

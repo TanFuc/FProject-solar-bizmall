@@ -64,6 +64,7 @@ const nextConfig = {
       { source: '/home', destination: '/' },
       { source: '/trang-chu', destination: '/' },
       { source: '/about', destination: '/gioi-thieu' },
+      { source: '/about/:slug*', destination: '/gioi-thieu/:slug*' },
       { source: '/solutions', destination: '/giai-phap' },
       { source: '/solutions/:slug*', destination: '/giai-phap/:slug*' },
       { source: '/products', destination: '/san-pham' },

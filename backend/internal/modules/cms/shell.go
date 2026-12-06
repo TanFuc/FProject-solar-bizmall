@@ -64,27 +64,39 @@ type UtilityBarDTO struct {
 	Email       string      `json:"email,omitempty"`
 }
 
+type BranchEnglishContent struct {
+	Name          string `json:"name,omitempty"`
+	ProvinceName  string `json:"provinceName,omitempty"`
+	StreetAddress string `json:"streetAddress,omitempty"`
+	AboutSummary  string `json:"aboutSummary,omitempty"`
+	AboutContent  string `json:"aboutContent,omitempty"`
+}
+
 type BranchDTO struct {
-	ID             string       `json:"id"`
-	Code           string       `json:"code"`
-	Slug           string       `json:"slug"`
-	Name           string       `json:"name"`
-	IsHeadquarters bool         `json:"isHeadquarters"`
-	ProvinceName   string       `json:"provinceName,omitempty"`
-	StreetAddress  string       `json:"streetAddress"`
-	Phone          string       `json:"phone,omitempty"`
-	Email          string       `json:"email,omitempty"`
-	Zalo           string       `json:"zalo,omitempty"`
-	Hours          any          `json:"hours,omitempty"`
-	HoursJSON      string       `json:"hoursJson,omitempty"`
-	MapEmbedURL    string       `json:"mapEmbedUrl,omitempty"`
-	ImageURL       string       `json:"imageUrl,omitempty"`
-	VideoURL       string       `json:"videoUrl,omitempty"`
-	GeoLat         *float64     `json:"geoLat,omitempty"`
-	GeoLng         *float64     `json:"geoLng,omitempty"`
-	IsActive       bool         `json:"isActive"`
-	SortOrder      int          `json:"sortOrder"`
-	Channels       []ChannelDTO `json:"channels"`
+	ID             string                `json:"id"`
+	Code           string                `json:"code"`
+	Slug           string                `json:"slug"`
+	Name           string                `json:"name"`
+	IsHeadquarters bool                  `json:"isHeadquarters"`
+	ProvinceName   string                `json:"provinceName,omitempty"`
+	StreetAddress  string                `json:"streetAddress"`
+	Phone          string                `json:"phone,omitempty"`
+	Email          string                `json:"email,omitempty"`
+	Zalo           string                `json:"zalo,omitempty"`
+	Hours          any                   `json:"hours,omitempty"`
+	HoursJSON      string                `json:"hoursJson,omitempty"`
+	MapEmbedURL    string                `json:"mapEmbedUrl,omitempty"`
+	ImageURL       string                `json:"imageUrl,omitempty"`
+	VideoURL       string                `json:"videoUrl,omitempty"`
+	AboutSummary   string                `json:"aboutSummary,omitempty"`
+	AboutContent   string                `json:"aboutContent,omitempty"`
+	EnglishJSON    string                `json:"englishJson,omitempty"`
+	English        *BranchEnglishContent `json:"english,omitempty"`
+	GeoLat         *float64              `json:"geoLat,omitempty"`
+	GeoLng         *float64              `json:"geoLng,omitempty"`
+	IsActive       bool                  `json:"isActive"`
+	SortOrder      int                   `json:"sortOrder"`
+	Channels       []ChannelDTO          `json:"channels"`
 }
 
 type ChannelDTO struct {

@@ -15,6 +15,7 @@ import {
   AudienceItem,
   DetailedSolution,
   ContactChannelItem,
+  BranchItem,
 } from '@/types/bmsolar-api';
 
 export interface BrandSummary {
@@ -745,7 +746,34 @@ export async function togglePublishAdminArticle(id: string, publish: boolean, to
   return res.json();
 }
 
-// ---------------- Branches Admin API ----------------
+// ---------------- Branches Public & Admin API ----------------
+export async function getPublicBranches(locale?: ContentLocale): Promise<BranchItem[]> {
+  try {
+    const query = locale ? `?locale=${encodeURIComponent(locale)}` : '';
+    const res = await publicFetch(`${API_BASE_URL}/public/branches${query}`, { cache: 'no-store' });
+    if (!res.ok) return [];
+    const json = (await res.json()) as ApiResponse<BranchItem[]>;
+    return Array.isArray(json.data) ? json.data : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function getPublicBranchBySlug(slug: string, locale?: ContentLocale): Promise<BranchItem | null> {
+  try {
+    const query = locale ? `?locale=${encodeURIComponent(locale)}` : '';
+    const res = await publicFetch(
+      `${API_BASE_URL}/public/branches/${encodeURIComponent(slug)}${query}`,
+      { cache: 'no-store' }
+    );
+    if (!res.ok) return null;
+    const json = (await res.json()) as ApiResponse<BranchItem>;
+    return json.data || null;
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchAdminBranches(token?: string) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
