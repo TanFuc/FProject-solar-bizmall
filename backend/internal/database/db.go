@@ -34,7 +34,8 @@ func Connect(cfg *config.Config, log *slog.Logger) (*gorm.DB, error) {
 	}
 
 	gormConfig := &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Silent),
+		Logger:                                   logger.Default.LogMode(logger.Silent),
+		DisableForeignKeyConstraintWhenMigrating: true,
 		NowFunc: func() time.Time {
 			return time.Now().UTC()
 		},
@@ -79,7 +80,8 @@ func Connect(cfg *config.Config, log *slog.Logger) (*gorm.DB, error) {
 func ConnectTestMemory() (*gorm.DB, error) {
 	dialector := sqlite.Open(":memory:?cache=shared")
 	db, err := gorm.Open(dialector, &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Silent),
+		Logger:                                   logger.Default.LogMode(logger.Silent),
+		DisableForeignKeyConstraintWhenMigrating: true,
 		NowFunc: func() time.Time {
 			return time.Now().UTC()
 		},
