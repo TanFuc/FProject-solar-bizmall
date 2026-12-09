@@ -40,7 +40,15 @@ function formatVnd(amount: number, english: boolean) {
     style: 'currency',
     currency: 'VND',
     maximumFractionDigits: 0,
-  }).format(amount);
+  })
+    .format(amount)
+    .replace(/\s+/g, '\u00A0');
+}
+
+function keepUnitsTogether(value: string) {
+  return value
+    .replace(/(\d)\s+(kWp|kWh|kW|m²|m2|LFP|Pha|pha|năm|years|₫|VND|triệu)/g, '$1\u00A0$2')
+    .replace(/\b(kWp|kWh)\s+(LFP)/g, '$1\u00A0$2');
 }
 
 export function InstallationEstimate({
@@ -114,38 +122,38 @@ export function InstallationEstimate({
           </div>
           <span className="solar-estimate-pill">
             <Zap size={16} aria-hidden="true" />
-            {capacity || option}
+            {keepUnitsTogether(capacity || option)}
           </span>
         </div>
 
         <dl className="solar-estimate-metrics">
-          <div>
+          <div className="solar-estimate-metric solar-estimate-metric-service">
             <dt>{ui('Nhóm dịch vụ', 'Service')}</dt>
-            <dd>{service}</dd>
+            <dd className="solar-estimate-nowrap">{service}</dd>
           </div>
-          <div>
+          <div className="solar-estimate-metric solar-estimate-metric-config">
             <dt>{ui('Phương án', 'Configuration')}</dt>
-            <dd>{configuration}</dd>
+            <dd>{keepUnitsTogether(configuration)}</dd>
           </div>
-          <div>
+          <div className="solar-estimate-metric solar-estimate-metric-wide">
             <dt>{ui('Mức đã chọn', 'Selected range')}</dt>
-            <dd>{option}</dd>
+            <dd>{keepUnitsTogether(option)}</dd>
           </div>
           {capacity && (
-            <div>
+            <div className={`solar-estimate-metric solar-estimate-metric-capacity${roofArea ? '' : ' solar-estimate-metric-wide'}`}>
               <dt>{ui('Công suất gợi ý', 'Recommended capacity')}</dt>
-              <dd className="tabular-nums">{capacity}</dd>
+              <dd className="tabular-nums solar-estimate-nowrap">{keepUnitsTogether(capacity)}</dd>
             </div>
           )}
           {roofArea && (
-            <div>
+            <div className={`solar-estimate-metric solar-estimate-metric-roof${capacity ? '' : ' solar-estimate-metric-wide'}`}>
               <dt>{ui('Diện tích mái cần thiết', 'Estimated roof area')}</dt>
-              <dd className="tabular-nums">{roofArea}</dd>
+              <dd className="tabular-nums solar-estimate-nowrap">{keepUnitsTogether(roofArea)}</dd>
             </div>
           )}
-          <div className="solar-estimate-price-cell">
+          <div className="solar-estimate-metric solar-estimate-price-cell">
             <dt>{ui('Đầu tư trọn gói tham khảo', 'Indicative turnkey investment')}</dt>
-            <dd className="tabular-nums">
+            <dd className="tabular-nums solar-estimate-nowrap">
               {quoteVnd && quoteVnd > 0 ? formatVnd(quoteVnd, english) : ui('Báo giá sau khảo sát', 'Quoted after site survey')}
             </dd>
           </div>
@@ -306,9 +314,9 @@ export function InstallationEstimate({
             <span>{ui('Thời gian hoàn vốn dự kiến', 'Estimated payback')}</span>
             <strong className="tabular-nums">
               {years === null
-                ? ui('— năm', '— years')
+                ? ui('—\u00A0năm', '—\u00A0years')
                 : new Intl.NumberFormat(english ? 'en-US' : 'vi-VN', { maximumFractionDigits: 1 }).format(years) +
-                  ui(' năm', ' years')}
+                  ui('\u00A0năm', '\u00A0years')}
             </strong>
           </div>
           <div>

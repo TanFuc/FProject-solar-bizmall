@@ -7806,15 +7806,17 @@ select {
   border-radius: 999px;
   background: #fff3ea;
   color: #c2510a;
-  font-size: 0.82rem;
+  font-size: clamp(0.76rem, 1.05vw, 0.84rem);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .solar-estimate-metrics {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 10px;
   margin-top: 18px;
 }
 
@@ -7823,29 +7825,95 @@ select {
   border-radius: 12px;
   background: #f6f9fd;
   border: 1px solid #e2ecf6;
+  min-width: 0;
+}
+
+.solar-estimate-metric-service {
+  grid-column: span 4;
+}
+
+.solar-estimate-metric-config {
+  grid-column: span 8;
+}
+
+.solar-estimate-metric-wide {
+  grid-column: 1 / -1;
+}
+
+.solar-estimate-metric-capacity {
+  grid-column: span 7;
+}
+
+.solar-estimate-metric-roof {
+  grid-column: span 5;
 }
 
 .solar-estimate-metrics dt {
   font-size: 0.74rem;
   font-weight: 600;
   color: #536b84;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 
 .solar-estimate-metrics dd {
   margin-top: 4px;
-  font-size: 0.96rem;
+  font-size: clamp(0.88rem, 1.15vw, 0.98rem);
   font-weight: 800;
   color: #0d2e63;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+.solar-estimate-metrics dd.solar-estimate-nowrap {
+  white-space: nowrap;
 }
 
 .solar-estimate-metrics .solar-estimate-price-cell {
-  background: #eef5ff;
-  border-color: #b7d2f3;
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: linear-gradient(135deg, #fff6ef 0%, #eef5ff 100%);
+  border-color: #f3c4a2;
+}
+
+.solar-estimate-metrics .solar-estimate-price-cell dt {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1e3a5f;
 }
 
 .solar-estimate-metrics .solar-estimate-price-cell dd {
-  color: #0d4ea6;
-  font-size: 1.05rem;
+  margin-top: 0;
+  color: #ff6b19;
+  font-size: clamp(1.12rem, 1.75vw, 1.36rem);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 520px) {
+  .solar-estimate-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .solar-estimate-metric-service,
+  .solar-estimate-metric-config,
+  .solar-estimate-metric-wide,
+  .solar-estimate-metric-capacity,
+  .solar-estimate-metric-roof,
+  .solar-estimate-metrics .solar-estimate-price-cell {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 400px) {
+  .solar-estimate-metrics .solar-estimate-price-cell {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
 }
 
 .solar-estimate-scope {
@@ -7978,6 +8046,7 @@ select {
   font-size: 0.88rem;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 /* Payback Calculator Panel */
@@ -9857,27 +9926,41 @@ select {
 }
 
 .solar-estimate-metrics {
-  gap: 12px !important;
+  gap: 10px !important;
   margin: 20px 0 !important;
 }
 
 .solar-estimate-metrics>div {
-  padding: 14px 16px !important;
+  padding: 12px 14px !important;
   border-radius: 12px !important;
 }
 
 .solar-estimate-metrics dt {
-  font-size: 0.76rem !important;
+  font-size: 0.75rem !important;
+  white-space: nowrap;
 }
 
 .solar-estimate-metrics dd {
-  font-size: 1.02rem !important;
+  font-size: clamp(0.88rem, 1.15vw, 0.98rem) !important;
   font-weight: 800 !important;
+  line-height: 1.35 !important;
+}
+
+.solar-estimate-price-cell {
+  padding: 14px 16px !important;
+}
+
+.solar-estimate-price-cell dt {
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+  color: #1e3a5f !important;
 }
 
 .solar-estimate-price-cell dd {
-  font-size: 1.25rem !important;
+  margin-top: 0 !important;
+  font-size: clamp(1.14rem, 1.75vw, 1.38rem) !important;
   color: #ff6b19 !important;
+  white-space: nowrap !important;
 }
 
 .solar-estimate-scope h3 {
@@ -9961,6 +10044,8 @@ select {
   font-size: 0.98rem;
   font-weight: 800;
   color: #ff9f5a !important;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .solar-calc-slider-group input[type='number'] {
@@ -10000,24 +10085,25 @@ select {
 
 .solar-calc-results {
   display: grid !important;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 0.88fr) !important;
   gap: 10px !important;
   margin-top: 18px !important;
   padding: 0 !important;
   background: transparent !important;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 520px) {
   .solar-calc-results {
     grid-template-columns: 1fr !important;
   }
 }
 
 .solar-calc-results>div {
-  padding: 14px !important;
+  padding: 13px 15px !important;
   border-radius: 12px !important;
   border: 1px solid rgba(255, 255, 255, 0.14) !important;
   background: rgba(255, 255, 255, 0.08) !important;
+  min-width: 0;
 }
 
 .solar-calc-results>div span {
@@ -10025,28 +10111,48 @@ select {
   font-size: 0.74rem;
   color: #c8ddf5 !important;
   line-height: 1.35;
+  white-space: nowrap;
 }
 
 .solar-calc-results>div strong {
   display: block;
   margin-top: 6px;
-  font-size: 1.12rem !important;
+  font-size: clamp(0.98rem, 1.35vw, 1.15rem) !important;
   font-weight: 800;
   color: #ffffff !important;
+  white-space: nowrap !important;
 }
 
 .solar-calc-result-highlight {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   background: #ff6b19 !important;
   border-color: #ff6b19 !important;
 }
 
 .solar-calc-result-highlight span {
   color: #fff4ec !important;
+  font-size: 0.8rem !important;
+  font-weight: 600;
 }
 
 .solar-calc-result-highlight strong {
+  margin-top: 0 !important;
   color: #ffffff !important;
-  font-size: 1.38rem !important;
+  font-size: clamp(1.22rem, 1.8vw, 1.42rem) !important;
+  white-space: nowrap !important;
+  flex-shrink: 0;
+}
+
+@media (max-width: 380px) {
+  .solar-calc-result-highlight {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
 }
 
 .solar-estimate-calculator small {
