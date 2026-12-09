@@ -16,6 +16,7 @@ import (
 	"bmsolar-backend/internal/common/middleware"
 	"bmsolar-backend/internal/config"
 	"bmsolar-backend/internal/database"
+	"bmsolar-backend/internal/database/models"
 	"bmsolar-backend/internal/database/seed"
 	"bmsolar-backend/internal/modules/adminops"
 	"bmsolar-backend/internal/modules/assistant"
@@ -143,6 +144,9 @@ func main() {
 			if err == nil {
 				err = seed.AboutDetails(db)
 			}
+			if err == nil {
+				err = seed.SeedAssistantConfigs(db)
+			}
 		} else {
 			err = seed.SeedHomepage(db, nil, []string{})
 		}
@@ -159,6 +163,17 @@ func main() {
 	if cfg.Env != "production" {
 		if err := seed.SeedAll(db, cfg); err != nil {
 			logger.Warn("seed_baseline_warning", slog.Any("error", err))
+		}
+	} else {
+		// On production, only bootstrap starter Trợ lý AI configs when the table is completely empty
+		// so the AI customer care widget appears out-of-the-box without ever overwriting admin edits.
+		var assistantCount int64
+		if err := db.Model(&models.AssistantConfig{}).Count(&assistantCount).Error; err == nil && assistantCount == 0 {
+			if err := seed.SeedAssistantConfigs(db); err != nil {
+				logger.Warn("seed_assistant_baseline_warning", slog.Any("error", err))
+			} else {
+				logger.Info("seed_assistant_configs_initialized")
+			}
 		}
 	}
 
