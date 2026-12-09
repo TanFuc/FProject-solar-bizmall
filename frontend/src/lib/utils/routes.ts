@@ -3,6 +3,11 @@
  * Normalizes internal route keys (e.g. 'about', 'solutions', 'san-pham') into canonical Next.js application routes.
  */
 
+export function isExternalHref(ref?: string | null): boolean {
+  if (!ref) return false;
+  return /^https?:\/\//i.test(ref.trim());
+}
+
 export function resolveInternalRoute(ref?: string | null): string {
   if (!ref) return '/';
   const clean = ref.trim();

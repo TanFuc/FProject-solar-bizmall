@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { resolveInternalRoute } from '@/lib/utils/routes';
+import { isExternalHref, resolveInternalRoute } from '@/lib/utils/routes';
 import type { NavigationItemTree } from '@/types/bmsolar-api';
 import { pricingLayout, PricingCatalog } from '@/components/blocks/PricingCatalog';
 
@@ -39,10 +39,22 @@ export function HeaderMenu({ items, equipment, pathname, english }: { items: Nav
           aria-expanded={panel} aria-controls={panel ? `header-group-${item.id}` : undefined}
           onClick={event => { toggle.current = event.currentTarget; setOpen(panel ? undefined : item.id); setSelected(undefined); }}>
           {item.label}<ChevronDown size={18} aria-hidden="true" />
-        </button> : <Link href={href(item)} aria-current={pathname === href(item) ? 'page' : undefined} onClick={() => setOpen(undefined)}>{item.label}</Link>}
+        </button> : isExternalHref(href(item)) ? (
+          <a href={href(item)} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(undefined)}>
+            {item.label}
+          </a>
+        ) : (
+          <Link href={href(item)} aria-current={pathname === href(item) ? 'page' : undefined} onClick={() => setOpen(undefined)}>{item.label}</Link>
+        )}
         {panel && featured && <div id={`header-group-${item.id}`} className="solar-header-panel">
           <div className="solar-header-panel-title">
-            <Link href={href(item)} onClick={() => setOpen(undefined)}>{item.label}<ArrowUpRight size={19} aria-hidden="true" /></Link>
+            {isExternalHref(href(item)) ? (
+              <a href={href(item)} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(undefined)}>
+                {item.label}<ArrowUpRight size={19} aria-hidden="true" />
+              </a>
+            ) : (
+              <Link href={href(item)} onClick={() => setOpen(undefined)}>{item.label}<ArrowUpRight size={19} aria-hidden="true" /></Link>
+            )}
             {item.description && <p>{item.description}</p>}
           </div>
           {pricingLayout(item) ? <PricingCatalog group={item} english={english}

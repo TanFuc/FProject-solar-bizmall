@@ -8,6 +8,7 @@ import (
 
 	"bmsolar-backend/internal/common/errors"
 	"bmsolar-backend/internal/common/id"
+	"bmsolar-backend/internal/common/seoauto"
 	"bmsolar-backend/internal/database/models"
 	"bmsolar-backend/internal/modules/identity"
 	"github.com/go-chi/chi/v5"
@@ -47,6 +48,7 @@ func (h *Handler) saveNavigationItem(w http.ResponseWriter, r *http.Request, ite
 		ExternalURL string
 		ParentID    *string
 		SortOrder   int
+		Visibility  string
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&input); err != nil {
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_JSON", "Invalid navigation item"))
@@ -84,6 +86,11 @@ func (h *Handler) saveNavigationItem(w http.ResponseWriter, r *http.Request, ite
 	external := target.Scheme == "https" && target.Host != "" && target.User == nil && len(href) <= 500
 	if !internal && !external {
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_NAVIGATION", "Use an internal route or an HTTPS URL"))
+		return
+	}
+	visibility := strings.TrimSpace(input.Visibility)
+	if visibility != "" && visibility != "all" && visibility != "hidden" {
+		errors.WriteJSON(w, r, errors.BadRequest("INVALID_VISIBILITY", "Visibility must be 'all' or 'hidden'"))
 		return
 	}
 	var invalid bool
@@ -124,6 +131,9 @@ func (h *Handler) saveNavigationItem(w http.ResponseWriter, r *http.Request, ite
 			}
 		}
 		item.Label, item.Description, item.SortOrder, item.ParentID = input.Label, &input.Description, input.SortOrder, input.ParentID
+		if visibility != "" {
+			item.Visibility = visibility
+		}
 		item.ImageURL = &input.ImageURL
 		item.PriceText = &input.PriceText
 		if input.QuoteVND != nil {
@@ -150,6 +160,13 @@ func (h *Handler) saveNavigationItem(w http.ResponseWriter, r *http.Request, ite
 		errors.WriteJSON(w, r, errors.Internal("Failed to save navigation"))
 		return
 	}
+	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+		EventType:        "ContentUpdated",
+		ResourceType:     "page",
+		ResourceID:       item.ID,
+		CanonicalPath:    "/",
+		PublicationState: "published",
+	})
 	w.Header().Set("Content-Type", "application/json")
 	if itemID == "" {
 		w.WriteHeader(http.StatusCreated)
@@ -187,5 +204,12 @@ func (h *Handler) DeleteNavigationItem(w http.ResponseWriter, r *http.Request) {
 		errors.WriteJSON(w, r, errors.Internal("Failed to delete navigation"))
 		return
 	}
+	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+		EventType:        "ContentUpdated",
+		ResourceType:     "page",
+		ResourceID:       itemID,
+		CanonicalPath:    "/",
+		PublicationState: "published",
+	})
 	w.WriteHeader(http.StatusNoContent)
 }

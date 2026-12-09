@@ -96,6 +96,17 @@ func TestPricingSeedAndHeaderEditing(t *testing.T) {
 	if !bytes.Contains(shell, []byte(`"priceText":"Liên hệ"`)) || !bytes.Contains(shell, []byte(`"quoteVnd":12000000`)) {
 		t.Fatal("updated price is missing from the public navigation")
 	}
+	// Verify Admin can configure a header item's external redirect URL and visibility dynamically
+	request("PUT", path, []byte(`{"label":"Dự án","href":"https://bizmallgroup.com/","visibility":"all"}`), http.StatusOK)
+	shell = request("GET", "/public/site-shell", nil, http.StatusOK)
+	if !bytes.Contains(shell, []byte(`"targetKind":"externalUrl"`)) || !bytes.Contains(shell, []byte(`"externalUrl":"https://bizmallgroup.com/"`)) {
+		t.Fatal("external navigation URL is missing from public site-shell")
+	}
+	request("PUT", path, []byte(`{"label":"Dự án","href":"/du-an","visibility":"hidden"}`), http.StatusOK)
+	shell = request("GET", "/public/site-shell", nil, http.StatusOK)
+	if !bytes.Contains(shell, []byte(`"visibility":"hidden"`)) || !bytes.Contains(shell, []byte(`"targetRef":"/du-an"`)) {
+		t.Fatal("updated visibility or internal route is missing from public site-shell")
+	}
 	request("DELETE", path, nil, http.StatusNoContent)
 	tree = request("GET", "/admin/navigation", nil, http.StatusOK)
 	if bytes.Contains(tree, []byte("/test/three")) || bytes.Contains(tree, []byte("/test/four")) {

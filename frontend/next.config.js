@@ -52,10 +52,7 @@ const nextConfig = {
     ],
   },
   async redirects() {
-    return [
-      { source: '/du-an/:slug*', destination: 'https://bizmallgroup.com/', permanent: false },
-      { source: '/projects/:slug*', destination: 'https://bizmallgroup.com/', permanent: false },
-    ];
+    return [];
   },
   async rewrites() {
     const indexNowKey = (process.env.INDEXNOW_KEY || '').trim();

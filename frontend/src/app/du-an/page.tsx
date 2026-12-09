@@ -2,8 +2,10 @@ import { ContentSuggestions } from '@/components/blocks/ContentSuggestions';
 import { labelsForLocale } from '@/lib/api/localized-page';
 import { CmsJourney, CmsProcess } from '@/components/blocks/CmsSections';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { ArrowRight, MapPin, Search, RotateCcw } from 'lucide-react';
-import { getProjects, getProjectTypes, getProvinces } from '@/lib/api/client';
+import { getProjects, getProjectTypes, getProvinces, getSiteShell } from '@/lib/api/client';
+import { isExternalHref } from '@/lib/utils/routes';
 import { getPageVisuals } from '@/lib/api/visuals';
 import { visualMetadata } from '@/lib/api/visual-metadata';
 import { PageHero, SectionHeading } from '@/components/layout/PageHero';
@@ -37,6 +39,18 @@ interface Props {
 }
 
 export default async function ProjectsPage({ searchParams }: Props) {
+  const shell = await getSiteShell().catch(() => null);
+  const externalProjectsNav = shell?.navigation.find(
+    (item) =>
+      item.visibility !== 'hidden' &&
+      item.targetKind === 'externalUrl' &&
+      isExternalHref(item.externalUrl) &&
+      /dự\s*án|projects?/i.test(item.label)
+  );
+  if (externalProjectsNav?.externalUrl) {
+    redirect(externalProjectsNav.externalUrl);
+  }
+
   const resolvedSearchParams = (await searchParams) || {};
   const page = Math.max(1, Number(resolvedSearchParams.page) || 1);
   const visuals = await getPageVisuals('projects');

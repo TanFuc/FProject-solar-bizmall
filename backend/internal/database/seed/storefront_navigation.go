@@ -11,7 +11,7 @@ func StorefrontNavigation(db *gorm.DB) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		menu := tx.Model(&models.NavigationMenu{}).Select("id").Where("menu_key = ?", "main_header")
 		if err := tx.Model(&models.NavigationItem{}).
-			Where("menu_id IN (?) AND parent_id IS NULL AND target_ref IN ?", menu, []string{"/giai-phap", "/gia-thiet-bi", "/du-an"}).
+			Where("menu_id IN (?) AND parent_id IS NULL AND target_ref IN ?", menu, []string{"/giai-phap", "/gia-thiet-bi"}).
 			Update("visibility", "hidden").Error; err != nil {
 			return err
 		}

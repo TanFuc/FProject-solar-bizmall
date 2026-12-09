@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { channelUrl } from '@/lib/contacts/channelUrl';
 import { useBranch } from '@/lib/contacts/branchContext';
 import { useTranslation } from '@/lib/i18n';
-import { resolveInternalRoute } from '@/lib/utils/routes';
+import { isExternalHref, resolveInternalRoute } from '@/lib/utils/routes';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
 import { NavigationItemTree } from '@/types/bmsolar-api';
 import { X, Phone, MessageCircle, MapPin, ChevronDown, ChevronRight, Globe } from 'lucide-react';
@@ -200,7 +200,18 @@ export function MobileDrawer({ isOpen, onClose, navigation, equipment }: MobileD
                 aria-controls={expanded === item.id ? `mobile-group-${item.id}` : undefined}
                 onClick={() => setExpanded(expanded === item.id ? undefined : item.id)}>
                 {item.label}<ChevronDown size={18} aria-hidden="true" />
-              </button> : <Link
+              </button> : isExternalHref(resolveInternalRoute(item.targetRef ?? item.externalUrl)) ? (
+                <a
+                  href={resolveInternalRoute(item.targetRef ?? item.externalUrl)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={onClose}
+                  className="flex items-center justify-between py-3 px-2 text-base font-medium text-ink hover:text-brand-primary hover:bg-slate-50 rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary"
+                >
+                  <span>{item.label}</span>
+                  <ChevronRight className="w-4 h-4 text-slate-400" aria-hidden="true" />
+                </a>
+              ) : <Link
                 href={resolveInternalRoute(item.targetRef ?? item.externalUrl)}
                 onClick={onClose}
                 className="flex items-center justify-between py-3 px-2 text-base font-medium text-ink hover:text-brand-primary hover:bg-slate-50 rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-brand-primary"

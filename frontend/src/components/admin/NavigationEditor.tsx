@@ -4,10 +4,34 @@ import { useEffect, useRef, useState } from 'react';
 import { API_BASE_URL } from '@/lib/api/client';
 import { object } from '@/lib/api/blocks';
 import { ImageUploadField } from './ImageUploadField';
-import { resolveInternalRoute } from '@/lib/utils/routes';
+import { isExternalHref, resolveInternalRoute } from '@/lib/utils/routes';
 
-type Item = { id: string; label: string; description: string; href: string; imageUrl: string; priceText: string; quoteVnd: number; sortOrder: number; parentId: string; depth: number };
-const empty: Item = { id: '', label: '', description: '', href: '', imageUrl: '', priceText: '', quoteVnd: 0, sortOrder: 0, parentId: '', depth: 0 };
+type Item = {
+  id: string;
+  label: string;
+  description: string;
+  href: string;
+  imageUrl: string;
+  priceText: string;
+  quoteVnd: number;
+  sortOrder: number;
+  parentId: string;
+  depth: number;
+  visibility: 'all' | 'hidden';
+};
+const empty: Item = {
+  id: '',
+  label: '',
+  description: '',
+  href: '',
+  imageUrl: '',
+  priceText: '',
+  quoteVnd: 0,
+  sortOrder: 0,
+  parentId: '',
+  depth: 0,
+  visibility: 'all',
+};
 const text = (value: unknown) => typeof value === 'string' ? value : '';
 
 function flatten(value: unknown, parentId = '', depth = 0): Item[] {
@@ -16,6 +40,7 @@ function flatten(value: unknown, parentId = '', depth = 0): Item[] {
     id: text(row.id), label: text(row.label), description: text(row.description),
     href: resolveInternalRoute(text(row.targetRef) || text(row.externalUrl)), imageUrl: text(row.imageUrl), priceText: text(row.priceText), quoteVnd: typeof row.quoteVnd === "number" ? row.quoteVnd : 0, parentId, depth,
     sortOrder: typeof row.sortOrder === 'number' ? row.sortOrder : 0,
+    visibility: text(row.visibility) === 'hidden' ? 'hidden' : 'all',
   }, ...flatten(row.children, text(row.id), depth + 1)]);
 }
 
@@ -52,23 +77,67 @@ export function NavigationEditor({ getToken }: { getToken: () => Promise<string>
   const update = (values: Partial<Item>) => setForm(current => ({ ...current, ...values }));
   const run = async (work: () => Promise<unknown>, success: string) => {
     setBusy(true); setError(''); setMessage('');
-    try { await work(); await refresh(); setForm(empty); setMessage(success); }
+    try {
+      await work();
+      // Best-effort instant Next.js cache refresh so Header reflects new URLs immediately
+      try {
+        await fetch('/api/cms/revalidate', {
+          method: 'POST',
+          headers: { Authorization: 'Bearer ' + await token.current(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ paths: ['/', '/en', '/du-an'] }),
+        });
+      } catch { /* non-blocking */ }
+      await refresh();
+      setForm(empty);
+      setMessage(success);
+    }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Không xử lý được menu.'); }
     finally { setBusy(false); }
   };
+  const externalLink = isExternalHref(form.href);
+  const isProjectsItem = /dự\s*án|projects?/i.test(form.label) || form.href === '/du-an';
+
   return <section className="media-manager !m-0 !max-w-none !p-0">
     <h1 className="mb-4 text-2xl font-bold">Menu đầu trang</h1>
     {error && <p role="alert" className="media-error">{error}</p>}
     {message && <p role="status" className="media-success">{message}</p>}
     <div className="grid gap-5 xl:grid-cols-2">
       <section className="media-panel">
-        <h2>Mục đang hiển thị</h2>
+        <h2>Danh sách mục menu</h2>
+        <p className="mt-1 text-xs text-slate-500">
+          Nhấn vào từng mục để sửa tên, bật/tắt hiển thị trên Header hoặc đổi đường dẫn nội bộ (vd <code>/du-an</code>) / link website ngoài (vd <code>https://...</code>).
+        </p>
         <ul className="mt-4 space-y-2">
-          {items.map(item => <li key={item.id} className={item.parentId ? 'ml-5' : ''}>
-            <button type="button" disabled={busy} onClick={() => setForm(item)} className="w-full !text-left">
-              {item.label}
-            </button>
-          </li>)}
+          {items.map(item => {
+            const isExt = isExternalHref(item.href);
+            const isHidden = item.visibility === 'hidden';
+            const selected = form.id === item.id;
+            return <li key={item.id} className={item.parentId ? 'ml-5' : ''}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setForm(item)}
+                className={`w-full !text-left flex flex-wrap items-center justify-between gap-2 ${selected ? '!border-[#0d4ea6] !bg-[#eef5ff]' : ''} ${isHidden ? 'opacity-65' : ''}`}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold">{item.label}</span>
+                  <span className="block truncate text-xs font-normal text-slate-500">{item.href}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5">
+                  {isExt && (
+                    <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200">
+                      Link ngoài ↗
+                    </span>
+                  )}
+                  {isHidden && (
+                    <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700 border border-amber-200">
+                      Đang ẩn
+                    </span>
+                  )}
+                </span>
+              </button>
+            </li>;
+          })}
         </ul>
       </section>
       <form className="media-panel" onSubmit={event => {
@@ -76,13 +145,68 @@ export function NavigationEditor({ getToken }: { getToken: () => Promise<string>
         if (event.currentTarget.querySelector('[data-image-upload="pending"]')) return;
         void run(() => call('/admin/navigation/items' + (form.id ? '/' + form.id : ''), {
           method: form.id ? 'PUT' : 'POST',
-          body: JSON.stringify({ label: form.label, description: form.description, href: form.href, imageUrl: form.imageUrl, priceText: form.priceText, quoteVnd: form.quoteVnd, parentId: form.parentId || null, sortOrder: form.sortOrder }),
+          body: JSON.stringify({
+            label: form.label,
+            description: form.description,
+            href: form.href,
+            imageUrl: form.imageUrl,
+            priceText: form.priceText,
+            quoteVnd: form.quoteVnd,
+            parentId: form.parentId || null,
+            sortOrder: form.sortOrder,
+            visibility: form.visibility,
+          }),
         }), 'Đã lưu mục menu.');
       }}>
         <h2>{form.id ? 'Sửa mục menu' : 'Thêm mục menu'}</h2>
         <fieldset disabled={busy} className="min-w-0">
           <label>Tên mục<input required maxLength={100} value={form.label} onChange={e => update({ label: e.target.value })} /></label>
-          <label>Đường dẫn<input required maxLength={500} placeholder="/san-pham" value={form.href} onChange={e => update({ href: e.target.value })} /></label>
+          <label>
+            Đường dẫn chuyển tới (URL nội bộ hoặc HTTPS ngoài)
+            <input
+              required
+              maxLength={500}
+              placeholder="/du-an hoặc https://bizmallgroup.com/"
+              value={form.href}
+              onChange={e => update({ href: e.target.value })}
+            />
+          </label>
+          <div className="mb-3 -mt-1 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className={externalLink ? 'font-semibold text-blue-700' : 'text-slate-500'}>
+              {externalLink
+                ? '↗ Đang trỏ ra website ngoài (mở tab mới khi bấm trên Header)'
+                : '• Đường dẫn nội bộ trong BM SOLAR (vd: /du-an, /san-pham, /gioi-thieu)'}
+            </span>
+            {isProjectsItem && (
+              <span className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => update({ href: '/du-an', visibility: 'all' })}
+                  className="!m-0 !px-2.5 !py-1 !text-[11px] !font-semibold !bg-slate-100 !text-slate-700 hover:!bg-slate-200"
+                >
+                  Dùng trang nội bộ (/du-an)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => update({ href: 'https://bizmallgroup.com/', visibility: 'all' })}
+                  className="!m-0 !px-2.5 !py-1 !text-[11px] !font-semibold !bg-blue-50 !text-blue-700 hover:!bg-blue-100"
+                >
+                  Chuyển sang bizmallgroup.com
+                </button>
+              </span>
+            )}
+          </div>
+          <label className="!flex !flex-row items-center gap-2.5 my-3 cursor-pointer select-none rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+            <input
+              type="checkbox"
+              className="!w-4 !h-4 !m-0 accent-[#0d4ea6]"
+              checked={form.visibility !== 'hidden'}
+              onChange={e => update({ visibility: e.target.checked ? 'all' : 'hidden' })}
+            />
+            <span className="text-sm font-semibold text-slate-800">
+              Hiển thị mục này trên thanh Header
+            </span>
+          </label>
           <details className="my-3" onToggle={event => {
             if (event.currentTarget.open) void loadCategories().catch(cause => setError(cause.message));
           }}>
