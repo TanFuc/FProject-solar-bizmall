@@ -14524,9 +14524,11 @@ select {
 }
 
 .solar-word-fullwidth img {
+  display: block;
   width: 100%;
   height: auto;
   border-radius: 8px;
+  background: #f4f7fb;
 }
 
 .solar-word-fullwidth figcaption {

@@ -109,6 +109,8 @@ function readNode(value: unknown, depth: number): RichNode | undefined {
   if (type === 'image') {
     const src = mediaSource(attrs.src);
     if (!src) return;
+    const width = typeof attrs.width === 'number' && Number.isFinite(attrs.width) && attrs.width > 0 ? Math.round(attrs.width) : undefined;
+    const height = typeof attrs.height === 'number' && Number.isFinite(attrs.height) && attrs.height > 0 ? Math.round(attrs.height) : undefined;
     return { type, attrs: {
       src,
       alt: typeof attrs.alt === 'string' ? attrs.alt : '',
@@ -117,6 +119,7 @@ function readNode(value: unknown, depth: number): RichNode | undefined {
       mediaId: typeof attrs.mediaId === 'string' ? attrs.mediaId : null,
       placement: imagePlacement(attrs.placement),
       widthPercent: imageWidth(attrs.widthPercent),
+      ...(width && height ? { width, height } : {}),
     } };
   }
   if (type === 'video') {

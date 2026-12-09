@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { ArrowUp } from 'lucide-react';
+
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 const REVEAL_SELECTORS = [
   '.solar-home > section',
@@ -56,9 +58,9 @@ export function SiteMotionOrchestrator() {
     };
   }, []);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (typeof window === 'undefined') return;
-    // Always jump to top of page when changing routes (unless navigating directly to an explicit in-page hash)
+    // Always jump to top of page synchronously before paint when changing routes (unless navigating to an explicit in-page hash)
     if (window.location.hash) return;
     const forceTop = () => {
       window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });

@@ -57,9 +57,16 @@ export default async function AboutPage() {
         {hasAnyDoc && !hasEmbeddedH1 && (
           <h1 className="sr-only">{visuals.page.title || ui('Giới thiệu BM SOLAR', 'About BM SOLAR')}</h1>
         )}
-        {brandStoryDoc && <RichDocument value={brandStoryDoc} className="solar-word-fullwidth" />}
-        {docBlocks.map((block) => (
-          <RichDocument key={block.id} value={block.data.document} className="solar-word-fullwidth" />
+        {brandStoryDoc && (
+          <RichDocument value={brandStoryDoc} className="solar-word-fullwidth" prioritizeFirstImage />
+        )}
+        {docBlocks.map((block, index) => (
+          <RichDocument
+            key={block.id}
+            value={block.data.document}
+            className="solar-word-fullwidth"
+            prioritizeFirstImage={!brandStoryDoc && index === 0}
+          />
         ))}
         {!hasAnyDoc && (
           <div className="solar-word-fullwidth">

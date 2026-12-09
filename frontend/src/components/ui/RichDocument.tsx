@@ -1,8 +1,13 @@
 import { Fragment, type ReactNode } from 'react';
 import { documentTextStyle, hasDocumentContent, imagePlacement, imageWidth, mediaSource, readDocument, safeLink, textAlign, videoEmbedUrl, type RichNode } from '@/lib/api/content-body';
 
-function render(node: RichNode): ReactNode {
-  const children = node.content?.map((child, index) => <Fragment key={index}>{render(child)}</Fragment>);
+interface RenderState {
+  prioritizeFirstImage: boolean;
+  imageCount: number;
+}
+
+function render(node: RichNode, state: RenderState): ReactNode {
+  const children = node.content?.map((child, index) => <Fragment key={index}>{render(child, state)}</Fragment>);
   const style = { textAlign: textAlign(node.attrs?.textAlign) } as const;
   switch (node.type) {
     case 'doc': return children;
@@ -41,8 +46,21 @@ function render(node: RichNode): ReactNode {
       if (!src) return null;
       const alt = typeof node.attrs?.alt === 'string' ? node.attrs.alt : '';
       const caption = typeof node.attrs?.caption === 'string' ? node.attrs.caption : '';
+      const width = typeof node.attrs?.width === 'number' && node.attrs.width > 0 ? node.attrs.width : undefined;
+      const height = typeof node.attrs?.height === 'number' && node.attrs.height > 0 ? node.attrs.height : undefined;
+      const isPriority = state.prioritizeFirstImage && state.imageCount === 0;
+      state.imageCount += 1;
       return <figure data-placement={imagePlacement(node.attrs?.placement)} style={{ width: imageWidth(node.attrs?.widthPercent) + '%' }}>
-        <img src={src} alt={alt} loading="lazy" decoding="async" />
+        <img
+          src={src}
+          alt={alt}
+          width={width}
+          height={height}
+          style={width && height ? { aspectRatio: `${width} / ${height}` } : undefined}
+          loading={isPriority ? 'eager' : 'lazy'}
+          fetchPriority={isPriority ? 'high' : undefined}
+          decoding={isPriority ? 'sync' : 'async'}
+        />
         {caption && <figcaption>{caption}</figcaption>}
       </figure>;
     }
@@ -78,8 +96,17 @@ function render(node: RichNode): ReactNode {
   }
 }
 
-export function RichDocument({ value, className = '' }: { value: unknown; className?: string }) {
+export function RichDocument({
+  value,
+  className = '',
+  prioritizeFirstImage = false,
+}: {
+  value: unknown;
+  className?: string;
+  prioritizeFirstImage?: boolean;
+}) {
   const document = readDocument(value);
   if (!hasDocumentContent(document)) return null;
-  return <div className={'solar-document ' + className}>{render(document)}</div>;
+  const state: RenderState = { prioritizeFirstImage, imageCount: 0 };
+  return <div className={'solar-document ' + className}>{render(document, state)}</div>;
 }

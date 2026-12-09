@@ -8,16 +8,17 @@ import (
 )
 
 func ResolveRichContent(db *gorm.DB, cfg *config.Config, stored string) (string, error) {
-	urls := make(map[string]string)
-	return richcontent.Process(stored, func(id string) (string, error) {
-		if url, ok := urls[id]; ok {
-			return url, nil
+	resolved := make(map[string]richcontent.ResolvedMedia)
+	return richcontent.ProcessWithMedia(stored, func(id string) (richcontent.ResolvedMedia, error) {
+		if item, ok := resolved[id]; ok {
+			return item, nil
 		}
-		url, err := ResolvePublicURL(db, cfg, id)
+		url, width, height, err := ResolvePublicAsset(db, cfg, id)
 		if err != nil {
-			return "", err
+			return richcontent.ResolvedMedia{}, err
 		}
-		urls[id] = url
-		return url, nil
+		item := richcontent.ResolvedMedia{URL: url, Width: width, Height: height}
+		resolved[id] = item
+		return item, nil
 	})
 }

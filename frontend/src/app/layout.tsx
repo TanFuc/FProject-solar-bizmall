@@ -123,6 +123,12 @@ export default async function RootLayout({
   return (
     <html lang={language}>
       <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "if('scrollRestoration' in history){history.scrollRestoration='manual';}if(!location.hash){window.scrollTo(0,0);}",
+          }}
+        />
         <JsonLd data={[orgSchema, webSiteSchema]} />
       </head>
       <body id="top" className="solar-site min-h-screen flex flex-col bg-surface-white text-ink antialiased">

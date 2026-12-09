@@ -27,7 +27,16 @@ type attrs struct {
 	MediaID      string  `json:"mediaId,omitempty"`
 	Placement    string  `json:"placement,omitempty"`
 	WidthPercent float64 `json:"widthPercent,omitempty"`
+	Width        int     `json:"width,omitempty"`
+	Height       int     `json:"height,omitempty"`
 	Href         string  `json:"href,omitempty"`
+}
+
+// ResolvedMedia holds the public URL and optional natural dimensions of a media asset.
+type ResolvedMedia struct {
+	URL    string
+	Width  int
+	Height int
 }
 
 type mark struct {
@@ -67,7 +76,7 @@ func allowedURL(value string, link bool) bool {
 	}
 }
 
-func (n *node) walk(depth int, remaining *int, resolve func(string) (string, error)) error {
+func (n *node) walk(depth int, remaining *int, resolve func(string) (ResolvedMedia, error)) error {
 	*remaining--
 	if depth > 32 || *remaining < 0 {
 		return errors.New("document nesting or block count exceeds the limit")
@@ -79,12 +88,16 @@ func (n *node) walk(depth int, remaining *int, resolve func(string) (string, err
 			return fmt.Errorf("document contains an invalid %s URL", n.Type)
 		}
 		if n.Attrs.MediaID != "" && resolve != nil {
-			publicURL, err := resolve(n.Attrs.MediaID)
+			resolved, err := resolve(n.Attrs.MediaID)
 			if err != nil {
 				return fmt.Errorf("resolve document %s: %w", n.Type, err)
 			}
-			if publicURL != "" {
-				n.Attrs.Src = publicURL
+			if resolved.URL != "" {
+				n.Attrs.Src = resolved.URL
+			}
+			if n.Type == "image" && resolved.Width > 0 && resolved.Height > 0 {
+				n.Attrs.Width = resolved.Width
+				n.Attrs.Height = resolved.Height
 			}
 		}
 	default:
@@ -112,6 +125,17 @@ func (n *node) walk(depth int, remaining *int, resolve func(string) (string, err
 // Process handles the document format and preserves older plain-text and JSON records.
 // Wrapper properties store legacy facts alongside the editable document.
 func Process(value string, resolve func(string) (string, error)) (string, error) {
+	if resolve == nil {
+		return ProcessWithMedia(value, nil)
+	}
+	return ProcessWithMedia(value, func(id string) (ResolvedMedia, error) {
+		u, err := resolve(id)
+		return ResolvedMedia{URL: u}, err
+	})
+}
+
+// ProcessWithMedia resolves media URLs and enriches image nodes with natural width/height to eliminate CLS.
+func ProcessWithMedia(value string, resolve func(string) (ResolvedMedia, error)) (string, error) {
 	if len(value) > maxDocumentBytes {
 		return "", errors.New("document exceeds 768 KiB")
 	}
