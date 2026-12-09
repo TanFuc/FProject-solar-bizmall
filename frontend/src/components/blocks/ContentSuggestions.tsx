@@ -1,12 +1,31 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
-import { ArrowUpRight, BookOpen, Building2, Package, Sun } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, BookOpen, Building2, Package, Sun } from 'lucide-react';
 import { getArticles, getProducts, getProjects, getSolutions } from '@/lib/api/client';
 import { getCurrentContentLocale } from '@/lib/api/localized-page';
 import { mediaSource } from '@/lib/api/content-body';
+import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
+import type { ProductCard } from '@/types/bmsolar-api';
 
 type Kind = 'products' | 'projects' | 'news' | 'solutions';
-type Card = { kind: Kind; href: string; title: string; image?: string; group?: string };
+type Card = {
+  kind: Kind;
+  href: string;
+  title: string;
+  image?: string;
+  group?: string;
+  brandName?: string;
+  categoryName?: string;
+  sku?: string;
+  summary?: string;
+  metaLabel?: string;
+  priceMin?: number | null;
+  priceMax?: number | null;
+  originalPrice?: number | null;
+  salePrice?: number | null;
+  discountPercent?: number | null;
+  priceEstimate?: string | null;
+};
 
 const kinds: Kind[] = ['products', 'news', 'solutions'];
 const details = {
@@ -25,25 +44,62 @@ interface Props {
   layout?: 'grid' | 'sidebar';
 }
 
+function mapProductCard(row: ProductCard): Card {
+  return {
+    kind: 'products',
+    href: details.products.path + '/' + row.slug,
+    title: row.name,
+    image: row.coverMediaUrl,
+    group: row.category?.slug,
+    brandName: row.brand?.name || row.brandName,
+    categoryName: row.category?.name,
+    sku: row.sku,
+    summary: row.summary,
+    priceMin: row.priceMin,
+    priceMax: row.priceMax,
+    originalPrice: row.originalPrice,
+    salePrice: row.salePrice,
+    discountPercent: row.discountPercent,
+    priceEstimate: row.priceEstimate,
+  };
+}
+
 async function SuggestedContent({ kind, slug, group, preferredSlugs, limit = 3, layout = 'grid' }: Props) {
   const maxItems = Math.max(1, limit);
   const locale = await getCurrentContentLocale();
   const english = locale === 'en-US';
   const current = kind ? details[kind].path + (slug ? '/' + slug : '') : undefined;
-  const path = (type: Kind, slug: string) => details[type].path + '/' + slug;
+  const path = (type: Kind, itemSlug: string) => details[type].path + '/' + itemSlug;
   const priority = kind ? [kind, ...kinds.filter(type => type !== kind)] : ['solutions', 'news', 'products'] as Kind[];
   const load: Record<Kind, () => Promise<Card[]>> = {
-    products: async () => (await getProducts({ pageSize: Math.max(8, maxItems + 3), locale, category: kind === 'products' ? group : undefined })).data.map(row => ({
-      kind: 'products', href: path('products', row.slug), title: row.name, image: row.coverMediaUrl, group: row.category?.slug,
-    })),
+    products: async () =>
+      (await getProducts({ pageSize: Math.max(8, maxItems + 3), locale, category: kind === 'products' ? group : undefined }))
+        .data.map(mapProductCard),
     projects: async () => (await getProjects({ pageSize: Math.max(6, maxItems + 2), locale, type: kind === 'projects' ? group : undefined })).data.map(row => ({
-      kind: 'projects', href: path('projects', row.slug), title: row.title, image: row.coverMediaUrl, group: row.projectType?.slug,
+      kind: 'projects',
+      href: path('projects', row.slug),
+      title: row.title,
+      image: row.coverMediaUrl,
+      group: row.projectType?.slug,
+      summary: row.summary,
+      metaLabel: row.projectType?.name || row.province?.name,
     })),
     news: async () => (await getArticles({ pageSize: Math.max(6, maxItems + 2), locale })).data.map(row => ({
-      kind: 'news', href: path('news', row.slug), title: row.title, image: row.coverMediaUrl, group: row.category,
+      kind: 'news',
+      href: path('news', row.slug),
+      title: row.title,
+      image: row.coverMediaUrl,
+      group: row.category,
+      summary: row.excerpt,
+      metaLabel: row.category,
     })),
     solutions: async () => (await getSolutions(locale, true)).map(row => ({
-      kind: 'solutions', href: path('solutions', row.slug), title: row.title, image: row.heroImage,
+      kind: 'solutions',
+      href: path('solutions', row.slug),
+      title: row.title,
+      image: row.heroImage,
+      summary: row.subtitle || row.overview,
+      metaLabel: row.capacityRange,
     })),
   };
   const cards = new Map<string, Card>();
@@ -58,9 +114,7 @@ async function SuggestedContent({ kind, slug, group, preferredSlugs, limit = 3, 
     related.sort((a, b) => Number(b.group === group) - Number(a.group === group));
     add(related, preferredSlugs?.length ? Math.max(2, maxItems - 1) : maxItems);
     if (kind === 'products' && cards.size < maxItems) {
-      const moreProducts = (await getProducts({ pageSize: maxItems + 4, locale })).data.map(row => ({
-        kind: 'products' as const, href: path('products', row.slug), title: row.name, image: row.coverMediaUrl, group: row.category?.slug,
-      }));
+      const moreProducts = (await getProducts({ pageSize: maxItems + 4, locale })).data.map(mapProductCard);
       add(moreProducts, maxItems);
     }
   }
@@ -68,8 +122,8 @@ async function SuggestedContent({ kind, slug, group, preferredSlugs, limit = 3, 
     const otherKinds = priority.filter(type => type !== kind).slice(0, 3);
     const other = await Promise.all(otherKinds.map(type => load[type]()));
     for (const items of other) {
-      items.sort((a, b) => Number(preferredSlugs?.some(slug => b.href.endsWith('/' + slug))) -
-        Number(preferredSlugs?.some(slug => a.href.endsWith('/' + slug))));
+      items.sort((a, b) => Number(preferredSlugs?.some(s => b.href.endsWith('/' + s))) -
+        Number(preferredSlugs?.some(s => a.href.endsWith('/' + s))));
     }
     for (let i = 0; i < maxItems && cards.size < maxItems; i++) {
       for (const items of other) add(items.slice(i, i + 1), maxItems);
@@ -92,6 +146,10 @@ async function SuggestedContent({ kind, slug, group, preferredSlugs, limit = 3, 
           {[...cards.values()].slice(0, maxItems).map(card => {
             const { Icon, en, vi } = details[card.kind];
             const image = mediaSource(card.image);
+            const isProduct = card.kind === 'products' && card.href !== details.products.path;
+            const badgeText = isProduct
+              ? (card.brandName || card.categoryName || (english ? en : vi))
+              : (card.metaLabel || (english ? en : vi));
             return (
               <Link
                 key={card.href}
@@ -100,16 +158,36 @@ async function SuggestedContent({ kind, slug, group, preferredSlugs, limit = 3, 
               >
                 <div className="solar-similar-sidebar-thumb">
                   {image ? (
-                    <img src={image} alt="" loading="lazy" decoding="async" />
+                    <img src={image} alt={card.title} loading="lazy" decoding="async" />
                   ) : (
                     <Icon size={22} aria-hidden="true" />
                   )}
                 </div>
                 <div className="solar-similar-sidebar-body">
-                  <span>{english ? en : vi}</span>
+                  <div className="solar-similar-meta-row">
+                    <span className="solar-similar-meta">{badgeText}</span>
+                    {isProduct && card.sku && <span className="solar-similar-sku">{card.sku}</span>}
+                  </div>
                   <h3>{card.title}</h3>
+                  {isProduct && (
+                    <ProductPriceDisplay
+                      priceMin={card.priceMin}
+                      priceMax={card.priceMax}
+                      originalPrice={card.originalPrice}
+                      salePrice={card.salePrice}
+                      discountPercent={card.discountPercent}
+                      fallbackText={card.priceEstimate}
+                      variant="compact"
+                      english={english}
+                      className="mt-1"
+                    />
+                  )}
+                  {card.summary && <p className="solar-similar-summary">{card.summary}</p>}
+                  <span className="solar-similar-cta">
+                    {english ? 'View details' : 'Xem chi tiết'}
+                    <ArrowRight size={12} aria-hidden="true" />
+                  </span>
                 </div>
-                <ArrowUpRight aria-hidden="true" className="solar-similar-sidebar-arrow" />
               </Link>
             );
           })}
@@ -125,16 +203,53 @@ async function SuggestedContent({ kind, slug, group, preferredSlugs, limit = 3, 
         {[...cards.values()].map(card => {
           const { Icon, en, vi } = details[card.kind];
           const image = mediaSource(card.image);
+          const isProduct = card.kind === 'products' && card.href !== details.products.path;
+          const badgeText = isProduct
+            ? (card.brandName || card.categoryName || (english ? en : vi))
+            : (card.metaLabel || (english ? en : vi));
           return <Link key={card.href} href={card.href + (english ? '?lang=en' : '')}
-            className="group flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition-colors hover:border-brand-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary">
-            {image ? <img src={image} alt="" loading="lazy" decoding="async" className="aspect-[16/8] w-full bg-slate-100 object-cover" />
-              : <div className="grid aspect-[16/8] place-items-center bg-blue-50 text-brand-primary"><Icon size={32} aria-hidden="true" /></div>}
-            <div className="flex flex-1 items-start gap-3 p-4">
-              <div className="min-w-0 flex-1">
-                <p className="mb-1 text-xs font-semibold text-brand-primary">{english ? en : vi}</p>
-                <h3 className="break-words text-base font-bold leading-snug text-slate-900">{card.title}</h3>
+            className="solar-suggestion-card group flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition-all hover:-translate-y-0.5 hover:border-brand-primary hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary">
+            {image ? (
+              <div className={isProduct ? 'aspect-[4/3] w-full bg-[#f7faff] border-b border-slate-100 p-3 flex items-center justify-center overflow-hidden' : 'aspect-[16/9] w-full bg-slate-100 overflow-hidden'}>
+                <img
+                  src={image}
+                  alt={card.title}
+                  loading="lazy"
+                  decoding="async"
+                  className={isProduct ? 'h-full w-full object-contain transition-transform duration-300 group-hover:scale-105' : 'h-full w-full object-cover transition-transform duration-300 group-hover:scale-105'}
+                />
               </div>
-              <ArrowUpRight aria-hidden="true" className="mt-1 size-4 shrink-0 text-brand-primary" />
+            ) : (
+              <div className="grid aspect-[4/3] place-items-center bg-blue-50 text-brand-primary"><Icon size={32} aria-hidden="true" /></div>
+            )}
+            <div className="flex flex-1 flex-col gap-1.5 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-1.5">
+                <span className="text-[11px] font-bold uppercase tracking-wide text-[#ff6b19]">{badgeText}</span>
+                {isProduct && card.sku && (
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">{card.sku}</span>
+                )}
+              </div>
+              <h3 className="line-clamp-2 break-words text-[15px] font-bold leading-snug text-[#0d2e63] group-hover:text-[#0d4ea6]">{card.title}</h3>
+              {isProduct && (
+                <ProductPriceDisplay
+                  priceMin={card.priceMin}
+                  priceMax={card.priceMax}
+                  originalPrice={card.originalPrice}
+                  salePrice={card.salePrice}
+                  discountPercent={card.discountPercent}
+                  fallbackText={card.priceEstimate}
+                  variant="card"
+                  english={english}
+                  className="mt-0.5"
+                />
+              )}
+              {card.summary && (
+                <p className="line-clamp-2 text-xs leading-relaxed text-slate-500">{card.summary}</p>
+              )}
+              <div className="mt-auto flex items-center justify-between pt-2 text-xs font-bold text-[#0d4ea6] group-hover:text-[#ff6b19]">
+                <span>{english ? 'View details' : 'Xem chi tiết'}</span>
+                <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+              </div>
             </div>
           </Link>;
         })}
