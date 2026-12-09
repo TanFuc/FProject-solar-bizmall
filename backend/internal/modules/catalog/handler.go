@@ -252,7 +252,7 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 		Preload("Category").
 		Preload("Brand").
 		Preload("Audiences.Audience").
-		Where("status = 'published'")
+		Where("status = 'published' AND (brand_id IS NULL OR brand_id IN (SELECT id FROM brands WHERE is_active = ?))", true)
 
 	if categorySlug != "" {
 		catSlugs := []string{categorySlug}
@@ -266,7 +266,7 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if brandSlug != "" {
-		dbQuery = dbQuery.Where("brand_id IN (SELECT id FROM brands WHERE slug = ?)", brandSlug)
+		dbQuery = dbQuery.Where("brand_id IN (SELECT id FROM brands WHERE slug = ? AND is_active = ?)", brandSlug, true)
 	}
 
 	if audienceCode != "" {
@@ -366,7 +366,7 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 	var activeCats []models.ProductCategory
 	h.db.Where("status = 'published'").Find(&activeCats)
 	var activeBrands []models.Brand
-	h.db.Find(&activeBrands)
+	h.db.Where("is_active = ?", true).Order("show_on_home desc, home_priority asc, name asc").Find(&activeBrands)
 	var activeAudiences []models.Audience
 	h.db.Where("enabled = true").Find(&activeAudiences)
 
@@ -396,6 +396,10 @@ func (h *Handler) GetPublicProductDetail(w http.ResponseWriter, r *http.Request)
 		Where("slug = ? AND status = 'published'", productSlug).
 		First(&prod).Error; err != nil {
 		errors.WriteJSON(w, r, errors.NotFound("Product not found or unpublished"))
+		return
+	}
+	if prod.Brand != nil && !prod.Brand.IsActive {
+		errors.WriteJSON(w, r, errors.NotFound("Product not found or brand is hidden"))
 		return
 	}
 
@@ -662,9 +666,25 @@ func (h *Handler) AdminDeleteCategory(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) AdminListBrands(w http.ResponseWriter, r *http.Request) {
 	var brands []models.Brand
-	h.db.Order("show_on_home desc, home_priority asc, name asc").Find(&brands)
+	h.db.Order("is_active desc, show_on_home desc, home_priority asc, name asc").Find(&brands)
+
+	type brandCountRow struct {
+		BrandID string
+		Count   int64
+	}
+	var countRows []brandCountRow
+	h.db.Model(&models.Product{}).
+		Select("brand_id, COUNT(*) as count").
+		Where("brand_id IS NOT NULL AND brand_id != ''").
+		Group("brand_id").
+		Scan(&countRows)
+	countMap := make(map[string]int64, len(countRows))
+	for _, row := range countRows {
+		countMap[row.BrandID] = row.Count
+	}
 
 	for i := range brands {
+		brands[i].ProductCount = countMap[brands[i].ID]
 		if (brands[i].LogoURL == nil || strings.TrimSpace(*brands[i].LogoURL) == "") && brands[i].LogoMediaID != nil {
 			if resolved, err := media.ResolvePublicURL(h.db, h.cfg, *brands[i].LogoMediaID); err == nil && resolved != "" {
 				brands[i].LogoURL = &resolved
@@ -677,10 +697,19 @@ func (h *Handler) AdminListBrands(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) AdminCreateBrand(w http.ResponseWriter, r *http.Request) {
-	var b models.Brand
-	if err := json.NewDecoder(r.Body).Decode(&b); err != nil {
+	var payload struct {
+		models.Brand
+		IsActive *bool `json:"isActive"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_JSON", "Malformed body"))
 		return
+	}
+	b := payload.Brand
+	if payload.IsActive == nil {
+		b.IsActive = true
+	} else {
+		b.IsActive = *payload.IsActive
 	}
 	enBrandTitle := ""
 	if b.English != nil {
@@ -1253,7 +1282,7 @@ type BrandPublicDTO struct {
 func (h *Handler) GetPublicBrands(w http.ResponseWriter, r *http.Request) {
 	locale := r.URL.Query().Get("locale")
 	categorySlug := strings.TrimSpace(r.URL.Query().Get("category"))
-	query := h.db.Model(&models.Brand{})
+	query := h.db.Model(&models.Brand{}).Where("brands.is_active = ?", true)
 	if categorySlug != "" {
 		published := h.db.Model(&models.Product{}).Select("brand_id").
 			Joins("JOIN product_categories ON product_categories.id = products.category_id").

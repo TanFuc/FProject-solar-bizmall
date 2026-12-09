@@ -2,11 +2,14 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   Award,
   CheckCircle2,
   AlertCircle,
+  Eye,
+  EyeOff,
   FolderTree,
   Package,
   Plus,
@@ -20,6 +23,7 @@ import {
 import { ImageUploadField } from './ImageUploadField';
 import { BrandLogoBadge } from '@/components/ui/BrandLogoBadge';
 import { AdminDataToolbar } from './AdminDataToolbar';
+import { AdminPaginationBar, useAdminPagination } from './AdminPaginationBar';
 import { AdminStatusVaultTabs, type AdminPublishVaultMode } from './AdminStatusVaultTabs';
 import { AdminLocaleTabs, type AdminEditLocale } from './AdminContentLanguages';
 import { generateVietnameseSlug } from '@/lib/admin/data-io';
@@ -29,6 +33,8 @@ import type { EnglishContent } from '@/types/bmsolar-api';
 interface Props {
   getToken: () => Promise<string | null>;
   initialMode?: 'categories' | 'brands' | 'packages';
+  embedded?: boolean;
+  onChanged?: () => void | Promise<void>;
 }
 
 interface AdminCategory {
@@ -55,9 +61,11 @@ interface AdminBrand {
   revenue: string;
   markets: string;
   isEuropean: boolean;
+  isActive?: boolean;
   showOnHome?: boolean;
   homePriority?: number;
   homeProductLimit?: number;
+  productCount?: number;
   description?: string | null;
   english?: EnglishContent | null;
 }
@@ -72,8 +80,16 @@ const BILL_TIER_OPTIONS = [
   { key: '10-20-trieu', label: '10 - 20 triệu' },
 ];
 
-export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Props) {
+export function BrandAndPackageManager({
+  getToken,
+  initialMode = 'brands',
+  embedded = false,
+  onChanged,
+}: Props) {
   const [mode, setMode] = useState<'categories' | 'brands' | 'packages'>(initialMode);
+  useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode]);
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -91,6 +107,7 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
   const [brandLocale, setBrandLocale] = useState<AdminEditLocale>('vi');
   const [brandSearch, setBrandSearch] = useState('');
   const [brandPriorityFilter, setBrandPriorityFilter] = useState<'all' | 'priority' | 'normal'>('all');
+  const [brandVisibilityFilter, setBrandVisibilityFilter] = useState<'all' | 'active' | 'hidden'>('all');
   const [selectedBrandIds, setSelectedBrandIds] = useState<string[]>([]);
 
   // Turnkey packages state
@@ -129,6 +146,8 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
     });
   }, [categories, categorySearch, categoryStatusFilter]);
 
+  const isBrandActive = (brand: AdminBrand) => brand.isActive !== false;
+
   const filteredBrands = useMemo(() => {
     const q = brandSearch.trim().toLowerCase();
     return brands
@@ -142,9 +161,17 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
           brandPriorityFilter === 'all' ||
           (brandPriorityFilter === 'priority' && Boolean(b.showOnHome)) ||
           (brandPriorityFilter === 'normal' && !b.showOnHome);
-        return matchSearch && matchPriority;
+        const active = isBrandActive(b);
+        const matchVisibility =
+          brandVisibilityFilter === 'all' ||
+          (brandVisibilityFilter === 'active' && active) ||
+          (brandVisibilityFilter === 'hidden' && !active);
+        return matchSearch && matchPriority && matchVisibility;
       })
       .sort((a, b) => {
+        const aActive = isBrandActive(a) ? 0 : 1;
+        const bActive = isBrandActive(b) ? 0 : 1;
+        if (aActive !== bActive) return aActive - bActive;
         const aHome = a.showOnHome ? 0 : 1;
         const bHome = b.showOnHome ? 0 : 1;
         if (aHome !== bHome) return aHome - bHome;
@@ -154,10 +181,18 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
         }
         return a.name.localeCompare(b.name);
       });
-  }, [brands, brandSearch, brandPriorityFilter]);
+  }, [brands, brandSearch, brandPriorityFilter, brandVisibilityFilter]);
 
   const prioritizedBrandsCount = useMemo(
     () => brands.filter((b) => b.showOnHome).length,
+    [brands]
+  );
+  const activeBrandsCount = useMemo(
+    () => brands.filter((b) => b.isActive !== false).length,
+    [brands]
+  );
+  const hiddenBrandsCount = useMemo(
+    () => brands.filter((b) => b.isActive === false).length,
     [brands]
   );
 
@@ -184,6 +219,10 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
       return matchSearch && matchTier && matchType && matchStatus;
     });
   }, [packages, pkgSearch, pkgTierFilter, pkgTypeFilter, pkgStatusFilter]);
+
+  const catPagination = useAdminPagination(filteredCategories, 12);
+  const brandPagination = useAdminPagination(filteredBrands, 12);
+  const pkgPagination = useAdminPagination(filteredPackages, 12);
 
   const requireToken = useCallback(async () => {
     const token = await getToken();
@@ -343,12 +382,60 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
       revenue: '',
       markets: 'Toàn cầu',
       isEuropean: false,
+      isActive: true,
       showOnHome: false,
       homePriority: 10,
       homeProductLimit: 4,
       description: '',
       english: null,
     });
+  };
+
+  const toggleBrandActive = async (brand: AdminBrand) => {
+    const currentlyActive = brand.isActive !== false;
+    const nextActive = !currentlyActive;
+    if (!nextActive) {
+      const countText =
+        typeof brand.productCount === 'number' && brand.productCount > 0
+          ? ` (đang có ${brand.productCount} sản phẩm)`
+          : '';
+      const ok = window.confirm(
+        `⚠️ CẢNH BÁO ẨN THƯƠNG HIỆU:\n\nKhi ẩn thương hiệu "${brand.name}"${countText}, toàn bộ sản phẩm thuộc thương hiệu này cũng sẽ TỰ ĐỘNG BỊ ẨN khỏi trang /san-pham, trang chủ và toàn bộ website công khai cho đến khi bật hiển thị lại.\n\nBạn có chắc chắn muốn ẩn thương hiệu này?`
+      );
+      if (!ok) return;
+    }
+
+    const updatedPayload: AdminBrand = {
+      ...brand,
+      isActive: nextActive,
+    };
+    setBrands((prev) => prev.map((b) => (b.id === brand.id ? updatedPayload : b)));
+    if (editingBrand?.id === brand.id) {
+      setEditingBrand(updatedPayload);
+    }
+
+    try {
+      const res = await authFetch(`/api/v1/admin/brands/${brand.id}`, {
+        method: 'PUT',
+        body: JSON.stringify(updatedPayload),
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => null);
+        setNotice({ type: 'err', text: json?.error?.message || 'Không thể đổi trạng thái hiển thị thương hiệu.' });
+        await loadAll();
+        return;
+      }
+      setNotice({
+        type: 'ok',
+        text: nextActive
+          ? `Đã bật hiển thị thương hiệu "${brand.name}" và các sản phẩm thuộc hãng trên website.`
+          : `Đã ẩn thương hiệu "${brand.name}" — toàn bộ sản phẩm thuộc hãng này cũng đã được ẩn khỏi website công khai.`,
+      });
+      notifyTaxonomyChanged();
+      await onChanged?.();
+    } catch {
+      await loadAll();
+    }
   };
 
   const saveBrand = async () => {
@@ -378,6 +465,7 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
       setNotice({ type: 'ok', text: isNew ? 'Đã thêm thương hiệu mới.' : 'Đã cập nhật thương hiệu.' });
       await loadAll();
       notifyTaxonomyChanged();
+      await onChanged?.();
     } finally {
       setBusy(false);
     }
@@ -592,6 +680,7 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
   return (
     <div className="space-y-5">
       {/* Switcher Header */}
+      {!embedded ? (
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-5 rounded-2xl border border-slate-200">
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -657,6 +746,39 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
           </button>
         </div>
       </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-white px-4 py-3 rounded-2xl border border-slate-200">
+          <p className="text-xs font-bold text-slate-600">
+            {mode === 'brands'
+              ? `Quản lý ${brands.length} thương hiệu (${activeBrandsCount} đang hiển thị · ${hiddenBrandsCount} đang ẩn · ${prioritizedBrandsCount} ưu tiên Trang Chủ)`
+              : mode === 'categories'
+                ? `Quản lý ${categories.length} danh mục thiết bị`
+                : `Quản lý ${packages.length} gói trọn gói`}
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={loadAll}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
+            >
+              <RefreshCw size={14} />
+              Làm mới
+            </button>
+            <button
+              type="button"
+              onClick={mode === 'categories' ? startNewCategory : mode === 'brands' ? startNewBrand : startNewPkg}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0d2e63] hover:bg-[#0d4ea6] text-white text-xs font-bold"
+            >
+              <Plus size={15} />
+              {mode === 'categories'
+                ? 'Thêm danh mục'
+                : mode === 'brands'
+                  ? 'Thêm thương hiệu'
+                  : 'Thêm gói trọn gói'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {notice && (
         <div
@@ -689,6 +811,7 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
             entityLabel="Danh mục sản phẩm"
             getToken={requireToken}
             allIds={filteredCategories.map((c) => c.id)}
+            pageIds={catPagination.paginatedItems.map((c) => c.id)}
             selectedIds={selectedCategoryIds}
             onSelectionChange={setSelectedCategoryIds}
             bulkActions={[
@@ -705,6 +828,7 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
               if (msg) setNotice({ type: 'ok', text: msg });
               await loadAll();
               notifyTaxonomyChanged();
+              await onChanged?.();
             }}
           />
 
@@ -733,7 +857,7 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
               </div>
 
               <div className="divide-y divide-slate-100 max-h-[620px] overflow-y-auto">
-                {filteredCategories.map((cat) => {
+                {catPagination.paginatedItems.map((cat) => {
                   const isActive = editingCategory?.id === cat.id;
                   return (
                     <div
@@ -799,6 +923,19 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                 {filteredCategories.length === 0 && (
                   <p className="p-8 text-center text-xs text-slate-500">Chưa có danh mục phù hợp.</p>
                 )}
+              </div>
+              <div className="p-2.5 border-t border-slate-100 bg-slate-50/50">
+                <AdminPaginationBar
+                  page={catPagination.page}
+                  totalPages={catPagination.totalPages}
+                  totalItems={catPagination.totalItems}
+                  pageSize={catPagination.pageSize}
+                  startIndex={catPagination.startIndex}
+                  endIndex={catPagination.endIndex}
+                  itemLabel="danh mục"
+                  onPageChange={catPagination.setPage}
+                  onPageSizeChange={catPagination.setPageSize}
+                />
               </div>
             </div>
 
@@ -1002,60 +1139,94 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
         </div>
       ) : mode === 'brands' ? (
         <div className="space-y-4">
+          <div className="flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-xs text-amber-900">
+            <AlertTriangle size={16} className="shrink-0 text-amber-600 mt-0.5" />
+            <div>
+              <strong className="font-extrabold">Lưu ý quan trọng về hiển thị Thương hiệu (/san-pham &amp; Trang Chủ):</strong>{' '}
+              Khi bạn <strong>Ẩn</strong> một thương hiệu, <strong>toàn bộ sản phẩm thuộc thương hiệu đó cũng sẽ tự động bị ẩn</strong> khỏi trang{' '}
+              <code className="px-1 py-0.5 rounded bg-amber-100 text-[11px] font-bold">/san-pham</code>, trang chủ và toàn bộ website công khai cho đến khi bật hiển thị lại.
+            </div>
+          </div>
+
           <AdminDataToolbar
             entity="brands"
             entityLabel="Thương hiệu"
             getToken={requireToken}
             allIds={filteredBrands.map((b) => b.id)}
+            pageIds={brandPagination.paginatedItems.map((b) => b.id)}
             selectedIds={selectedBrandIds}
             onSelectionChange={setSelectedBrandIds}
             bulkActions={[
+              { action: 'activate', label: 'Hiện thương hiệu', tone: 'success' },
+              {
+                action: 'deactivate',
+                label: 'Ẩn thương hiệu',
+                tone: 'warning',
+                confirmMessage:
+                  '⚠️ CẢNH BÁO: Ẩn {count} thương hiệu đã chọn sẽ ĐỒNG THỜI ẨN toàn bộ sản phẩm thuộc các thương hiệu này khỏi trang /san-pham, trang chủ và toàn bộ website công khai. Bạn có chắc muốn tiếp tục?',
+              },
               { action: 'set_home_priority', label: 'Ưu tiên trang chủ', tone: 'primary' },
               { action: 'unset_home_priority', label: 'Bỏ ưu tiên trang chủ', tone: 'neutral' },
               {
                 action: 'delete',
-                label: 'Xóa đã chọn',
+                label: 'Xóa đã chọn (0 SP)',
                 tone: 'danger',
-                confirmMessage: 'Bạn có chắc muốn xóa {count} thương hiệu đã chọn?',
+                confirmMessage: 'Bạn có chắc muốn xóa {count} thương hiệu đã chọn (chỉ xóa được hãng không có sản phẩm)?',
               },
             ]}
             onCompleted={async (msg) => {
               if (msg) setNotice({ type: 'ok', text: msg });
               await loadAll();
+              notifyTaxonomyChanged();
+              await onChanged?.();
             }}
           />
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Brand List */}
           <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative flex-1 min-w-[160px]">
+            <div className="space-y-2">
+              <div className="relative">
                 <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="search"
                   value={brandSearch}
                   onChange={(e) => setBrandSearch(e.target.value)}
-                  placeholder="Tìm tên hãng, xuất xứ..."
+                  placeholder="Tìm tên hãng, slug, xuất xứ..."
                   className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-[#0d4ea6]/30"
                 />
               </div>
-              <select
-                value={brandPriorityFilter}
-                onChange={(e) => setBrandPriorityFilter(e.target.value as 'all' | 'priority' | 'normal')}
-                className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white font-semibold text-slate-700"
-              >
-                <option value="all">Tất cả ({brands.length})</option>
-                <option value="priority">Ưu tiên trang chủ ({prioritizedBrandsCount})</option>
-                <option value="normal">Chưa ưu tiên ({brands.length - prioritizedBrandsCount})</option>
-              </select>
+              <div className="grid grid-cols-2 gap-2">
+                <select
+                  value={brandVisibilityFilter}
+                  onChange={(e) => setBrandVisibilityFilter(e.target.value as 'all' | 'active' | 'hidden')}
+                  aria-label="Lọc theo trạng thái hiển thị"
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white font-semibold text-slate-700"
+                >
+                  <option value="all">Mọi trạng thái ({brands.length})</option>
+                  <option value="active">Đang hiển thị ({activeBrandsCount})</option>
+                  <option value="hidden">Đang ẩn ({hiddenBrandsCount})</option>
+                </select>
+                <select
+                  value={brandPriorityFilter}
+                  onChange={(e) => setBrandPriorityFilter(e.target.value as 'all' | 'priority' | 'normal')}
+                  aria-label="Lọc theo ưu tiên trang chủ"
+                  className="px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white font-semibold text-slate-700"
+                >
+                  <option value="all">Mọi mức ưu tiên</option>
+                  <option value="priority">Ưu tiên trang chủ ({prioritizedBrandsCount})</option>
+                  <option value="normal">Chưa ưu tiên ({brands.length - prioritizedBrandsCount})</option>
+                </select>
+              </div>
             </div>
 
             <p className="text-[11px] text-slate-500">
-              Bấm <strong className="text-[#d94e07]">★</strong> để ghim thương hiệu &amp; sản phẩm lên <strong>Trang Chủ</strong>, dùng số thứ tự hoặc <strong>↑ / ↓</strong> để sắp xếp vị trí hiển thị.
+              Bấm <strong className="text-[#d94e07]">★</strong> để ghim lên <strong>Trang Chủ</strong>, bấm biểu tượng <strong>mắt</strong> để Ẩn/Hiện thương hiệu trên <code>/san-pham</code>.
             </p>
 
             <div className="divide-y divide-slate-100 max-h-[620px] overflow-y-auto">
-            {filteredBrands.map((brand) => {
+            {brandPagination.paginatedItems.map((brand) => {
+              const active = brand.isActive !== false;
               const priorityOrderList = brands
                 .filter((b) => b.showOnHome)
                 .sort((a, b) => (a.homePriority ?? 100) - (b.homePriority ?? 100) || a.name.localeCompare(b.name));
@@ -1066,9 +1237,11 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                 className={`flex items-center justify-between gap-2 p-2.5 rounded-xl cursor-pointer transition-colors ${
                   editingBrand?.id === brand.id
                     ? 'bg-[#edf4ff]'
-                    : brand.showOnHome
-                      ? 'bg-orange-50/35 hover:bg-orange-50/70'
-                      : 'hover:bg-slate-50'
+                    : !active
+                      ? 'bg-slate-100/80 opacity-80 hover:bg-slate-100'
+                      : brand.showOnHome
+                        ? 'bg-orange-50/35 hover:bg-orange-50/70'
+                        : 'hover:bg-slate-50'
                 }`}
                 onClick={() => {
                   setBrandLocale('vi');
@@ -1116,6 +1289,11 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <p className="text-xs font-bold text-[#0d2e63] truncate">{brand.name}</p>
+                      {!active && (
+                        <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold">
+                          Đang ẩn
+                        </span>
+                      )}
                       {brand.showOnHome && (
                         <span className="shrink-0 px-1.5 py-0.5 rounded-full bg-orange-100 text-[#d94e07] text-[10px] font-extrabold tabular-nums">
                           #{brand.homePriority ?? 1} · {brand.homeProductLimit || 4} SP
@@ -1123,6 +1301,7 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                       )}
                     </div>
                     <p className="text-[11px] text-slate-500 truncate">
+                      {typeof brand.productCount === 'number' ? `${brand.productCount} SP · ` : ''}
                       {[brand.origin, brand.foundedYear].filter(Boolean).join(' · ') || brand.slug}
                     </p>
                   </div>
@@ -1172,6 +1351,22 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                   )}
                   <button
                     type="button"
+                    onClick={() => void toggleBrandActive(brand)}
+                    className={`p-1.5 rounded-lg transition-colors ${
+                      active
+                        ? 'text-emerald-600 hover:bg-emerald-50'
+                        : 'text-amber-600 bg-amber-50 hover:bg-amber-100'
+                    }`}
+                    title={
+                      active
+                        ? 'Đang hiển thị — bấm để ẨN thương hiệu (sẽ ẩn luôn toàn bộ sản phẩm của hãng)'
+                        : 'Đang ẩn — bấm để HIỂN THỊ lại thương hiệu & sản phẩm'
+                    }
+                  >
+                    {active ? <Eye size={14} /> : <EyeOff size={14} />}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => deleteBrand(brand)}
                     className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
                     title="Xóa thương hiệu"
@@ -1182,7 +1377,22 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
               </div>
               );
             })}
+            {filteredBrands.length === 0 && (
+              <p className="py-8 text-center text-xs text-slate-400">Không tìm thấy thương hiệu phù hợp bộ lọc.</p>
+            )}
             </div>
+
+            <AdminPaginationBar
+              page={brandPagination.page}
+              totalPages={brandPagination.totalPages}
+              totalItems={brandPagination.totalItems}
+              pageSize={brandPagination.pageSize}
+              startIndex={brandPagination.startIndex}
+              endIndex={brandPagination.endIndex}
+              itemLabel="thương hiệu"
+              onPageChange={brandPagination.setPage}
+              onPageSizeChange={brandPagination.setPageSize}
+            />
           </div>
 
           {/* Brand Form */}
@@ -1221,6 +1431,42 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                       className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs"
                     />
                   </div>
+                </div>
+
+                <div
+                  className={`p-3.5 rounded-xl border space-y-2 ${
+                    editingBrand.isActive === false
+                      ? 'border-rose-300 bg-rose-50/80'
+                      : 'border-emerald-200 bg-emerald-50/40'
+                  }`}
+                >
+                  <label className="flex items-center gap-2 text-xs font-extrabold text-slate-900 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={editingBrand.isActive !== false}
+                      onChange={(e) => {
+                        const nextActive = e.target.checked;
+                        if (!nextActive && editingBrand.id) {
+                          const countNote =
+                            typeof editingBrand.productCount === 'number' && editingBrand.productCount > 0
+                              ? ` (${editingBrand.productCount} sản phẩm)`
+                              : '';
+                          const ok = window.confirm(
+                            `⚠️ CẢNH BÁO: Tắt hiển thị thương hiệu "${editingBrand.name}"${countNote} sẽ đồng thời ẨN toàn bộ sản phẩm thuộc thương hiệu này khỏi trang /san-pham, trang chủ và toàn bộ website công khai. Bạn có muốn ẩn không?`
+                          );
+                          if (!ok) return;
+                        }
+                        setEditingBrand({ ...editingBrand, isActive: nextActive });
+                      }}
+                      className="w-4 h-4 accent-emerald-600"
+                    />
+                    Hiển thị thương hiệu trên Website (/san-pham &amp; Trang Chủ)
+                  </label>
+                  <p className={`text-[11px] leading-relaxed ${editingBrand.isActive === false ? 'text-rose-700 font-bold' : 'text-slate-600'}`}>
+                    {editingBrand.isActive === false
+                      ? `⚠️ Thương hiệu này đang ở trạng thái ẨN — toàn bộ ${editingBrand.productCount || 0} sản phẩm thuộc hãng này cũng sẽ bị ẩn khỏi trang /san-pham và toàn bộ website công khai sau khi lưu.`
+                      : 'Lưu ý: Nếu bỏ chọn để ẩn thương hiệu, tất cả sản phẩm thuộc thương hiệu này cũng sẽ tự động ẩn theo trên toàn website.'}
+                  </p>
                 </div>
 
                 <div className="p-3.5 rounded-xl border border-orange-200 bg-orange-50/50 space-y-3">
@@ -1501,6 +1747,7 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
             entityLabel="Gói Trọn Gói"
             getToken={requireToken}
             allIds={filteredPackages.map((p) => p.id)}
+            pageIds={pkgPagination.paginatedItems.map((p) => p.id)}
             selectedIds={selectedPkgIds}
             onSelectionChange={setSelectedPkgIds}
             bulkActions={[
@@ -1557,7 +1804,7 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
             </div>
 
             <div className="divide-y divide-slate-100 max-h-[620px] overflow-y-auto">
-            {filteredPackages.map((pkg) => (
+            {pkgPagination.paginatedItems.map((pkg) => (
               <div
                 key={pkg.id}
                 onClick={() => openPkg(pkg)}
@@ -1610,7 +1857,22 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                 </button>
               </div>
             ))}
+            {filteredPackages.length === 0 && (
+              <p className="py-8 text-center text-xs text-slate-400">Chưa có gói trọn gói phù hợp bộ lọc.</p>
+            )}
             </div>
+
+            <AdminPaginationBar
+              page={pkgPagination.page}
+              totalPages={pkgPagination.totalPages}
+              totalItems={pkgPagination.totalItems}
+              pageSize={pkgPagination.pageSize}
+              startIndex={pkgPagination.startIndex}
+              endIndex={pkgPagination.endIndex}
+              itemLabel="gói trọn gói"
+              onPageChange={pkgPagination.setPage}
+              onPageSizeChange={pkgPagination.setPageSize}
+            />
           </div>
 
           {/* Turnkey Package Form */}

@@ -34,6 +34,8 @@ interface AdminDataToolbarProps {
   entityLabel: string;
   getToken: () => Promise<string>;
   allIds: string[];
+  /** Optional IDs visible on the current paginated page for convenient page-level selection */
+  pageIds?: string[];
   selectedIds: string[];
   onSelectionChange: (ids: string[]) => void;
   bulkActions: BulkActionOption[];
@@ -53,6 +55,7 @@ export function AdminDataToolbar({
   entityLabel,
   getToken,
   allIds,
+  pageIds,
   selectedIds,
   onSelectionChange,
   bulkActions,
@@ -71,11 +74,24 @@ export function AdminDataToolbar({
   const [importResult, setImportResult] = useState<ImportSummary | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const allSelected = allIds.length > 0 && selectedIds.length >= allIds.length;
+  const hasPagination = Boolean(pageIds && allIds.length > pageIds.length);
+  const currentScopeIds = hasPagination && pageIds ? pageIds : allIds;
+  const allScopeSelected =
+    currentScopeIds.length > 0 && currentScopeIds.every((id) => selectedIds.includes(id));
+  const allFilteredSelected =
+    allIds.length > 0 && allIds.every((id) => selectedIds.includes(id));
 
-  const toggleSelectAll = () => {
-    if (allSelected) onSelectionChange([]);
-    else onSelectionChange([...allIds]);
+  const toggleSelectScope = () => {
+    if (allScopeSelected) {
+      if (hasPagination && pageIds) {
+        const pageSet = new Set(pageIds);
+        onSelectionChange(selectedIds.filter((id) => !pageSet.has(id)));
+      } else {
+        onSelectionChange([]);
+      }
+    } else {
+      onSelectionChange(Array.from(new Set([...selectedIds, ...currentScopeIds])));
+    }
   };
 
   const handleDownload = async (kind: 'template' | 'export', format: 'xlsx' | 'csv' | 'json') => {
@@ -177,19 +193,41 @@ export function AdminDataToolbar({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={toggleSelectAll}
-            disabled={allIds.length === 0}
+            onClick={toggleSelectScope}
+            disabled={currentScopeIds.length === 0}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
           >
-            {allSelected ? (
+            {allScopeSelected ? (
               <CheckSquare className="w-3.5 h-3.5 text-[#0D4EA6]" />
             ) : (
               <Square className="w-3.5 h-3.5 text-slate-400" />
             )}
             <span>
-              {allSelected ? 'Bỏ chọn tất cả' : `Chọn tất cả (${allIds.length})`}
+              {hasPagination
+                ? allScopeSelected
+                  ? `Bỏ chọn trang này (${currentScopeIds.length})`
+                  : `Chọn trang này (${currentScopeIds.length})`
+                : allScopeSelected
+                  ? 'Bỏ chọn tất cả'
+                  : `Chọn tất cả (${allIds.length})`}
             </span>
           </button>
+
+          {hasPagination && (
+            <button
+              type="button"
+              onClick={() => onSelectionChange(allFilteredSelected ? [] : [...allIds])}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition-colors ${
+                allFilteredSelected
+                  ? 'border-[#0D4EA6] bg-blue-50 text-[#0D4EA6]'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              {allFilteredSelected
+                ? `Bỏ chọn tất cả (${allIds.length})`
+                : `Chọn tất cả lọc (${allIds.length})`}
+            </button>
+          )}
 
           {selectedIds.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 pl-1 border-l border-slate-200">

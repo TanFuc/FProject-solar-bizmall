@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Building2,
   ExternalLink,
@@ -10,6 +10,7 @@ import {
   Plus,
   RefreshCw,
   Save,
+  Search,
   Star,
   Trash2,
   X,
@@ -29,6 +30,8 @@ import { ImageUploadField } from './ImageUploadField';
 import { RichContentEditor } from './RichContentEditor';
 import { VideoUploadField } from './VideoUploadField';
 import { QuickSeoActions } from './QuickSeoActions';
+import { AdminDataToolbar } from './AdminDataToolbar';
+import { AdminPaginationBar, useAdminPagination } from './AdminPaginationBar';
 import type { BranchEnglishContent, BranchItem } from '@/types/bmsolar-api';
 
 function slugifyBranch(input: string): string {
@@ -95,6 +98,36 @@ export function BranchAboutManager({ token }: { token: string }) {
   const [loading, setLoading] = useState(true);
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [searchBranch, setSearchBranch] = useState('');
+  const [provinceFilter, setProvinceFilter] = useState('all');
+  const [activeFilter, setActiveFilter] = useState<'all' | 'active' | 'hidden'>('all');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  const provinceOptions = useMemo(() => {
+    const set = new Set<string>();
+    branches.forEach((b) => {
+      if (b.provinceName?.trim()) set.add(b.provinceName.trim());
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'vi'));
+  }, [branches]);
+
+  const filteredBranches = useMemo(() => {
+    const q = searchBranch.trim().toLowerCase();
+    return branches.filter((b) => {
+      const matchSearch =
+        !q ||
+        b.name.toLowerCase().includes(q) ||
+        b.slug.toLowerCase().includes(q) ||
+        (b.streetAddress || '').toLowerCase().includes(q) ||
+        (b.provinceName || '').toLowerCase().includes(q);
+      const matchProvince = provinceFilter === 'all' || (b.provinceName || '').trim() === provinceFilter;
+      const matchActive =
+        activeFilter === 'all' || (activeFilter === 'active' ? b.isActive : !b.isActive);
+      return matchSearch && matchProvince && matchActive;
+    });
+  }, [branches, searchBranch, provinceFilter, activeFilter]);
+
+  const branchPagination = useAdminPagination(filteredBranches, 10);
 
   const [editing, setEditing] = useState<BranchItem | null>(null);
   const [isNew, setIsNew] = useState(false);
@@ -251,13 +284,75 @@ export function BranchAboutManager({ token }: { token: string }) {
       {errorMsg && <p role="alert" className="media-error mt-3">{errorMsg}</p>}
       {statusMsg && <p role="status" className="media-success mt-3">{statusMsg}</p>}
 
+      {/* Search, Filter & Bulk Toolbar */}
+      <div className="mt-4 space-y-3">
+        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchBranch}
+              onChange={(e) => setSearchBranch(e.target.value)}
+              placeholder="Tìm chi nhánh theo tên, slug, địa chỉ, tỉnh thành..."
+              className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={provinceFilter}
+              onChange={(e) => setProvinceFilter(e.target.value)}
+              className="h-9 px-3 rounded-xl border border-slate-200 text-xs font-semibold bg-white text-slate-700"
+            >
+              <option value="all">Tất cả tỉnh thành</option>
+              {provinceOptions.map((prov) => (
+                <option key={prov} value={prov}>{prov}</option>
+              ))}
+            </select>
+            <select
+              value={activeFilter}
+              onChange={(e) => setActiveFilter(e.target.value as 'all' | 'active' | 'hidden')}
+              className="h-9 px-3 rounded-xl border border-slate-200 text-xs font-semibold bg-white text-slate-700"
+            >
+              <option value="all">Mọi trạng thái ({branches.length})</option>
+              <option value="active">Đang hiển thị ({branches.filter((b) => b.isActive).length})</option>
+              <option value="hidden">Đang ẩn ({branches.filter((b) => !b.isActive).length})</option>
+            </select>
+          </div>
+        </div>
+
+        <AdminDataToolbar
+          entity="branches"
+          entityLabel="Chi nhánh"
+          getToken={async () => token}
+          allIds={filteredBranches.map((b) => b.id)}
+          pageIds={branchPagination.paginatedItems.map((b) => b.id)}
+          selectedIds={selectedIds}
+          onSelectionChange={setSelectedIds}
+          bulkActions={[
+            { action: 'activate', label: 'Hiển thị', tone: 'success' },
+            { action: 'deactivate', label: 'Ẩn chi nhánh', tone: 'warning' },
+            {
+              action: 'delete',
+              label: 'Xóa đã chọn',
+              tone: 'danger',
+              confirmMessage: 'Bạn có chắc muốn xóa {count} chi nhánh đã chọn?',
+            },
+          ]}
+          onCompleted={async (msg) => {
+            if (msg) setStatusMsg(msg);
+            await loadBranches();
+          }}
+        />
+      </div>
+
       {loading ? (
         <p className="py-6 text-center text-xs text-slate-500">Đang tải danh sách chi nhánh…</p>
-      ) : branches.length === 0 ? (
-        <p className="py-6 text-center text-xs text-slate-500">Chưa có chi nhánh nào.</p>
+      ) : filteredBranches.length === 0 ? (
+        <p className="py-6 text-center text-xs text-slate-500">Không tìm thấy chi nhánh phù hợp bộ lọc.</p>
       ) : (
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-          {branches.map((branch) => {
+        <div className="mt-4 space-y-4">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {branchPagination.paginatedItems.map((branch) => {
             const en = parseBranchEnglish(branch);
             const hasViDoc = Boolean(branch.aboutContent?.trim());
             const hasEnDoc = Boolean(en.aboutContent?.trim() || en.name?.trim());
@@ -280,6 +375,17 @@ export function BranchAboutManager({ token }: { token: string }) {
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                    <input
+                      type="checkbox"
+                      aria-label={`Chọn chi nhánh ${branch.name}`}
+                      checked={selectedIds.includes(branch.id)}
+                      onChange={(e) =>
+                        setSelectedIds((prev) =>
+                          e.target.checked ? [...new Set([...prev, branch.id])] : prev.filter((id) => id !== branch.id)
+                        )
+                      }
+                      className="w-4 h-4 accent-[#0D4EA6] rounded shrink-0"
+                    />
                     {branch.provinceName && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-brand-primary">
                         <MapPin className="w-3 h-3" />
@@ -355,6 +461,18 @@ export function BranchAboutManager({ token }: { token: string }) {
               </div>
             );
           })}
+        </div>
+        <AdminPaginationBar
+          page={branchPagination.page}
+          totalPages={branchPagination.totalPages}
+          totalItems={branchPagination.totalItems}
+          pageSize={branchPagination.pageSize}
+          startIndex={branchPagination.startIndex}
+          endIndex={branchPagination.endIndex}
+          itemLabel="chi nhánh"
+          onPageChange={branchPagination.setPage}
+          onPageSizeChange={branchPagination.setPageSize}
+        />
         </div>
       )}
 

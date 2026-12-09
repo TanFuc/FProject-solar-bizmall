@@ -23,6 +23,7 @@ import { KeywordResearch } from '@/components/admin/KeywordResearch';
 import { AssistantConfigManager } from '@/components/admin/AssistantConfigManager';
 import { BrandAndPackageManager } from '@/components/admin/BrandAndPackageManager';
 import { AdminDataToolbar } from '@/components/admin/AdminDataToolbar';
+import { AdminPaginationBar, useAdminPagination } from '@/components/admin/AdminPaginationBar';
 import { AdminStatusVaultTabs, type AdminPublishVaultMode } from '@/components/admin/AdminStatusVaultTabs';
 import { AdminMediaVault } from '@/components/admin/AdminMediaVault';
 import { generateVietnameseSlug } from '@/lib/admin/data-io';
@@ -375,9 +376,16 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
 
   // 5. PRODUCTS STATE
   const [products, setProducts] = useState<ProductCard[]>(fallbackProducts);
+  const [productsSubTab, setProductsSubTab] = useState<'products' | 'brands' | 'categories'>('products');
   const [catalogCategories, setCatalogCategories] = useState<Array<{ id: string; slug: string; name: string }>>([]);
-  const [catalogBrands, setCatalogBrands] = useState<Array<{ id: string; slug: string; name: string }>>([]);
+  const [catalogBrands, setCatalogBrands] = useState<
+    Array<{ id: string; slug: string; name: string; isActive?: boolean; showOnHome?: boolean; homePriority?: number }>
+  >([]);
   const [productBrandFilter, setProductBrandFilter] = useState('all');
+  const [productSort, setProductSort] = useState<'default' | 'name_asc' | 'name_desc' | 'price_asc' | 'price_desc'>('default');
+  const [searchChannel, setSearchChannel] = useState('');
+  const [channelTypeFilter, setChannelTypeFilter] = useState('all');
+  const [channelEnabledFilter, setChannelEnabledFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
   const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
   const [selectedLeadIds, setSelectedLeadIds] = useState<string[]>([]);
   const [selectedSolutionIds, setSelectedSolutionIds] = useState<string[]>([]);
@@ -2021,7 +2029,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   );
 
   const filteredProducts = useMemo(() => {
-    return products.filter((p) => {
+    const list = products.filter((p) => {
       const matchSearch =
         p.name.toLowerCase().includes(searchProduct.toLowerCase()) ||
         p.sku.toLowerCase().includes(searchProduct.toLowerCase()) ||
@@ -2034,7 +2042,23 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       const matchStatus = productStatusFilter === 'draft' ? isDraftItem(p.status) : !isDraftItem(p.status);
       return matchSearch && matchCat && matchBrand && matchStatus;
     });
-  }, [products, searchProduct, productCategoryFilter, productBrandFilter, productStatusFilter]);
+    if (productSort === 'name_asc') return [...list].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    if (productSort === 'name_desc') return [...list].sort((a, b) => b.name.localeCompare(a.name, 'vi'));
+    if (productSort === 'price_asc') {
+      const val = (p: ProductCard) => p.salePrice ?? p.priceMin ?? p.originalPrice ?? p.priceMax ?? Number.MAX_SAFE_INTEGER;
+      return [...list].sort((a, b) => val(a) - val(b));
+    }
+    if (productSort === 'price_desc') {
+      const val = (p: ProductCard) => p.salePrice ?? p.priceMax ?? p.priceMin ?? p.originalPrice ?? -1;
+      return [...list].sort((a, b) => val(b) - val(a));
+    }
+    return list;
+  }, [products, searchProduct, productCategoryFilter, productBrandFilter, productStatusFilter, productSort]);
+
+  const hiddenBrandIdSet = useMemo(
+    () => new Set(catalogBrands.filter((b) => b.isActive === false).map((b) => b.id)),
+    [catalogBrands]
+  );
 
   const publishedProjectsCount = useMemo(
     () => projects.filter((p) => !isDraftItem(p.status)).length,
@@ -2076,14 +2100,36 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   }, [articles, searchArticle, articleCategoryFilter, articleStatusFilter]);
 
   const displayedChannels = useMemo(() => {
-    if (channelViewScope === 'global') {
-      return channels.filter((c) => !c.branchId);
-    }
-    if (channelViewScope === 'branch') {
-      return channels.filter((c) => Boolean(c.branchId));
-    }
-    return channels;
-  }, [channels, channelViewScope]);
+    const q = searchChannel.trim().toLowerCase();
+    return channels.filter((c) => {
+      const matchScope =
+        channelViewScope === 'global'
+          ? !c.branchId
+          : channelViewScope === 'branch'
+            ? Boolean(c.branchId)
+            : true;
+      const matchSearch =
+        !q ||
+        c.label.toLowerCase().includes(q) ||
+        c.target.toLowerCase().includes(q) ||
+        (c.formatted || '').toLowerCase().includes(q) ||
+        c.type.toLowerCase().includes(q);
+      const matchType = channelTypeFilter === 'all' || c.type === channelTypeFilter;
+      const matchEnabled =
+        channelEnabledFilter === 'all' ||
+        (channelEnabledFilter === 'enabled' ? c.enabled : !c.enabled);
+      return matchScope && matchSearch && matchType && matchEnabled;
+    });
+  }, [channels, channelViewScope, searchChannel, channelTypeFilter, channelEnabledFilter]);
+
+  // Unified client pagination across all Admin list tabs
+  const leadsPagination = useAdminPagination(filteredLeads, 20);
+  const branchesPagination = useAdminPagination(filteredBranches, 12);
+  const solutionsPagination = useAdminPagination(filteredSolutions, 12);
+  const channelsPagination = useAdminPagination(displayedChannels, 20);
+  const productsPagination = useAdminPagination(filteredProducts, 12);
+  const projectsPagination = useAdminPagination(filteredProjects, 12);
+  const articlesPagination = useAdminPagination(filteredArticles, 12);
 
   // If not logged in, show Admin Login view
   if (checkingSession) return <div role="status" className="grid min-h-screen place-items-center bg-slate-50 text-slate-700">Đang mở trang quản trị…</div>;
@@ -2812,6 +2858,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 entityLabel="Leads Tư Vấn"
                 getToken={ensureValidToken}
                 allIds={filteredLeads.map((l) => l.id)}
+                pageIds={leadsPagination.paginatedItems.map((l) => l.id)}
                 selectedIds={selectedLeadIds}
                 onSelectionChange={setSelectedLeadIds}
                 bulkActions={[
@@ -2854,7 +2901,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 text-xs">
-                      {filteredLeads.map((lead) => (
+                      {leadsPagination.paginatedItems.map((lead) => (
                         <tr
                           key={lead.id}
                           onClick={(e) => {
@@ -2955,7 +3002,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
 
                       {filteredLeads.length === 0 && (
                         <tr>
-                          <td colSpan={6} className="py-12 text-center text-slate-400">
+                          <td colSpan={7} className="py-12 text-center text-slate-400">
                             Không tìm thấy yêu cầu tư vấn nào phù hợp với bộ lọc.
                           </td>
                         </tr>
@@ -2964,6 +3011,18 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   </table>
                 </div>
               </div>
+
+              <AdminPaginationBar
+                page={leadsPagination.page}
+                totalPages={leadsPagination.totalPages}
+                totalItems={leadsPagination.totalItems}
+                pageSize={leadsPagination.pageSize}
+                startIndex={leadsPagination.startIndex}
+                endIndex={leadsPagination.endIndex}
+                itemLabel="yêu cầu tư vấn"
+                onPageChange={leadsPagination.setPage}
+                onPageSizeChange={leadsPagination.setPageSize}
+              />
             </div>
           )}
 
@@ -3027,6 +3086,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 entityLabel="Giải Pháp"
                 getToken={ensureValidToken}
                 allIds={filteredSolutions.map((s) => s.id).filter((id): id is string => Boolean(id))}
+                pageIds={solutionsPagination.paginatedItems.map((s) => s.id).filter((id): id is string => Boolean(id))}
                 selectedIds={selectedSolutionIds}
                 onSelectionChange={setSelectedSolutionIds}
                 bulkActions={[
@@ -3052,7 +3112,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {filteredSolutions.map((sol) => (
+                  {solutionsPagination.paginatedItems.map((sol) => (
                     <div
                       key={sol.id || sol.slug}
                       onClick={(e) => {
@@ -3190,6 +3250,18 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   ))}
                 </div>
               )}
+
+              <AdminPaginationBar
+                page={solutionsPagination.page}
+                totalPages={solutionsPagination.totalPages}
+                totalItems={solutionsPagination.totalItems}
+                pageSize={solutionsPagination.pageSize}
+                startIndex={solutionsPagination.startIndex}
+                endIndex={solutionsPagination.endIndex}
+                itemLabel="giải pháp"
+                onPageChange={solutionsPagination.setPage}
+                onPageSizeChange={solutionsPagination.setPageSize}
+              />
             </div>
           )}
 
@@ -3227,6 +3299,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 entityLabel="Chi Nhánh"
                 getToken={ensureValidToken}
                 allIds={filteredBranches.map((b) => b.id)}
+                pageIds={branchesPagination.paginatedItems.map((b) => b.id)}
                 selectedIds={selectedBranchIds}
                 onSelectionChange={setSelectedBranchIds}
                 bulkActions={[
@@ -3318,7 +3391,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
 
               {/* Branches Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredBranches.map((b) => (
+                {branchesPagination.paginatedItems.map((b) => (
                   <div
                     key={b.id}
                     onClick={(e) => {
@@ -3500,6 +3573,18 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   </div>
                 ))}
               </div>
+
+              <AdminPaginationBar
+                page={branchesPagination.page}
+                totalPages={branchesPagination.totalPages}
+                totalItems={branchesPagination.totalItems}
+                pageSize={branchesPagination.pageSize}
+                startIndex={branchesPagination.startIndex}
+                endIndex={branchesPagination.endIndex}
+                itemLabel="chi nhánh"
+                onPageChange={branchesPagination.setPage}
+                onPageSizeChange={branchesPagination.setPageSize}
+              />
             </div>
           )}
 
@@ -3547,7 +3632,8 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 entity="contact_channels"
                 entityLabel="Kênh Liên Hệ"
                 getToken={ensureValidToken}
-                allIds={(channelViewScope === 'global' ? globalChannels : branchChannels).map((c) => c.id)}
+                allIds={displayedChannels.map((c) => c.id)}
+                pageIds={channelsPagination.paginatedItems.map((c) => c.id)}
                 selectedIds={selectedChannelIds}
                 onSelectionChange={setSelectedChannelIds}
                 bulkActions={[
@@ -3566,6 +3652,44 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   notifyDockUpdated();
                 }}
               />
+
+              {/* Channel Search & Filters */}
+              <div className="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-stretch md:items-center gap-2.5">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchChannel}
+                    onChange={(e) => setSearchChannel(e.target.value)}
+                    placeholder="Tìm theo tên kênh, số điện thoại, link Zalo/FB/Email..."
+                    className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={channelTypeFilter}
+                    onChange={(e) => setChannelTypeFilter(e.target.value)}
+                    className="h-9 px-3 rounded-xl border border-slate-200 text-xs font-semibold bg-white text-slate-700"
+                  >
+                    <option value="all">Tất cả loại kênh</option>
+                    <option value="phone">Hotline / Điện thoại</option>
+                    <option value="zalo">Zalo</option>
+                    <option value="facebook">Facebook</option>
+                    <option value="messenger">Messenger</option>
+                    <option value="youtube">YouTube</option>
+                    <option value="email">Email</option>
+                  </select>
+                  <select
+                    value={channelEnabledFilter}
+                    onChange={(e) => setChannelEnabledFilter(e.target.value as 'all' | 'enabled' | 'disabled')}
+                    className="h-9 px-3 rounded-xl border border-slate-200 text-xs font-semibold bg-white text-slate-700"
+                  >
+                    <option value="all">Mọi trạng thái</option>
+                    <option value="enabled">Đang bật</option>
+                    <option value="disabled">Đang tắt</option>
+                  </select>
+                </div>
+              </div>
 
               {/* View Scope Toggle (Clearly resolving 41/42) */}
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -3709,7 +3833,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 text-xs">
-                          {displayedChannels.map((ch) => (
+                          {channelsPagination.paginatedItems.map((ch) => (
                             <tr
                               key={ch.id}
                               onClick={(e) => {
@@ -3824,6 +3948,18 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                       </table>
                     </div>
                   </div>
+
+                  <AdminPaginationBar
+                    page={channelsPagination.page}
+                    totalPages={channelsPagination.totalPages}
+                    totalItems={channelsPagination.totalItems}
+                    pageSize={channelsPagination.pageSize}
+                    startIndex={channelsPagination.startIndex}
+                    endIndex={channelsPagination.endIndex}
+                    itemLabel="kênh liên hệ"
+                    onPageChange={channelsPagination.setPage}
+                    onPageSizeChange={channelsPagination.setPageSize}
+                  />
                 </div>
 
                 {/* Right 1 Col: Live Dock Preview */}
@@ -3914,14 +4050,14 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
             </div>
           )}
 
-          {/* ==================== TAB 6: PRODUCTS (FULL CRUD) ==================== */}
+          {/* ==================== TAB 6: PRODUCTS (FULL CRUD + BRANDS PRIORITY SUB-TAB) ==================== */}
           {!section && activeTab === 'products' && (
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-xl font-extrabold text-slate-900">Danh Mục Thiết Bị Năng Lượng Mặt Trời</h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Quản lý toàn bộ tấm pin, biến tần, pin lưu trữ BESS và sạc xe điện EV. Đầy đủ tính năng Thêm / Sửa / Xóa / Đổi trạng thái.
+                    Quản lý thiết bị, thương hiệu hiển thị trên /san-pham và thứ tự ưu tiên thương hiệu lên Trang Chủ.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -3947,12 +4083,6 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                     <Award className="w-3.5 h-3.5 text-[#FF6B19]" />
                     <span>+ Thương hiệu</span>
                   </button>
-                  <Link
-                    href="/admin/danh-muc"
-                    className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-brand-primary text-xs font-bold"
-                  >
-                    <span>CRUD Danh mục / Hãng</span>
-                  </Link>
                   <button
                     onClick={handleOpenAddProduct}
                     className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#FF6B19] hover:bg-[#ea5d0f] text-white text-xs font-bold shadow-md shadow-orange-500/20"
@@ -3963,6 +4093,75 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </div>
               </div>
 
+              {/* Equipment Sub-Tabs: Products | Brands & Homepage Priority | Categories */}
+              <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-slate-100 border border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setProductsSubTab('products')}
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition-all ${
+                    productsSubTab === 'products'
+                      ? 'bg-[#0D4EA6] text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                  }`}
+                >
+                  <Package className="w-3.5 h-3.5" />
+                  <span>Danh sách Thiết bị ({products.length})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProductsSubTab('brands')}
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition-all ${
+                    productsSubTab === 'brands'
+                      ? 'bg-[#FF6B19] text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                  }`}
+                >
+                  <Award className="w-3.5 h-3.5" />
+                  <span>Thương hiệu &amp; Ưu tiên Trang Chủ ({catalogBrands.length})</span>
+                  {catalogBrands.some((b) => b.showOnHome) && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${
+                        productsSubTab === 'brands' ? 'bg-white/20 text-white' : 'bg-orange-100 text-[#d94e07]'
+                      }`}
+                    >
+                      ★ {catalogBrands.filter((b) => b.showOnHome).length}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setProductsSubTab('categories')}
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition-all ${
+                    productsSubTab === 'categories'
+                      ? 'bg-[#0D4EA6] text-white shadow-xs'
+                      : 'text-slate-600 hover:bg-white hover:text-slate-900'
+                  }`}
+                >
+                  <FolderTree className="w-3.5 h-3.5" />
+                  <span>Danh mục thiết bị ({catalogCategories.length})</span>
+                </button>
+              </div>
+
+              {productsSubTab === 'brands' ? (
+                <BrandAndPackageManager
+                  getToken={ensureValidToken}
+                  initialMode="brands"
+                  embedded
+                  onChanged={async () => {
+                    await fetchProductsList();
+                  }}
+                />
+              ) : productsSubTab === 'categories' ? (
+                <BrandAndPackageManager
+                  getToken={ensureValidToken}
+                  initialMode="categories"
+                  embedded
+                  onChanged={async () => {
+                    await fetchProductsList();
+                  }}
+                />
+              ) : (
+                <>
               <AdminStatusVaultTabs
                 mode={productStatusFilter}
                 onChange={(next) => {
@@ -4019,8 +4218,23 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   >
                     <option value="all">Tất cả thương hiệu</option>
                     {catalogBrands.map((b) => (
-                      <option key={b.id} value={b.id}>{b.name}</option>
+                      <option key={b.id} value={b.id}>
+                        {b.name}{b.isActive === false ? ' (Đang ẩn)' : ''}
+                      </option>
                     ))}
+                  </select>
+
+                  <select
+                    value={productSort}
+                    onChange={(e) => setProductSort(e.target.value as typeof productSort)}
+                    aria-label="Sắp xếp thiết bị"
+                    className="h-10 px-3 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                  >
+                    <option value="default">Sắp xếp: Mặc định</option>
+                    <option value="name_asc">Tên A → Z</option>
+                    <option value="name_desc">Tên Z → A</option>
+                    <option value="price_asc">Giá thấp → cao</option>
+                    <option value="price_desc">Giá cao → thấp</option>
                   </select>
                 </div>
               </div>
@@ -4030,6 +4244,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 entityLabel="Thiết Bị"
                 getToken={ensureValidToken}
                 allIds={filteredProducts.map((p) => p.id)}
+                pageIds={productsPagination.paginatedItems.map((p) => p.id)}
                 selectedIds={selectedProductIds}
                 onSelectionChange={setSelectedProductIds}
                 bulkActions={[
@@ -4050,7 +4265,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
 
               {/* Products Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                {filteredProducts.map((p) => (
+                {productsPagination.paginatedItems.map((p) => (
                   <div
                     key={p.id}
                     onClick={(e) => {
@@ -4087,7 +4302,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                             </span>
                           )}
                         </div>
-                        <div className="absolute top-2.5 right-2.5">
+                        <div className="absolute top-2.5 right-2.5 flex flex-col items-end gap-1">
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-extrabold shadow-xs ${
                               p.status === 'published' ? 'bg-emerald-500 text-white' : 'bg-slate-500 text-white'
@@ -4095,6 +4310,14 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                           >
                             {p.status === 'published' ? 'Đang bán' : 'Bản nháp'}
                           </span>
+                          {p.brand?.id && hiddenBrandIdSet.has(p.brand.id) && (
+                            <span
+                              className="px-2 py-0.5 rounded bg-rose-600 text-white text-[10px] font-extrabold shadow-xs"
+                              title="Thương hiệu của sản phẩm này đang bị ẩn nên sản phẩm cũng đang ẩn trên website công khai"
+                            >
+                              Hãng đang ẩn
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -4175,6 +4398,20 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   </div>
                 ))}
               </div>
+
+              <AdminPaginationBar
+                page={productsPagination.page}
+                totalPages={productsPagination.totalPages}
+                totalItems={productsPagination.totalItems}
+                pageSize={productsPagination.pageSize}
+                startIndex={productsPagination.startIndex}
+                endIndex={productsPagination.endIndex}
+                itemLabel="thiết bị"
+                onPageChange={productsPagination.setPage}
+                onPageSizeChange={productsPagination.setPageSize}
+              />
+                </>
+              )}
             </div>
           )}
 
@@ -4240,6 +4477,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 entityLabel="Dự Án"
                 getToken={ensureValidToken}
                 allIds={filteredProjects.map((p) => p.id)}
+                pageIds={projectsPagination.paginatedItems.map((p) => p.id)}
                 selectedIds={selectedProjectIds}
                 onSelectionChange={setSelectedProjectIds}
                 bulkActions={[
@@ -4260,7 +4498,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
 
               {/* Projects Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredProjects.map((proj) => (
+                {projectsPagination.paginatedItems.map((proj) => (
                   <div
                     key={proj.id}
                     onClick={(e) => {
@@ -4340,6 +4578,18 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   </div>
                 ))}
               </div>
+
+              <AdminPaginationBar
+                page={projectsPagination.page}
+                totalPages={projectsPagination.totalPages}
+                totalItems={projectsPagination.totalItems}
+                pageSize={projectsPagination.pageSize}
+                startIndex={projectsPagination.startIndex}
+                endIndex={projectsPagination.endIndex}
+                itemLabel="dự án"
+                onPageChange={projectsPagination.setPage}
+                onPageSizeChange={projectsPagination.setPageSize}
+              />
             </div>
           )}
 
@@ -4405,6 +4655,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 entityLabel="Bài Viết"
                 getToken={ensureValidToken}
                 allIds={filteredArticles.map((a) => a.id)}
+                pageIds={articlesPagination.paginatedItems.map((a) => a.id)}
                 selectedIds={selectedArticleIds}
                 onSelectionChange={setSelectedArticleIds}
                 bulkActions={[
@@ -4425,7 +4676,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
 
               {/* Articles Grid */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredArticles.map((art) => (
+                {articlesPagination.paginatedItems.map((art) => (
                   <div
                     key={art.id}
                     onClick={(e) => {
@@ -4504,6 +4755,18 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   </div>
                 ))}
               </div>
+
+              <AdminPaginationBar
+                page={articlesPagination.page}
+                totalPages={articlesPagination.totalPages}
+                totalItems={articlesPagination.totalItems}
+                pageSize={articlesPagination.pageSize}
+                startIndex={articlesPagination.startIndex}
+                endIndex={articlesPagination.endIndex}
+                itemLabel="bài viết"
+                onPageChange={articlesPagination.setPage}
+                onPageSizeChange={articlesPagination.setPageSize}
+              />
             </div>
           )}
 

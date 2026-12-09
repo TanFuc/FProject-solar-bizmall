@@ -1106,6 +1106,7 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 		revenue := getStr(row, "revenue", "doanhthu")
 		markets := getStr(row, "markets", "thitruong")
 		isEuro := parseBoolStr(getStr(row, "iseuropean", "european"), false)
+		isActive := parseBoolStr(getStr(row, "isactive", "active", "hienthi"), true)
 		desc := getStr(row, "description", "mota")
 
 		var existing models.Brand
@@ -1127,6 +1128,9 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 				existing.Markets = markets
 			}
 			existing.IsEuropean = isEuro
+			if getStr(row, "isactive", "active", "hienthi") != "" {
+				existing.IsActive = isActive
+			}
 			if desc != "" {
 				existing.Description = &desc
 			}
@@ -1134,7 +1138,7 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 		}
 		item := models.Brand{
 			ID: id.New(), Slug: bSlug, Name: name, Origin: origin,
-			FoundedYear: founded, Revenue: revenue, Markets: markets, IsEuropean: isEuro,
+			FoundedYear: founded, Revenue: revenue, Markets: markets, IsEuropean: isEuro, IsActive: isActive,
 		}
 		if logoURL != "" {
 			item.LogoURL = &logoURL
@@ -1620,7 +1624,23 @@ func (h *Handler) BulkAction(w http.ResponseWriter, r *http.Request) {
 	case "brands":
 		switch action {
 		case "delete":
-			res := h.db.Where("id IN ?", req.IDs).Delete(&models.Brand{})
+			var deletable []string
+			for _, brandID := range req.IDs {
+				var cnt int64
+				h.db.Model(&models.Product{}).Where("brand_id = ?", brandID).Count(&cnt)
+				if cnt == 0 {
+					deletable = append(deletable, brandID)
+				}
+			}
+			if len(deletable) > 0 {
+				res := h.db.Where("id IN ?", deletable).Delete(&models.Brand{})
+				affected, err = res.RowsAffected, res.Error
+			}
+		case "activate", "publish", "show":
+			res := h.db.Model(&models.Brand{}).Where("id IN ?", req.IDs).Update("is_active", true)
+			affected, err = res.RowsAffected, res.Error
+		case "deactivate", "hide", "draft":
+			res := h.db.Model(&models.Brand{}).Where("id IN ?", req.IDs).Update("is_active", false)
 			affected, err = res.RowsAffected, res.Error
 		case "set_home_priority":
 			var maxPriority int

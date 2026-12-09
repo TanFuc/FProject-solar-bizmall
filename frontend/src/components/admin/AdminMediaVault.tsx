@@ -19,6 +19,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { API_BASE_URL } from '@/lib/api/client';
+import { AdminPaginationBar, useAdminPagination } from './AdminPaginationBar';
 
 export interface MediaVaultItem {
   id: string;
@@ -47,6 +48,7 @@ export function AdminMediaVault({ getToken }: { getToken: () => Promise<string |
   const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number }>({ done: 0, total: 0 });
   const [dragActive, setDragActive] = useState(false);
   const [search, setSearch] = useState('');
+  const [mimeFilter, setMimeFilter] = useState<'all' | 'image' | 'video' | 'other'>('all');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -80,15 +82,23 @@ export function AdminMediaVault({ getToken }: { getToken: () => Promise<string |
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter(
-      (item) =>
+    return items.filter((item) => {
+      const matchSearch =
+        !q ||
         item.originalName.toLowerCase().includes(q) ||
         item.url.toLowerCase().includes(q) ||
         item.storageKey.toLowerCase().includes(q) ||
-        item.mimeType.toLowerCase().includes(q)
-    );
-  }, [items, search]);
+        item.mimeType.toLowerCase().includes(q);
+      const matchMime =
+        mimeFilter === 'all' ||
+        (mimeFilter === 'image' && item.mimeType.startsWith('image/')) ||
+        (mimeFilter === 'video' && item.mimeType.startsWith('video/')) ||
+        (mimeFilter === 'other' && !item.mimeType.startsWith('image/') && !item.mimeType.startsWith('video/'));
+      return matchSearch && matchMime;
+    });
+  }, [items, search, mimeFilter]);
+
+  const mediaPagination = useAdminPagination(filtered, 24);
 
   const selectedItems = useMemo(
     () => items.filter((item) => selectedIds.includes(item.id)),
@@ -452,6 +462,17 @@ export function AdminMediaVault({ getToken }: { getToken: () => Promise<string |
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={mimeFilter}
+              onChange={(e) => setMimeFilter(e.target.value as 'all' | 'image' | 'video' | 'other')}
+              aria-label="Lọc định dạng tệp"
+              className="h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700"
+            >
+              <option value="all">Tất cả loại tệp</option>
+              <option value="image">Hình ảnh</option>
+              <option value="video">Video</option>
+              <option value="other">Tài liệu / Khác</option>
+            </select>
             <button
               type="button"
               onClick={toggleSelectAll}
@@ -538,7 +559,7 @@ export function AdminMediaVault({ getToken }: { getToken: () => Promise<string |
         </div>
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {filtered.map((item) => {
+          {mediaPagination.paginatedItems.map((item) => {
             const isSelected = selectedIds.includes(item.id);
             const isImage = item.mimeType.startsWith('image/');
             return (
@@ -643,7 +664,7 @@ export function AdminMediaVault({ getToken }: { getToken: () => Promise<string |
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filtered.map((item) => (
+              {mediaPagination.paginatedItems.map((item) => (
                 <tr key={item.id} className="hover:bg-slate-50/70">
                   <td className="p-3">
                     <input
@@ -691,6 +712,21 @@ export function AdminMediaVault({ getToken }: { getToken: () => Promise<string |
             </tbody>
           </table>
         </div>
+      )}
+
+      {!loading && filtered.length > 0 && (
+        <AdminPaginationBar
+          page={mediaPagination.page}
+          totalPages={mediaPagination.totalPages}
+          totalItems={mediaPagination.totalItems}
+          pageSize={mediaPagination.pageSize}
+          startIndex={mediaPagination.startIndex}
+          endIndex={mediaPagination.endIndex}
+          itemLabel="tệp media"
+          pageSizeOptions={[12, 24, 48, 100]}
+          onPageChange={mediaPagination.setPage}
+          onPageSizeChange={mediaPagination.setPageSize}
+        />
       )}
 
       {!loading && filtered.length === 0 && (
