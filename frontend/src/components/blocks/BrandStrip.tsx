@@ -1,6 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
-import { ContentTrack } from '@/components/ui/ContentTrack';
+import { DraggableStrip } from '@/components/ui/DraggableStrip';
 import { ArrowRight, ShieldCheck } from 'lucide-react';
 import { VisualImage } from '@/components/ui/VisualImage';
 import { resolveBrandLogo } from '@/lib/utils/brand-logos';
@@ -54,12 +54,13 @@ export function BrandStrip({ brands, headline, english = false }: { brands: Publ
         </Link>
       </div>
 
-      {/* Fully Responsive Grid across Mobile (2 cols), Tablet (3 cols), Desktop (6 cols) */}
-      <ContentTrack className="solar-brand-track" label={headline || ui('Thương hiệu thiết bị', 'Equipment brands')}>
+      {/* Strict single-row kinetic drag-to-scroll rail across mobile, tablet & desktop */}
+      <DraggableStrip className="solar-brand-track" aria-label={headline || ui('Thương hiệu thiết bị', 'Equipment brands')}>
         {visibleBrands.map((brand) => (
           <Link
             key={brand.id}
             href={`/san-pham?brand=${brand.slug}#danh-sach-san-pham`}
+            draggable={false}
             className="solar-brand-card group relative flex flex-col items-center justify-center p-3 sm:p-3.5 rounded-xl sm:rounded-2xl bg-white border border-slate-200/90 hover:border-[#0D4EA6]/60 shadow-xs hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-200 text-center min-h-[54px] sm:min-h-[64px]"
             title={ui(`Xem các sản phẩm của ${brand.name}`, `View ${brand.name} products`)}
           >
@@ -69,7 +70,7 @@ export function BrandStrip({ brands, headline, english = false }: { brands: Publ
                 alt={brand.name}
                 width={120}
                 height={40}
-                className="max-h-7 sm:max-h-8 w-auto object-contain transition-transform group-hover:scale-105"
+                className="max-h-7 sm:max-h-8 w-auto object-contain transition-transform group-hover:scale-105 pointer-events-none select-none"
               />
             ) : (
               <span className="font-extrabold text-xs sm:text-[13px] md:text-sm text-[#0D2E63] group-hover:text-[#0D4EA6] transition-colors leading-tight line-clamp-1">
@@ -81,7 +82,7 @@ export function BrandStrip({ brands, headline, english = false }: { brands: Publ
             </span>
           </Link>
         ))}
-      </ContentTrack>
+      </DraggableStrip>
     </section>
   );
 }

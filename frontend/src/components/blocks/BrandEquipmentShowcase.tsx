@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { ArrowRight, ChevronRight } from 'lucide-react';
 import { findVerifiedBrand, resolveBrandLogo } from '@/lib/utils/brand-logos';
 import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
+import { DraggableStrip } from '@/components/ui/DraggableStrip';
 import type { ProductCard } from '@/types/bmsolar-api';
 
 export interface RichBrandDTO {
@@ -186,16 +187,25 @@ export function BrandEquipmentShowcase({
                   </Link>
                 </div>
 
-                <div className="solar-brand-frame-products">
+                <DraggableStrip
+                  className="solar-brand-frame-products"
+                  aria-label={ui(`Sản phẩm ${frame.brand.name}`, `${frame.brand.name} products`)}
+                >
                   {frame.products.map((prod) => (
-                    <Link key={prod.id} href={`/san-pham/${prod.slug}`} className="solar-brand-frame-product group">
+                    <Link
+                      key={prod.id}
+                      href={`/san-pham/${prod.slug}`}
+                      draggable={false}
+                      className="solar-brand-frame-product group"
+                    >
                       <div className="solar-brand-frame-photo">
                         {prod.coverMediaUrl && (
                           <Image
                             src={prod.coverMediaUrl}
                             alt={prod.name}
                             fill
-                            sizes="(max-width:767px) 45vw, 180px"
+                            draggable={false}
+                            sizes="(max-width:767px) 58vw, 190px"
                             className="object-contain transition-transform duration-300 group-hover:scale-105"
                           />
                         )}
@@ -218,7 +228,7 @@ export function BrandEquipmentShowcase({
                       </span>
                     </Link>
                   ))}
-                </div>
+                </DraggableStrip>
               </div>
             );
           })}

@@ -15762,6 +15762,132 @@ select {
   }
 }
 
+/* ==========================================================================
+   Single-Row Drag-to-Scroll Brand Rails (Mobile, Tablet & Desktop — No Wrap)
+   ========================================================================== */
+.solar-brand-rows .solar-brand-row-grid,
+.solar-brand-strip .solar-brand-track,
+.solar-brand-frame .solar-brand-frame-products {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 14px;
+  overflow-x: auto;
+  overflow-y: visible;
+  padding: 4px 2px 10px;
+  margin: -4px -2px -10px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-x pan-y;
+  cursor: grab;
+}
+
+.solar-brand-rows .solar-brand-row-grid::-webkit-scrollbar,
+.solar-brand-strip .solar-brand-track::-webkit-scrollbar,
+.solar-brand-frame .solar-brand-frame-products::-webkit-scrollbar {
+  display: none;
+}
+
+.solar-brand-rows .solar-brand-row-grid.is-dragging,
+.solar-brand-strip .solar-brand-track.is-dragging,
+.solar-brand-frame .solar-brand-frame-products.is-dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.solar-brand-rows .solar-brand-row-grid.is-dragging *,
+.solar-brand-strip .solar-brand-track.is-dragging *,
+.solar-brand-frame .solar-brand-frame-products.is-dragging * {
+  cursor: grabbing;
+}
+
+/* Homepage Brand Product Cards — Strictly 1 Horizontal Row */
+.solar-brand-rows .solar-brand-row-card {
+  flex: 0 0 min(74vw, 272px);
+  min-width: 0;
+  user-select: none;
+}
+
+@media (min-width: 640px) {
+  .solar-brand-rows .solar-brand-row-card {
+    flex: 0 0 min(42vw, 286px);
+  }
+}
+
+@media (min-width: 1024px) {
+  .solar-brand-rows .solar-brand-row-grid {
+    gap: 18px;
+  }
+
+  .solar-brand-rows .solar-brand-row-card {
+    flex: 0 0 calc((100% - 54px) / 4);
+    min-width: 260px;
+  }
+}
+
+@media (max-width: 639px) {
+  .solar-brand-rows .solar-brand-row {
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .solar-brand-rows .solar-brand-row-head {
+    gap: 10px;
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+  }
+
+  .solar-brand-rows .solar-brand-row-logo {
+    min-width: 96px;
+    height: 42px;
+    padding: 6px 10px;
+  }
+}
+
+/* Homepage Tier-1 Partner Brand Logo Strip — Strictly 1 Horizontal Row */
+.solar-brand-strip .solar-brand-track > a.solar-brand-card {
+  flex: 0 0 min(44vw, 176px);
+  min-width: 136px;
+  user-select: none;
+}
+
+@media (min-width: 640px) {
+  .solar-brand-strip .solar-brand-track > a.solar-brand-card {
+    flex: 0 0 calc((100% - 28px) / 3);
+    min-width: 170px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .solar-brand-strip .solar-brand-track {
+    gap: 16px;
+  }
+
+  .solar-brand-strip .solar-brand-track > a.solar-brand-card {
+    flex: 0 0 calc((100% - 64px) / 5);
+    min-width: 184px;
+  }
+}
+
+/* Pricing Brand Showcase Frame Products — Strictly 1 Horizontal Row */
+.solar-brand-frame .solar-brand-frame-products {
+  gap: 10px;
+}
+
+.solar-brand-frame .solar-brand-frame-product {
+  flex: 0 0 min(62vw, 220px);
+  min-width: 168px;
+  user-select: none;
+}
+
+@media (min-width: 640px) {
+  .solar-brand-frame .solar-brand-frame-product {
+    flex: 0 0 calc((100% - 20px) / 3);
+    min-width: 172px;
+  }
+}
+
 
 
 

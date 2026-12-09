@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { findVerifiedBrand, resolveBrandLogo } from '@/lib/utils/brand-logos';
 import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
+import { DraggableStrip } from '@/components/ui/DraggableStrip';
 import type { ProductCard } from '@/types/bmsolar-api';
 
 interface BrandOption {
@@ -91,11 +92,15 @@ export function BrandProductRows({ brands, products, english = false, maxRows }:
                 </Link>
               </div>
 
-              <div className="solar-brand-row-grid">
+              <DraggableStrip
+                className="solar-brand-row-grid"
+                aria-label={ui(`Thiết bị ${brand.name}`, `${brand.name} equipment`)}
+              >
                 {items.map((product) => (
                   <Link
                     key={product.id}
                     href={`/san-pham/${product.slug}`}
+                    draggable={false}
                     className="solar-brand-row-card group"
                   >
                     <div className="solar-brand-row-photo">
@@ -104,7 +109,8 @@ export function BrandProductRows({ brands, products, english = false, maxRows }:
                           src={product.coverMediaUrl}
                           alt={product.name}
                           fill
-                          sizes="(max-width:767px) 50vw, 24vw"
+                          draggable={false}
+                          sizes="(max-width:639px) 74vw, (max-width:1023px) 44vw, 25vw"
                           className="object-contain transition-transform duration-300 group-hover:scale-105"
                         />
                       )}
@@ -129,7 +135,7 @@ export function BrandProductRows({ brands, products, english = false, maxRows }:
                     </div>
                   </Link>
                 ))}
-              </div>
+              </DraggableStrip>
             </div>
           );
         })}
