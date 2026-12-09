@@ -144,10 +144,27 @@ func TestExcelTemplatesStylingWidthDropdownsAndRoundtripImport(t *testing.T) {
 		t.Fatalf("expected pricing & consultUrl preserved from xlsx: %+v", imported)
 	}
 
-	// 3. Direct AdminCreateProduct with empty SKU & empty Slug auto-generates both
+	// 3. Direct AdminCreateProduct without brandId must be rejected (brand required before product)
+	noBrandBody := []byte(`{
+		"name":"Tấm Pin Thiếu Hãng",
+		"categoryId":"` + cat.ID + `",
+		"summary":"Phải có thương hiệu trước khi tạo sản phẩm",
+		"status":"published"
+	}`)
+	reqNoBrand := httptest.NewRequest(http.MethodPost, "/api/v1/admin/products", bytes.NewReader(noBrandBody))
+	reqNoBrand.Header.Set("Authorization", "Bearer "+token)
+	reqNoBrand.Header.Set("Content-Type", "application/json")
+	recNoBrand := httptest.NewRecorder()
+	handler.ServeHTTP(recNoBrand, reqNoBrand)
+	if recNoBrand.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 when brandId is missing, got %d: %s", recNoBrand.Code, recNoBrand.Body.String())
+	}
+
+	// 4. Direct AdminCreateProduct with valid brandId and empty SKU & empty Slug auto-generates both
 	createBody := []byte(`{
 		"name":"Tấm Pin Tự Sinh SKU Và Slug 700W",
 		"categoryId":"` + cat.ID + `",
+		"brandId":"` + brand.ID + `",
 		"summary":"Tóm tắt sản phẩm tự sinh SKU/Slug",
 		"status":"published"
 	}`)

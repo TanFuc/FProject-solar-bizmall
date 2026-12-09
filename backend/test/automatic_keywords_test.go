@@ -17,6 +17,10 @@ func TestAutomaticKeywordsFollowProductWrites(t *testing.T) {
 	if err := db.First(&category).Error; err != nil {
 		t.Fatal(err)
 	}
+	var brand models.Brand
+	if err := db.First(&brand).Error; err != nil {
+		t.Fatal(err)
+	}
 	write := func(method, path, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, bytes.NewBufferString(body))
 		req.Header.Set("Authorization", "Bearer "+token)
@@ -27,7 +31,7 @@ func TestAutomaticKeywordsFollowProductWrites(t *testing.T) {
 	}
 	input, err := json.Marshal(map[string]string{
 		"name": "Inverter thử nghiệm", "sku": "AUTO-KEY-1", "slug": "automatic-keyword-test",
-		"categoryId": category.ID, "summary": "Điện mặt trời gia đình", "description": "",
+		"categoryId": category.ID, "brandId": brand.ID, "summary": "Điện mặt trời gia đình", "description": "",
 	})
 	if err != nil {
 		t.Fatal(err)

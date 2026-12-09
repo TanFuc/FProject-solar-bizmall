@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { ProductSpecifications } from './ProductSpecifications';
 import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
+import { BrandLogoBadge } from '@/components/ui/BrandLogoBadge';
 import {
   computeDiscountPercent,
   formatVnd,
@@ -1679,6 +1680,11 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
     if (!editingProduct) return;
     if (!editingProduct.name?.trim() && !editingProduct.english?.title?.trim()) {
       setRevalidateStatus('❌ Vui lòng nhập tên thiết bị (Tiếng Việt hoặc English).');
+      return;
+    }
+    if (!editingProduct.brand?.id) {
+      setRevalidateStatus('❌ Phải chọn thương hiệu trước khi lưu sản phẩm (nếu chưa có hãng, bấm "+ Thêm hãng mới").');
+      setShowQuickBrand(true);
       return;
     }
     const pricingError = validateProductPricing({
@@ -5317,7 +5323,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </div>
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1">
-                    <label className="block text-xs font-bold text-slate-700 uppercase">Hãng Sản Xuất (Brand)</label>
+                    <label className="block text-xs font-bold text-slate-700 uppercase">Hãng Sản Xuất (Brand) *</label>
                     <button
                       type="button"
                       onClick={() => {
@@ -5331,6 +5337,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                     </button>
                   </div>
                   <select
+                    required
                     value={editingProduct.brand?.id || ''}
                     onChange={(e) => {
                       const val = e.target.value;
@@ -5341,15 +5348,22 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                         brandName: found?.name || '',
                       });
                     }}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary bg-white"
+                    className={`w-full px-3 py-2 rounded-xl border text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary bg-white ${
+                      !editingProduct.brand?.id ? 'border-amber-400 bg-amber-50/30' : 'border-slate-300'
+                    }`}
                   >
-                    <option value="">-- Chọn thương hiệu chính hãng --</option>
+                    <option value="">-- Bắt buộc chọn thương hiệu --</option>
                     {catalogBrands.map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.name}
                       </option>
                     ))}
                   </select>
+                  {!editingProduct.brand?.id && (
+                    <p className="mt-1 text-[11px] font-semibold text-amber-700">
+                      Phải có thương hiệu trước khi lưu sản phẩm. Nếu chưa có trong danh sách, bấm <strong>+ Thêm hãng mới</strong>.
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -5441,7 +5455,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                     </div>
                   </div>
                   <ImageUploadField
-                    label="Logo hãng (tùy chọn)"
+                    label="Logo hãng (tùy chọn — để trống sẽ tự tạo biểu trưng chữ)"
                     value={quickBrandLogoUrl}
                     assetId={quickBrandLogoId}
                     getToken={ensureValidToken}
@@ -5450,6 +5464,16 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                       setQuickBrandLogoUrl(url);
                     }}
                   />
+                  {!quickBrandLogoUrl && quickBrandName.trim() && (
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-200/80 bg-blue-50/40 px-3 py-2">
+                      <span className="text-[11px] font-semibold text-slate-600">
+                        Biểu trưng chữ tự động:
+                      </span>
+                      <div className="rounded-lg border border-slate-200 bg-white px-3 py-1.5">
+                        <BrandLogoBadge name={quickBrandName} size="sm" />
+                      </div>
+                    </div>
+                  )}
                   {quickBrandError && <p className="text-xs font-semibold text-red-600">{quickBrandError}</p>}
                   <div className="flex justify-end gap-2">
                     <button
@@ -6807,7 +6831,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                     </div>
                   </div>
                   <ImageUploadField
-                    label="Logo hãng (tùy chọn)"
+                    label="Logo hãng (tùy chọn — để trống sẽ tự tạo biểu trưng chữ)"
                     value={quickBrandLogoUrl}
                     assetId={quickBrandLogoId}
                     getToken={ensureValidToken}
@@ -6816,6 +6840,16 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                       setQuickBrandLogoUrl(url);
                     }}
                   />
+                  {!quickBrandLogoUrl && quickBrandName.trim() && (
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-blue-200/80 bg-blue-50/40 px-3 py-2">
+                      <span className="text-[11px] font-semibold text-slate-600">
+                        Biểu trưng chữ tự động:
+                      </span>
+                      <div className="rounded-lg border border-slate-200 bg-white px-3 py-1.5">
+                        <BrandLogoBadge name={quickBrandName} size="sm" />
+                      </div>
+                    </div>
+                  )}
                   {quickBrandError && (
                     <p role="alert" className="text-xs font-bold text-red-600">
                       {quickBrandError}

@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { findVerifiedBrand, resolveBrandLogo } from '@/lib/utils/brand-logos';
+import { BrandLogoBadge } from '@/components/ui/BrandLogoBadge';
 import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
 import { DraggableStrip } from '@/components/ui/DraggableStrip';
 import type { ProductCard } from '@/types/bmsolar-api';
@@ -35,7 +36,6 @@ export function BrandProductRows({ brands, products, english = false, maxRows }:
     .filter((b) => !hasCuratedHomeBrands || b.showOnHome)
     .flatMap((brand) => {
       const logo = resolveBrandLogo(brand.name, brand.logoUrl) || resolveBrandLogo(brand.slug, brand.logoUrl);
-      if (!hasCuratedHomeBrands && !logo) return [];
 
       const lowerName = brand.name.trim().toLowerCase();
       const firstToken = lowerName.split(/\s+/)[0] || lowerName;
@@ -72,11 +72,13 @@ export function BrandProductRows({ brands, products, english = false, maxRows }:
               <div className="solar-brand-row-head">
                 <Link href={brandHref} className="solar-brand-row-identity" title={brand.name}>
                   <span className="solar-brand-row-logo">
-                    {logo ? (
-                      <img src={logo} alt={brand.name} width={118} height={36} loading="lazy" />
-                    ) : (
-                      <span className="text-xs font-extrabold text-[#0d2e63] px-2">{brand.name}</span>
-                    )}
+                    <BrandLogoBadge
+                      name={brand.name}
+                      slug={brand.slug}
+                      logoUrl={logo || brand.logoUrl}
+                      size="sm"
+                      imgClassName="max-h-[30px]"
+                    />
                   </span>
                   <div className="solar-brand-row-title">
                     <h3>{brand.name}</h3>

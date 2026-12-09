@@ -5,6 +5,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight, ChevronRight } from 'lucide-react';
 import { findVerifiedBrand, resolveBrandLogo } from '@/lib/utils/brand-logos';
+import { BrandLogoBadge } from '@/components/ui/BrandLogoBadge';
 import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
 import { DraggableStrip } from '@/components/ui/DraggableStrip';
 import type { ProductCard } from '@/types/bmsolar-api';
@@ -72,8 +73,8 @@ export function BrandEquipmentShowcase({
       .flatMap((brand) => {
         const logo =
           resolveBrandLogo(brand.name, brand.logoUrl) ||
-          resolveBrandLogo(brand.slug, brand.logoUrl);
-        if (!logo) return [];
+          resolveBrandLogo(brand.slug, brand.logoUrl) ||
+          '';
 
         const lowerName = brand.name.trim().toLowerCase();
         const firstToken = lowerName.split(/\s+/)[0] || lowerName;
@@ -157,7 +158,13 @@ export function BrandEquipmentShowcase({
               <div key={frame.brand.id} className="solar-brand-frame">
                 <div className="solar-brand-frame-logo-wrap">
                   <Link href={brandHref} className={`solar-brand-frame-logo${frame.showOriginRibbon ? ' has-ribbon' : ''}`}>
-                    <img src={frame.logo} alt={frame.brand.name} width={140} height={44} loading="lazy" />
+                    <BrandLogoBadge
+                      name={frame.brand.name}
+                      slug={frame.brand.slug}
+                      logoUrl={frame.logo || frame.brand.logoUrl}
+                      size="lg"
+                      imgClassName="max-h-11"
+                    />
                     {frame.showOriginRibbon && frame.origin && (
                       <span className="solar-brand-frame-ribbon">{frame.origin.toLocaleUpperCase()}</span>
                     )}

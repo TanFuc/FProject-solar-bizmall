@@ -18,6 +18,10 @@ func TestProductPricingRangeAndDiscountLifecycle(t *testing.T) {
 	if err := db.First(&cat).Error; err != nil {
 		t.Fatalf("failed to find seeded category: %v", err)
 	}
+	var brand models.Brand
+	if err := db.First(&brand).Error; err != nil {
+		t.Fatalf("failed to find seeded brand: %v", err)
+	}
 
 	// 1. Guard: priceMin > priceMax rejected with 400
 	badRangeBody := []byte(`{
@@ -81,6 +85,7 @@ func TestProductPricingRangeAndDiscountLifecycle(t *testing.T) {
 		"slug":"test-price-ok-01",
 		"name":"Inverter Hybrid Test Pricing",
 		"categoryId":"` + cat.ID + `",
+		"brandId":"` + brand.ID + `",
 		"summary":"Inverter test pricing summary",
 		"priceMin":12000000,
 		"priceMax":18000000,

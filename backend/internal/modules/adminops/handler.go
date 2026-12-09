@@ -934,35 +934,27 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 			}
 		}
 
-		// Resolve brand by key (supports "slug | Brand Name", "slug", "Brand Name", or legacy brandSlug/brandName)
-		var brandID *string
+		// Enforce brand-before-product: brand must already exist in DB before importing products
 		brandSlug := extractRefKey(getStr(row, "brandkey", "branchkey", "brandslug"))
 		brandName := getStr(row, "brandname", "brand")
-		if brandSlug != "" || brandName != "" {
-			var br models.Brand
-			if brandSlug != "" {
-				_ = h.db.Where("slug = ? OR id = ? OR LOWER(name) = LOWER(?)", brandSlug, brandSlug, brandSlug).First(&br).Error
-			}
-			if br.ID == "" && brandName != "" {
-				_ = h.db.Where("LOWER(name) = LOWER(?) OR slug = ?", brandName, slug.Make(brandName)).First(&br).Error
-			}
-			if br.ID == "" {
-				bName := brandName
-				if bName == "" {
-					bName = brandSlug
-				}
-				bSlug := slug.Make(bName)
-				if brandSlug != "" && !strings.Contains(brandSlug, " ") {
-					bSlug = brandSlug
-				}
-				br = models.Brand{ID: id.New(), Slug: bSlug, Name: bName}
-				if err := h.db.Create(&br).Error; err == nil {
-					brandID = &br.ID
-				}
-			} else {
-				brandID = &br.ID
-			}
+		if brandSlug == "" && brandName == "" {
+			return false, fmt.Errorf("thiếu thương hiệu (brandKey) — vui lòng tạo và chọn thương hiệu trước khi nhập sản phẩm")
 		}
+		var br models.Brand
+		if brandSlug != "" {
+			_ = h.db.Where("slug = ? OR id = ? OR LOWER(name) = LOWER(?)", brandSlug, brandSlug, brandSlug).First(&br).Error
+		}
+		if br.ID == "" && brandName != "" {
+			_ = h.db.Where("LOWER(name) = LOWER(?) OR slug = ?", brandName, slug.Make(brandName)).First(&br).Error
+		}
+		if br.ID == "" {
+			refLabel := brandName
+			if refLabel == "" {
+				refLabel = brandSlug
+			}
+			return false, fmt.Errorf("chưa có thương hiệu %q — vui lòng tạo thương hiệu trước khi nhập sản phẩm", refLabel)
+		}
+		brandID := &br.ID
 
 		status := getStr(row, "status")
 		if status == "" {

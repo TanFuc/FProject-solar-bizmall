@@ -4,6 +4,7 @@ import (
 	"bmsolar-backend/internal/common/keywords"
 	"bmsolar-backend/internal/common/seoauto"
 	"encoding/json"
+	"fmt"
 	"math"
 	"net/http"
 	"net/url"
@@ -769,6 +770,11 @@ func (h *Handler) AdminUpdateBrand(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) AdminDeleteBrand(w http.ResponseWriter, r *http.Request) {
 	brandID := chi.URLParam(r, "id")
+	var prodCount int64
+	if err := h.db.Model(&models.Product{}).Where("brand_id = ?", brandID).Count(&prodCount).Error; err == nil && prodCount > 0 {
+		errors.WriteJSON(w, r, errors.Conflict("BRAND_IN_USE", fmt.Sprintf("Không thể xóa thương hiệu vì còn %d sản phẩm thuộc hãng này. Vui lòng chuyển hãng hoặc xóa sản phẩm trước.", prodCount)))
+		return
+	}
 	h.db.Delete(&models.Brand{}, "id = ?", brandID)
 
 	w.Header().Set("Content-Type", "application/json")
@@ -852,6 +858,17 @@ func (h *Handler) AdminCreateProduct(w http.ResponseWriter, r *http.Request) {
 		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "name, categoryId, and summary are required (VI or EN)"))
 		return
 	}
+	if req.BrandID == nil || strings.TrimSpace(*req.BrandID) == "" {
+		errors.WriteJSON(w, r, errors.BadRequest("BRAND_REQUIRED", "Vui lòng chọn thương hiệu trước khi tạo sản phẩm (nếu chưa có, hãy tạo thương hiệu trước)"))
+		return
+	}
+	trimmedBrandID := strings.TrimSpace(*req.BrandID)
+	var brandExists int64
+	if err := h.db.Model(&models.Brand{}).Where("id = ?", trimmedBrandID).Count(&brandExists).Error; err != nil || brandExists == 0 {
+		errors.WriteJSON(w, r, errors.BadRequest("BRAND_REQUIRED", "Thương hiệu không tồn tại — vui lòng tạo thương hiệu trước khi tạo sản phẩm"))
+		return
+	}
+	req.BrandID = &trimmedBrandID
 	if priceErr := validateAndNormalizeProductPrices(&req.PriceMin, &req.PriceMax, &req.OriginalPrice, &req.SalePrice); priceErr != "" {
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_PRICE", priceErr))
 		return
@@ -1004,6 +1021,17 @@ func (h *Handler) AdminUpdateProduct(w http.ResponseWriter, r *http.Request) {
 		errors.WriteJSON(w, r, errors.Unprocessable("INVALID_DOCUMENT", err.Error()))
 		return
 	}
+	if prod.BrandID == nil || strings.TrimSpace(*prod.BrandID) == "" {
+		errors.WriteJSON(w, r, errors.BadRequest("BRAND_REQUIRED", "Vui lòng chọn thương hiệu cho sản phẩm (phải có thương hiệu trước khi lưu sản phẩm)"))
+		return
+	}
+	trimmedBrandID := strings.TrimSpace(*prod.BrandID)
+	var brandExists int64
+	if err := h.db.Model(&models.Brand{}).Where("id = ?", trimmedBrandID).Count(&brandExists).Error; err != nil || brandExists == 0 {
+		errors.WriteJSON(w, r, errors.BadRequest("BRAND_REQUIRED", "Thương hiệu đã chọn không tồn tại — vui lòng chọn hoặc tạo thương hiệu trước"))
+		return
+	}
+	prod.BrandID = &trimmedBrandID
 	if priceErr := validateAndNormalizeProductPrices(&prod.PriceMin, &prod.PriceMax, &prod.OriginalPrice, &prod.SalePrice); priceErr != "" {
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_PRICE", priceErr))
 		return

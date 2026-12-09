@@ -29,7 +29,7 @@ var excelLayouts = map[string]excelEntityLayout{
 		Columns: []excelColumnSpec{
 			{Key: "name", Required: true, Note: "[BẮT BUỘC] Tên thiết bị (Slug tự sinh tự động theo tên)"},
 			{Key: "categoryKey", Required: true, Note: "[BẮT BUỘC] Chọn Key Danh mục từ danh sách website", DropdownOf: "categories"},
-			{Key: "brandKey", Required: false, Note: "[TÙY CHỌN] Chọn Key Thương hiệu từ danh sách website", DropdownOf: "brands"},
+			{Key: "brandKey", Required: true, Note: "[BẮT BUỘC] Chọn Key Thương hiệu đã tạo trước trong mục Thương hiệu & Logo", DropdownOf: "brands"},
 			{Key: "status", Required: true, Note: "[BẮT BUỘC] Chọn trạng thái: published hoặc draft", DropdownOf: "publish_status"},
 			{Key: "priceMin", Required: false, Note: "[TÙY CHỌN] Giá thấp nhất (VNĐ, VD: 12000000)"},
 			{Key: "priceMax", Required: false, Note: "[TÙY CHỌN] Giá cao nhất (VNĐ, VD: 18000000)"},

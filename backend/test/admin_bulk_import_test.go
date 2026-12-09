@@ -172,14 +172,37 @@ func TestAdminDataImportCSVAndJSONAllEntities(t *testing.T) {
 		}
 	}
 
-	// JSON multipart upload for products with auto-creating a brand + partial row error handling
-	jsonPayload := `{"items":[
+	// Brand-before-product enforcement: importing a product for a brand that does NOT exist yet must fail cleanly
+	unknownBrandPayload := `{"items":[
 		{"sku":"FRONIUS-PRIMO-8KW","slug":"bien-tan-fronius-primo-8kw","name":"Biến Tần Fronius Primo GEN24 8.0 Plus","categorySlug":"bien-tan-inverter","brandName":"Fronius Austria","summary":"Biến tần chuẩn Áo cao cấp","status":"published"},
 		{"sku":"BROKEN-ROW","slug":"broken-row","name":""}
 	]}`
-	recJSON := uploadMultipartFile(t, handler, token, "/api/v1/admin/data/products/import", "products.json", []byte(jsonPayload))
+	recUnknown := uploadMultipartFile(t, handler, token, "/api/v1/admin/data/products/import", "products.json", []byte(unknownBrandPayload))
+	if recUnknown.Code != http.StatusOK {
+		t.Fatalf("json products import failed: %d %s", recUnknown.Code, recUnknown.Body.String())
+	}
+	var uResp struct {
+		Data struct {
+			Created int      `json:"created"`
+			Failed  int      `json:"failed"`
+			Errors  []string `json:"errors"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(recUnknown.Body.Bytes(), &uResp)
+	if uResp.Data.Created != 0 || uResp.Data.Failed != 2 {
+		t.Fatalf("expected both rows rejected (missing brand + missing name), got %+v", uResp.Data)
+	}
+
+	// Create the brand first, then re-import the product -> succeeds cleanly and links to that brand
+	brandCreatePayload := `{"items":[{"name":"Fronius Austria","origin":"Áo"}]}`
+	recBrand := uploadMultipartFile(t, handler, token, "/api/v1/admin/data/brands/import", "brands.json", []byte(brandCreatePayload))
+	if recBrand.Code != http.StatusOK {
+		t.Fatalf("brand import failed: %d %s", recBrand.Code, recBrand.Body.String())
+	}
+
+	recJSON := uploadMultipartFile(t, handler, token, "/api/v1/admin/data/products/import", "products.json", []byte(unknownBrandPayload))
 	if recJSON.Code != http.StatusOK {
-		t.Fatalf("json products import failed: %d %s", recJSON.Code, recJSON.Body.String())
+		t.Fatalf("json products import after brand create failed: %d %s", recJSON.Code, recJSON.Body.String())
 	}
 	var pResp struct {
 		Data struct {
@@ -193,10 +216,10 @@ func TestAdminDataImportCSVAndJSONAllEntities(t *testing.T) {
 		t.Fatalf("expected 1 created and 1 validation error, got %+v", pResp.Data)
 	}
 
-	// Confirm brand was auto-created and linked to the imported product
+	// Confirm product linked to the pre-created brand and deleting an in-use brand returns 409 Conflict
 	var autoBrand models.Brand
 	if err := db.Where("LOWER(name) = LOWER(?)", "Fronius Austria").First(&autoBrand).Error; err != nil {
-		t.Fatalf("expected Fronius Austria brand to be auto-created: %v", err)
+		t.Fatalf("expected Fronius Austria brand to exist: %v", err)
 	}
 	var importedProd models.Product
 	if err := db.Where("sku = ?", "FRONIUS-PRIMO-8KW").First(&importedProd).Error; err != nil {
@@ -204,6 +227,13 @@ func TestAdminDataImportCSVAndJSONAllEntities(t *testing.T) {
 	}
 	if importedProd.BrandID == nil || *importedProd.BrandID != autoBrand.ID {
 		t.Fatalf("expected imported product brandId=%s, got %v", autoBrand.ID, importedProd.BrandID)
+	}
+	reqDelInUse := httptest.NewRequest(http.MethodDelete, "/api/v1/admin/brands/"+autoBrand.ID, nil)
+	reqDelInUse.Header.Set("Authorization", "Bearer "+token)
+	recDelInUse := httptest.NewRecorder()
+	handler.ServeHTTP(recDelInUse, reqDelInUse)
+	if recDelInUse.Code != http.StatusConflict {
+		t.Fatalf("expected 409 Conflict deleting brand with linked products, got %d: %s", recDelInUse.Code, recDelInUse.Body.String())
 	}
 }
 

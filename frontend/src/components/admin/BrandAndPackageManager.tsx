@@ -18,6 +18,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { ImageUploadField } from './ImageUploadField';
+import { BrandLogoBadge } from '@/components/ui/BrandLogoBadge';
 import { AdminDataToolbar } from './AdminDataToolbar';
 import { AdminStatusVaultTabs, type AdminPublishVaultMode } from './AdminStatusVaultTabs';
 import { AdminLocaleTabs, type AdminEditLocale } from './AdminContentLanguages';
@@ -1104,12 +1105,13 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                   >
                     <Star size={14} className={brand.showOnHome ? 'fill-[#ff6b19]' : ''} />
                   </button>
-                  <div className="w-14 h-9 rounded-lg border border-slate-200 bg-white flex items-center justify-center p-1 shrink-0">
-                    {brand.logoUrl ? (
-                      <img src={brand.logoUrl} alt={brand.name} className="max-h-7 max-w-12 object-contain" />
-                    ) : (
-                      <Package size={15} className="text-slate-300" />
-                    )}
+                  <div className="w-14 h-9 rounded-lg border border-slate-200 bg-white flex items-center justify-center p-1 shrink-0 overflow-hidden">
+                    <BrandLogoBadge
+                      name={brand.name || brand.english?.title || brand.slug}
+                      slug={brand.slug}
+                      logoUrl={brand.logoUrl}
+                      size="xs"
+                    />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -1285,7 +1287,7 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                 </div>
 
                 <ImageUploadField
-                  label="Logo thương hiệu (dùng chung VI/EN)"
+                  label="Logo thương hiệu (tùy chọn — để trống sẽ tự tạo biểu trưng chữ)"
                   value={editingBrand.logoUrl || ''}
                   assetId={editingBrand.logoMediaId}
                   getToken={requireToken}
@@ -1294,6 +1296,22 @@ export function BrandAndPackageManager({ getToken, initialMode = 'brands' }: Pro
                   }
                   onUrlChange={(url) => setEditingBrand({ ...editingBrand, logoUrl: url })}
                 />
+
+                {!editingBrand.logoUrl && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200/80 bg-blue-50/40 px-3.5 py-2.5">
+                    <div className="text-[11px] text-slate-600">
+                      <p className="font-bold text-[#0d2e63]">Xem trước giao diện chữ tự động (khi chưa có ảnh logo)</p>
+                      <p className="text-slate-500 mt-0.5">Website tự tạo biểu trưng ký tự + màu thương hiệu đồng bộ trên trang chủ &amp; bảng giá.</p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 shadow-xs">
+                      <BrandLogoBadge
+                        name={editingBrand.name || editingBrand.english?.title || 'Thương hiệu mới'}
+                        slug={editingBrand.slug}
+                        size="md"
+                      />
+                    </div>
+                  </div>
+                )}
 
                 {/* Compact VI / EN Text Switcher */}
                 <AdminLocaleTabs
