@@ -7,18 +7,24 @@ const unoptimizedImages = process.env.NEXT_IMAGE_UNOPTIMIZED === 'true';
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  compress: true,
   allowedDevOrigins: process.env.NEXT_PUBLIC_SITE_URL
     ? [new URL(process.env.NEXT_PUBLIC_SITE_URL).hostname]
     : [],
   output: process.env.BMSOLAR_STANDALONE === "1" ? "standalone" : undefined,
   poweredByHeader: false,
-  experimental: { cpus: 2 },
+  experimental: {
+    cpus: 2,
+    optimizePackageImports: ['lucide-react'],
+  },
   distDir: process.env.NEXT_BUILD_DIR || '.next',
   ...(process.env.BMSOLAR_STANDALONE === '1' && unoptimizedImages
     ? { outputFileTracingExcludes: imageTracingExcludes }
     : {}),
   images: {
     unoptimized: unoptimizedImages,
+    formats: ['image/avif', 'image/webp'],
+    minimumCacheTTL: 3600,
     remotePatterns: [
  {protocol:'https',hostname:'images.bizmallgroup.com',pathname:'/**'},
       { protocol: 'https', hostname: 'static.longi.com', pathname: '/5_412_612_*.png' },

@@ -16061,6 +16061,18 @@ select {
   }
 }
 
+/* ==========================================================================
+   Rendering & Paint Containment for Off-Screen Sections (INP / LCP Speedup)
+   ========================================================================== */
+.solar-brand-rows,
+.solar-brand-strip,
+.solar-suggestions-section,
+.solar-branch-about-directory,
+.solar-bill-advisor {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 460px;
+}
+
 
 
 

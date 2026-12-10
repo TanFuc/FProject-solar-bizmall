@@ -30,6 +30,7 @@ import (
 	"bmsolar-backend/internal/modules/seo"
 
 	"github.com/go-chi/chi/v5"
+	chimw "github.com/go-chi/chi/v5/middleware"
 	"go.uber.org/automaxprocs/maxprocs"
 )
 
@@ -190,6 +191,7 @@ func main() {
 	r.Use(middleware.ClientIP)
 	r.Use(middleware.Logger(logger))
 	r.Use(middleware.Recoverer(logger))
+	r.Use(chimw.Compress(5, "application/json", "text/plain", "text/html", "application/xml"))
 	r.Use(middleware.CORS(cfg.CorsAllowedOrigins))
 
 	// Concurrency limiting (if configured > 0)

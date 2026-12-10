@@ -1,4 +1,13 @@
+import * as React from 'react';
 import { articleFromApi, listFromApi, productFromApi, projectFromApi } from './public-adapters';
+
+function perRequestCache<T extends (...args: any[]) => any>(fn: T): T {
+  const reactCache =
+    typeof window === 'undefined'
+      ? (React as unknown as { cache?: <F extends (...a: any[]) => any>(f: F) => F }).cache
+      : undefined;
+  return typeof reactCache === 'function' ? reactCache(fn) : fn;
+}
 import { items, category, audience, object } from './blocks';
 import {
   ApiResponse,
@@ -150,13 +159,18 @@ async function safeFetch<T>(endpoint: string, options?: RequestInit, fallback?: 
   }
 }
 
-export async function getSiteShell(locale: ContentLocale = "vi-VN"): Promise<SiteShellData> {
+export const getSiteShell = perRequestCache(async function getSiteShell(
+  locale: ContentLocale = "vi-VN"
+): Promise<SiteShellData> {
   return safeFetch<SiteShellData>(locale === "en-US" ? "/public/site-shell?locale=en-US" : "/public/site-shell", { cache: "no-store" });
-}
+});
 
-export async function getPageBySlug(slug: string, locale: "vi-VN" | "en-US" = "vi-VN"): Promise<CMSPageData> {
+export const getPageBySlug = perRequestCache(async function getPageBySlug(
+  slug: string,
+  locale: "vi-VN" | "en-US" = "vi-VN"
+): Promise<CMSPageData> {
   return safeFetch<CMSPageData>("/public/pages/" + encodeURIComponent(slug) + "?locale=" + locale, { cache: "no-store" });
-}
+});
 
 export async function getProducts(params?: {
   locale?: ContentLocale;
@@ -207,6 +221,32 @@ export async function getProducts(params?: {
   }
 }
 
+const getAllProductsCached = perRequestCache(async function getAllProductsCached(
+  locale: string,
+  category: string,
+  brand: string,
+  audience: string,
+  sort: string,
+  search: string
+): Promise<ProductCard[]> {
+  const all: ProductCard[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const res = await getProducts({
+      locale: (locale || undefined) as ContentLocale | undefined,
+      category: category || undefined,
+      brand: brand || undefined,
+      audience: audience || undefined,
+      sort: sort || undefined,
+      search: search || undefined,
+      page,
+      pageSize: 200,
+    });
+    all.push(...res.data);
+    if (page >= res.meta.totalPages || res.data.length === 0) break;
+  }
+  return all;
+});
+
 export async function getAllProducts(params?: {
   locale?: ContentLocale;
   category?: string;
@@ -215,13 +255,14 @@ export async function getAllProducts(params?: {
   sort?: string;
   search?: string;
 }): Promise<ProductCard[]> {
-  const all: ProductCard[] = [];
-  for (let page = 1; page <= 20; page++) {
-    const res = await getProducts({ ...params, page, pageSize: 200 });
-    all.push(...res.data);
-    if (page >= res.meta.totalPages || res.data.length === 0) break;
-  }
-  return all;
+  return getAllProductsCached(
+    params?.locale || '',
+    params?.category || '',
+    params?.brand || '',
+    params?.audience || '',
+    params?.sort || '',
+    params?.search || ''
+  );
 }
 
 export async function getProductBySlug(slug: string, locale: ContentLocale = "vi-VN"): Promise<ProductDetail | null> {
@@ -376,7 +417,10 @@ export async function submitLeadRequest(payload: CreateLeadPayload): Promise<{ s
   }
 }
 
-export async function getSolutions(locale: ContentLocale = "vi-VN", strict = false): Promise<DetailedSolution[]> {
+export const getSolutions = perRequestCache(async function getSolutions(
+  locale: ContentLocale = "vi-VN",
+  strict = false
+): Promise<DetailedSolution[]> {
   try {
     const res = await publicFetch(`${API_BASE_URL}/public/solutions?locale=${locale}`, {
       next: { revalidate: process.env.NODE_ENV === 'development' ? 0 : 60 },
@@ -393,9 +437,12 @@ export async function getSolutions(locale: ContentLocale = "vi-VN", strict = fal
   if (strict || process.env.NODE_ENV === 'production') return [];
   const { fallbackSolutions } = await import('./mockData');
   return fallbackSolutions;
-}
+});
 
-export async function getSolutionBySlug(slug: string, locale: ContentLocale = "vi-VN"): Promise<DetailedSolution | null> {
+export const getSolutionBySlug = perRequestCache(async function getSolutionBySlug(
+  slug: string,
+  locale: ContentLocale = "vi-VN"
+): Promise<DetailedSolution | null> {
   try {
     const res = await publicFetch(`${API_BASE_URL}/public/solutions/${encodeURIComponent(slug)}?locale=${locale}`, {
       cache: 'no-store',
@@ -421,7 +468,7 @@ export async function getSolutionBySlug(slug: string, locale: ContentLocale = "v
         (slug === 'industrial' && s.slug === 'nha-xuong-cong-nghiep')
     ) || null
   );
-}
+});
 
 export async function getPublicContactChannels(): Promise<ContactChannelItem[]> {
   try {
@@ -800,7 +847,9 @@ export async function togglePublishAdminArticle(id: string, publish: boolean, to
 }
 
 // ---------------- Branches Public & Admin API ----------------
-export async function getPublicBranches(locale?: ContentLocale): Promise<BranchItem[]> {
+export const getPublicBranches = perRequestCache(async function getPublicBranches(
+  locale?: ContentLocale
+): Promise<BranchItem[]> {
   try {
     const query = locale ? `?locale=${encodeURIComponent(locale)}` : '';
     const res = await publicFetch(`${API_BASE_URL}/public/branches${query}`, { cache: 'no-store' });
@@ -810,9 +859,12 @@ export async function getPublicBranches(locale?: ContentLocale): Promise<BranchI
   } catch {
     return [];
   }
-}
+});
 
-export async function getPublicBranchBySlug(slug: string, locale?: ContentLocale): Promise<BranchItem | null> {
+export const getPublicBranchBySlug = perRequestCache(async function getPublicBranchBySlug(
+  slug: string,
+  locale?: ContentLocale
+): Promise<BranchItem | null> {
   try {
     const query = locale ? `?locale=${encodeURIComponent(locale)}` : '';
     const res = await publicFetch(
@@ -825,7 +877,7 @@ export async function getPublicBranchBySlug(slug: string, locale?: ContentLocale
   } catch {
     return null;
   }
-}
+});
 
 export async function fetchAdminBranches(token?: string) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -908,7 +960,9 @@ export async function getFaqs() {
 }
 
 
-export async function getProductCategories(locale?: ContentLocale): Promise<ProductCategoryItem[]> {
+export const getProductCategories = perRequestCache(async function getProductCategories(
+  locale?: ContentLocale
+): Promise<ProductCategoryItem[]> {
   const qs = locale === 'en-US' ? '?locale=en-US' : '';
   const res = await publicFetch(`${API_BASE_URL}/public/product-categories${qs}`, {
     cache: 'no-store',
@@ -916,16 +970,16 @@ export async function getProductCategories(locale?: ContentLocale): Promise<Prod
   if (!res.ok) throw new Error(`Product categories unavailable: ${res.status}`);
   const json: unknown = await res.json();
   return object(json) ? items(json.data, category) || [] : [];
-}
+});
 
-export async function getAudiences(): Promise<AudienceItem[]> {
+export const getAudiences = perRequestCache(async function getAudiences(): Promise<AudienceItem[]> {
   const res = await publicFetch(`${API_BASE_URL}/public/audiences`, {
     cache: 'no-store',
   });
   if (!res.ok) throw new Error(`Audiences unavailable: ${res.status}`);
   const json: unknown = await res.json();
   return object(json) ? items(json.data, audience) || [] : [];
-}
+});
 
 export interface RichBrandSummary extends BrandSummary {
   origin?: string;
@@ -940,7 +994,10 @@ export interface RichBrandSummary extends BrandSummary {
   productCount?: number;
 }
 
-export async function getBrands(category?: string, locale?: ContentLocale): Promise<RichBrandSummary[]> {
+export const getBrands = perRequestCache(async function getBrands(
+  category?: string,
+  locale?: ContentLocale
+): Promise<RichBrandSummary[]> {
   const sp = new URLSearchParams();
   if (category) sp.set('category', category);
   if (locale === 'en-US') sp.set('locale', 'en-US');
@@ -971,9 +1028,11 @@ export async function getBrands(category?: string, locale?: ContentLocale): Prom
       : []
   );
   return Array.from(new Map(brands.map((brand) => [brand.name.toLowerCase(), brand])).values());
-}
+});
 
-export async function getTurnkeyPackages(locale?: ContentLocale): Promise<import('@/components/blocks/BillSuggestionCatalog').TurnkeyPackageItem[]> {
+export const getTurnkeyPackages = perRequestCache(async function getTurnkeyPackages(
+  locale?: ContentLocale
+): Promise<import('@/components/blocks/BillSuggestionCatalog').TurnkeyPackageItem[]> {
   try {
     const qs = locale === 'en-US' ? '?locale=en-US' : '';
     const res = await publicFetch(`${API_BASE_URL}/public/turnkey-packages${qs}`, {
@@ -986,7 +1045,7 @@ export async function getTurnkeyPackages(locale?: ContentLocale): Promise<import
   } catch {
     return [];
   }
-}
+});
 
 async function filterOptions(path: string, valueKey: string, labelKey: string): Promise<{ value: string; label: string }[]> {
   const cacheKey = `filter:${path}:${valueKey}:${labelKey}`;

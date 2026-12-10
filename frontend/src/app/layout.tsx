@@ -11,9 +11,8 @@ import { I18nProvider } from '@/lib/i18n';
 import { Header } from '@/components/layout/Header';
 import { Footer } from '@/components/layout/Footer';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
-import { ConsultationModal } from '@/components/layout/ConsultationModal';
 import { FloatingSocialDock } from '@/components/layout/FloatingSocialDock';
-import { SolarAssistantWidget } from '@/components/layout/SolarAssistantWidget';
+import { DeferredPublicWidgets } from '@/components/layout/DeferredPublicWidgets';
 import { SiteMotionOrchestrator } from '@/components/layout/SiteMotionOrchestrator';
 import { constructMetadata } from '@/lib/seo/metadata';
 import {
@@ -29,6 +28,9 @@ import type { SiteShellData } from '@/types/bmsolar-api';
 
 
 export async function generateMetadata(): Promise<Metadata> {
+  if ((await headers()).get('x-bmsolar-admin') === '1') {
+    return {};
+  }
   const locale = await getCurrentContentLocale();
   let brandLogoUrl: string | undefined;
   try {
@@ -154,14 +156,11 @@ export default async function RootLayout({
             {/* Floating Social Actions Dock on the Right Side (Admin CRUD manageable) */}
             <FloatingSocialDock initialChannels={siteShell.socialDock || siteShell.footer.socialLinks} />
 
-            {/* BM SOLAR Guided Assistant Widget (Bottom-Left, non-intrusive on mobile) */}
-            <SolarAssistantWidget />
-
             {/* Mobile Persistent 5-Action Bottom Bar */}
             <MobileBottomNav navigation={siteShell.navigation} />
 
-            {/* Global Consultation Modal */}
-            <ConsultationModal />
+            {/* Deferred floating AI Assistant Widget + Consultation Modal (loaded after critical hydration) */}
+            <DeferredPublicWidgets />
           </BranchProvider>
         </I18nProvider>
       </body>

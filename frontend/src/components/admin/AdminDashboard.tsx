@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
+import { AdminLoadingScreen, AdminPanelSkeleton } from '@/components/admin/AdminLoadingScreen';
 import { ProductSpecifications } from './ProductSpecifications';
 import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
 import { BrandLogoBadge } from '@/components/ui/BrandLogoBadge';
@@ -19,21 +21,74 @@ import {
   matchSolutionPriceTiers,
   productMatchesPriceTier,
 } from '@/lib/utils/solution-price-tiers';
-import MediaManager from '@/components/admin/MediaManager';
 import { AdminContentNavigation } from '@/components/admin/AdminContentNavigation';
-import { HomeBannerEditor } from '@/components/admin/HomeBannerEditor';
-import { AccountEditor } from '@/components/admin/AccountEditor';
-import { NavigationEditor } from '@/components/admin/NavigationEditor';
-import { KeywordResearch } from '@/components/admin/KeywordResearch';
-import { AssistantConfigManager } from '@/components/admin/AssistantConfigManager';
-import { BrandAndPackageManager } from '@/components/admin/BrandAndPackageManager';
 import { AdminDataToolbar } from '@/components/admin/AdminDataToolbar';
 import { AdminPaginationBar, useAdminPagination } from '@/components/admin/AdminPaginationBar';
 import { AdminStatusVaultTabs, type AdminPublishVaultMode } from '@/components/admin/AdminStatusVaultTabs';
-import { AdminMediaVault } from '@/components/admin/AdminMediaVault';
 import { generateVietnameseSlug } from '@/lib/admin/data-io';
 import Image from 'next/image';
 import { hasDocumentContent, replaceDocument } from '@/lib/api/content-body';
+
+const MediaManager = dynamic(() => import('@/components/admin/MediaManager'), {
+  ssr: false,
+  loading: () => <AdminPanelSkeleton label="Đang tải trình quản lý Ảnh & Nội dung…" />,
+});
+const HomeBannerEditor = dynamic(
+  () => import('@/components/admin/HomeBannerEditor').then((m) => m.HomeBannerEditor),
+  {
+    ssr: false,
+    loading: () => <AdminPanelSkeleton label="Đang tải trình cấu hình Banner trang chủ…" />,
+  }
+);
+const AccountEditor = dynamic(
+  () => import('@/components/admin/AccountEditor').then((m) => m.AccountEditor),
+  {
+    ssr: false,
+    loading: () => <AdminPanelSkeleton label="Đang tải thông tin tài khoản quản trị…" />,
+  }
+);
+const NavigationEditor = dynamic(
+  () => import('@/components/admin/NavigationEditor').then((m) => m.NavigationEditor),
+  {
+    ssr: false,
+    loading: () => <AdminPanelSkeleton label="Đang tải trình chỉnh sửa Menu đầu trang…" />,
+  }
+);
+const KeywordResearch = dynamic(
+  () => import('@/components/admin/KeywordResearch').then((m) => m.KeywordResearch),
+  {
+    ssr: false,
+    loading: () => <AdminPanelSkeleton label="Đang tải hệ thống SEO & Index toàn trang…" />,
+  }
+);
+const AssistantConfigManager = dynamic(
+  () => import('@/components/admin/AssistantConfigManager').then((m) => m.AssistantConfigManager),
+  {
+    ssr: false,
+    loading: () => <AdminPanelSkeleton label="Đang tải cấu hình Trợ lý AI BM SOLAR…" />,
+  }
+);
+const BrandAndPackageManager = dynamic(
+  () => import('@/components/admin/BrandAndPackageManager').then((m) => m.BrandAndPackageManager),
+  {
+    ssr: false,
+    loading: () => <AdminPanelSkeleton label="Đang tải phân hệ Danh mục, Thương hiệu & Gói trọn gói…" />,
+  }
+);
+const AdminMediaVault = dynamic(
+  () => import('@/components/admin/AdminMediaVault').then((m) => m.AdminMediaVault),
+  {
+    ssr: false,
+    loading: () => <AdminPanelSkeleton label="Đang tải Kho Ảnh & Lấy Link…" />,
+  }
+);
+const RichContentEditor = dynamic(
+  () => import('@/components/admin/RichContentEditor').then((m) => m.RichContentEditor),
+  {
+    ssr: false,
+    loading: () => <AdminPanelSkeleton label="Đang tải trình soạn thảo nội dung…" />,
+  }
+);
 
 function shouldIgnoreRowClick(e: React.MouseEvent): boolean {
   const target = e.target;
@@ -46,7 +101,6 @@ function shouldIgnoreRowClick(e: React.MouseEvent): boolean {
   const selectedText = typeof window !== 'undefined' ? window.getSelection()?.toString() : '';
   return Boolean(selectedText && selectedText.trim().length > 0);
 }
-import { RichContentEditor } from '@/components/admin/RichContentEditor';
 import { AdminContentLanguages, AdminLocaleTabs, type AdminEditLocale } from '@/components/admin/AdminContentLanguages';
 import { BranchAboutView, buildBranchPreview } from '@/components/blocks/BranchAboutView';
 import { ImageUploadField } from '@/components/admin/ImageUploadField';
@@ -307,6 +361,8 @@ const TAB_TITLES: Record<string, string> = {
 
 export default function AdminDashboard({ section }: { section?: "about" | "media" | "vault" | "banner" | "account" | "seo" | "navigation" | "assistant" | "categories" | "brands" | "packages" }) {
   const [checkingSession, setCheckingSession] = useState(true);
+  const [syncingData, setSyncingData] = useState(false);
+  const bgLoadTimersRef = useRef<number[]>([]);
   const [token, setToken] = useState<string | null>(null);
   const [email, setEmail] = useState('admin@bmsolar.vn');
   const [password, setPassword] = useState('');
@@ -501,7 +557,14 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
         const access = profile?.ok && saved ? saved : await forceReLogin();
         if (!active) return;
         setToken(access);
-        if (!section) loadAllAdminData(access);
+        if (!section) {
+          const urlTab = new URLSearchParams(window.location.search).get('tab');
+          const initialTab =
+            urlTab && Object.hasOwn(TAB_TITLES, urlTab)
+              ? (urlTab as typeof activeTab)
+              : 'dashboard';
+          void loadAllAdminData(access, initialTab);
+        }
       } catch {
         if (active) localStorage.removeItem('bmsolar_admin_token');
       } finally {
@@ -509,17 +572,68 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       }
     }
     void restoreSession();
-    return () => { active = false; };
+    return () => {
+      active = false;
+      bgLoadTimersRef.current.forEach((id) => window.clearTimeout(id));
+      bgLoadTimersRef.current = [];
+    };
   }, [section]);
 
-  const loadAllAdminData = (jwtToken?: string) => {
-    fetchLiveLeads(jwtToken);
-    fetchSolutionsList(jwtToken);
-    fetchChannelsList(jwtToken);
-    fetchBranchesList(jwtToken);
-    fetchProductsList(jwtToken);
-    fetchProjectsList(jwtToken);
-    fetchArticlesList(jwtToken);
+  const loadAllAdminData = async (jwtToken?: string, priorityTab?: typeof activeTab) => {
+    // Clear any previously queued background fetches
+    bgLoadTimersRef.current.forEach((id) => window.clearTimeout(id));
+    bgLoadTimersRef.current = [];
+    setSyncingData(true);
+
+    const targetTab = priorityTab || activeTab;
+    const loaders = {
+      leads: () => fetchLiveLeads(jwtToken),
+      solutions: () => fetchSolutionsList(jwtToken),
+      social: () => fetchChannelsList(jwtToken),
+      branches: () => fetchBranchesList(jwtToken),
+      products: () => fetchProductsList(jwtToken),
+      projects: () => fetchProjectsList(jwtToken),
+      articles: () => fetchArticlesList(jwtToken),
+    };
+    type LoaderKey = keyof typeof loaders;
+    const allKeys = Object.keys(loaders) as LoaderKey[];
+
+    // Prioritize the active tab immediately so it renders fast without hitting backend rate-limit bursts
+    const primaryKeys: LoaderKey[] =
+      targetTab === 'dashboard'
+        ? ['leads', 'products', 'solutions']
+        : targetTab in loaders
+          ? [targetTab as LoaderKey]
+          : ['leads'];
+
+    await Promise.allSettled(primaryKeys.map((k) => loaders[k]()));
+
+    const remainingKeys = allKeys.filter((k) => !primaryKeys.includes(k));
+    if (remainingKeys.length === 0) {
+      setSyncingData(false);
+      return;
+    }
+
+    // Stagger remaining background tabs in two gentle batches so badge counts & tabs stay fresh
+    const mid = Math.ceil(remainingKeys.length / 2);
+    const batch1 = remainingKeys.slice(0, mid);
+    const batch2 = remainingKeys.slice(mid);
+
+    const t1 = window.setTimeout(() => {
+      void Promise.allSettled(batch1.map((k) => loaders[k]())).finally(() => {
+        if (batch2.length === 0) setSyncingData(false);
+      });
+    }, 160);
+    bgLoadTimersRef.current.push(t1);
+
+    if (batch2.length > 0) {
+      const t2 = window.setTimeout(() => {
+        void Promise.allSettled(batch2.map((k) => loaders[k]())).finally(() => {
+          setSyncingData(false);
+        });
+      }, 360);
+      bgLoadTimersRef.current.push(t2);
+    }
   };
 
   const fetchBranchesList = async (jwtToken?: string) => {
@@ -2169,8 +2283,16 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const projectsPagination = useAdminPagination(filteredProjects, 12);
   const articlesPagination = useAdminPagination(filteredArticles, 12);
 
-  // If not logged in, show Admin Login view
-  if (checkingSession) return <div role="status" className="grid min-h-screen place-items-center bg-slate-50 text-slate-700">Đang mở trang quản trị…</div>;
+  // Branded fullscreen loading screen while verifying Admin JWT session
+  if (checkingSession) {
+    return (
+      <AdminLoadingScreen
+        label="Đang mở trang quản trị BM SOLAR…"
+        sublabel="Đang xác thực phiên đăng nhập và đồng bộ không gian làm việc"
+        stageText="Đang xác thực phiên…"
+      />
+    );
+  }
 
   if (!token) {
     return (
@@ -2321,14 +2443,25 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
             </button>
             {/* Server Connection Status Pill */}
             <div className="hidden md:inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/10 text-white/90 text-xs font-medium backdrop-blur-xs shadow-xs">
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
-              </span>
-              <Database className="w-3.5 h-3.5 text-emerald-400" />
-              <span className="text-white/80">
-                Dịch vụ dữ liệu <strong className="text-emerald-300 font-semibold">Kết nối ổn định</strong>
-              </span>
+              {syncingData ? (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 text-amber-300 animate-spin" />
+                  <span className="text-white/85">
+                    Dữ liệu <strong className="text-amber-200 font-semibold">Đang đồng bộ…</strong>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                  </span>
+                  <Database className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="text-white/80">
+                    Dịch vụ dữ liệu <strong className="text-emerald-300 font-semibold">Kết nối ổn định</strong>
+                  </span>
+                </>
+              )}
             </div>
             {/* Purge Cache Button */}
             <button

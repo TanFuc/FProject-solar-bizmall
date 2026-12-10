@@ -96,6 +96,17 @@ func (h *Handler) GetPublicCategories(w http.ResponseWriter, r *http.Request) {
 		errors.WriteJSON(w, r, errors.Internal("Failed to list categories"))
 		return
 	}
+	mediaIDs := make([]string, 0, len(rows))
+	for _, row := range rows {
+		if row.MediaID != nil && *row.MediaID != "" {
+			mediaIDs = append(mediaIDs, *row.MediaID)
+		}
+	}
+	mediaURLMap, err := media.ResolvePublicURLsBatch(h.db, h.cfg, mediaIDs)
+	if err != nil {
+		errors.WriteJSON(w, r, errors.Internal("Failed to resolve category media"))
+		return
+	}
 	out := make([]CategoryPublicDTO, 0, len(rows))
 	for _, row := range rows {
 		if row.English != nil {
@@ -111,12 +122,7 @@ func (h *Handler) GetPublicCategories(w http.ResponseWriter, r *http.Request) {
 		}
 		url := ""
 		if row.MediaID != nil {
-			resolved, err := media.ResolvePublicURL(h.db, h.cfg, *row.MediaID)
-			if err != nil {
-				errors.WriteJSON(w, r, errors.Internal("Failed to resolve category media"))
-				return
-			}
-			url = resolved
+			url = mediaURLMap[*row.MediaID]
 		}
 		out = append(out, CategoryPublicDTO{ProductCategory: row, ImageURL: url})
 	}
@@ -133,16 +139,22 @@ func (h *Handler) GetPublicAudiences(w http.ResponseWriter, r *http.Request) {
 		errors.WriteJSON(w, r, errors.Internal("Failed to list audiences"))
 		return
 	}
+	mediaIDs := make([]string, 0, len(rows))
+	for _, row := range rows {
+		if row.HeroMediaID != nil && *row.HeroMediaID != "" {
+			mediaIDs = append(mediaIDs, *row.HeroMediaID)
+		}
+	}
+	mediaURLMap, err := media.ResolvePublicURLsBatch(h.db, h.cfg, mediaIDs)
+	if err != nil {
+		errors.WriteJSON(w, r, errors.Internal("Failed to resolve audience media"))
+		return
+	}
 	out := make([]AudiencePublicDTO, 0, len(rows))
 	for _, row := range rows {
 		url := ""
 		if row.HeroMediaID != nil {
-			resolved, err := media.ResolvePublicURL(h.db, h.cfg, *row.HeroMediaID)
-			if err != nil {
-				errors.WriteJSON(w, r, errors.Internal("Failed to resolve audience media"))
-				return
-			}
-			url = resolved
+			url = mediaURLMap[*row.HeroMediaID]
 		}
 		out = append(out, AudiencePublicDTO{Audience: row, ImageURL: url})
 	}
@@ -372,6 +384,18 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	coverIDs := make([]string, 0, len(products))
+	for _, prod := range products {
+		if prod.CoverMediaID != nil && *prod.CoverMediaID != "" {
+			coverIDs = append(coverIDs, *prod.CoverMediaID)
+		}
+	}
+	coverMap, mediaErr := media.ResolvePublicURLsBatch(h.db, h.cfg, coverIDs)
+	if mediaErr != nil {
+		errors.WriteJSON(w, r, errors.Internal("Failed to resolve media"))
+		return
+	}
+
 	cards := make([]ProductCardDTO, 0, len(products))
 	for _, prod := range products {
 		catSlug, catName := "", ""
@@ -390,12 +414,10 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 		}
 		var coverURL *string
 		if prod.CoverMediaID != nil {
-			url, mediaErr := media.ResolvePublicURL(h.db, h.cfg, *prod.CoverMediaID)
-			if mediaErr != nil {
-				errors.WriteJSON(w, r, errors.Internal("Failed to resolve media"))
-				return
+			if url, ok := coverMap[*prod.CoverMediaID]; ok && url != "" {
+				u := url
+				coverURL = &u
 			}
-			coverURL = &url
 		}
 		audCodes := make([]string, 0, len(prod.Audiences))
 		for _, pa := range prod.Audiences {
@@ -635,23 +657,42 @@ func (h *Handler) AdminListCategories(w http.ResponseWriter, r *http.Request) {
 	var cats []models.ProductCategory
 	h.db.Order("sort_order asc, name asc").Find(&cats)
 
+	type catCountRow struct {
+		CategoryID     string
+		TotalCount     int64
+		PublishedCount int64
+	}
+	var countRows []catCountRow
+	h.db.Model(&models.Product{}).
+		Select("category_id, COUNT(*) AS total_count, SUM(CASE WHEN status = 'published' THEN 1 ELSE 0 END) AS published_count").
+		Group("category_id").
+		Scan(&countRows)
+	countsByCat := make(map[string]catCountRow, len(countRows))
+	for _, row := range countRows {
+		countsByCat[row.CategoryID] = row
+	}
+
+	mediaIDs := make([]string, 0, len(cats))
+	for _, c := range cats {
+		if c.MediaID != nil && *c.MediaID != "" {
+			mediaIDs = append(mediaIDs, *c.MediaID)
+		}
+	}
+	mediaURLMap, _ := media.ResolvePublicURLsBatch(h.db, h.cfg, mediaIDs)
+
 	out := make([]CategoryAdminDTO, 0, len(cats))
 	for _, c := range cats {
-		var totalCount, publishedCount int64
-		h.db.Model(&models.Product{}).Where("category_id = ?", c.ID).Count(&totalCount)
-		h.db.Model(&models.Product{}).Where("category_id = ? AND status = ?", c.ID, "published").Count(&publishedCount)
+		counts := countsByCat[c.ID]
 		imgURL := ""
 		if c.MediaID != nil && *c.MediaID != "" {
-			if resolved, err := media.ResolvePublicURL(h.db, h.cfg, *c.MediaID); err == nil {
-				imgURL = resolved
-			}
+			imgURL = mediaURLMap[*c.MediaID]
 		}
 		out = append(out, CategoryAdminDTO{
 			ProductCategory:       c,
 			ImageURL:              imgURL,
-			ProductCount:          totalCount,
-			PublishedProductCount: publishedCount,
-			DraftProductCount:     totalCount - publishedCount,
+			ProductCount:          counts.TotalCount,
+			PublishedProductCount: counts.PublishedCount,
+			DraftProductCount:     counts.TotalCount - counts.PublishedCount,
 		})
 	}
 
@@ -802,13 +843,22 @@ func (h *Handler) AdminListBrands(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	logoIDs := make([]string, 0, len(brands))
+	for i := range brands {
+		if (brands[i].LogoURL == nil || strings.TrimSpace(*brands[i].LogoURL) == "") && brands[i].LogoMediaID != nil && *brands[i].LogoMediaID != "" {
+			logoIDs = append(logoIDs, *brands[i].LogoMediaID)
+		}
+	}
+	logoMap, _ := media.ResolvePublicURLsBatch(h.db, h.cfg, logoIDs)
+
 	for i := range brands {
 		brands[i].ProductCount = totalMap[brands[i].ID]
 		brands[i].PublishedProductCount = pubMap[brands[i].ID]
 		brands[i].DraftProductCount = draftMap[brands[i].ID]
 		if (brands[i].LogoURL == nil || strings.TrimSpace(*brands[i].LogoURL) == "") && brands[i].LogoMediaID != nil {
-			if resolved, err := media.ResolvePublicURL(h.db, h.cfg, *brands[i].LogoMediaID); err == nil && resolved != "" {
-				brands[i].LogoURL = &resolved
+			if resolved := logoMap[*brands[i].LogoMediaID]; resolved != "" {
+				rURL := resolved
+				brands[i].LogoURL = &rURL
 			}
 		}
 	}
@@ -979,18 +1029,24 @@ func (h *Handler) AdminListProducts(w http.ResponseWriter, r *http.Request) {
 	h.db.Preload("Category").Preload("Brand").Preload("Brands", func(tx *gorm.DB) *gorm.DB { return tx.Order("sort_order asc, brand_id asc") }).Preload("Brands.Brand").Preload("Media", func(tx *gorm.DB) *gorm.DB { return tx.Order("sort_order, id") }).
 		Order("CASE WHEN status = 'published' THEN 0 ELSE 1 END asc, created_at desc").Offset(p.Offset).Limit(p.PageSize).Find(&products)
 
+	adminCoverIDs := make([]string, 0, len(products))
+	for index := range products {
+		if products[index].CoverMediaID != nil && *products[index].CoverMediaID != "" {
+			adminCoverIDs = append(adminCoverIDs, *products[index].CoverMediaID)
+		}
+	}
+	adminCoverMap, coverErr := media.ResolvePublicURLsBatch(h.db, h.cfg, adminCoverIDs)
+	if coverErr != nil {
+		errors.WriteJSON(w, r, errors.Internal("Failed to resolve cover media"))
+		return
+	}
+
 	for index := range products {
 		row := &products[index]
 		row.BrandIDs = collectProductBrandIDs(row)
-		if row.CoverMediaID == nil {
-			continue
+		if row.CoverMediaID != nil {
+			row.CoverMediaURL = adminCoverMap[*row.CoverMediaID]
 		}
-		url, err := media.ResolvePublicURL(h.db, h.cfg, *row.CoverMediaID)
-		if err != nil {
-			errors.WriteJSON(w, r, errors.Internal("Failed to resolve cover media"))
-			return
-		}
-		row.CoverMediaURL = url
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -1475,6 +1531,18 @@ func (h *Handler) GetPublicBrands(w http.ResponseWriter, r *http.Request) {
 		errors.WriteJSON(w, r, errors.Internal("Failed to list brands"))
 		return
 	}
+	brandLogoIDs := make([]string, 0, len(rows))
+	for _, row := range rows {
+		if (row.LogoURL == nil || strings.TrimSpace(*row.LogoURL) == "") && row.LogoMediaID != nil && *row.LogoMediaID != "" {
+			brandLogoIDs = append(brandLogoIDs, *row.LogoMediaID)
+		}
+	}
+	brandLogoMap, logoErr := media.ResolvePublicURLsBatch(h.db, h.cfg, brandLogoIDs)
+	if logoErr != nil {
+		errors.WriteJSON(w, r, errors.Internal("Failed to resolve brand logo"))
+		return
+	}
+
 	result := make([]BrandPublicDTO, 0, len(rows))
 	for _, row := range rows {
 		logoURL := ""
@@ -1482,12 +1550,7 @@ func (h *Handler) GetPublicBrands(w http.ResponseWriter, r *http.Request) {
 			logoURL = strings.TrimSpace(*row.LogoURL)
 		}
 		if logoURL == "" && row.LogoMediaID != nil {
-			resolved, err := media.ResolvePublicURL(h.db, h.cfg, *row.LogoMediaID)
-			if err != nil {
-				errors.WriteJSON(w, r, errors.Internal("Failed to resolve brand logo"))
-				return
-			}
-			logoURL = resolved
+			logoURL = brandLogoMap[*row.LogoMediaID]
 		}
 		var count int64
 		cntQ := h.db.Model(&models.Product{}).
