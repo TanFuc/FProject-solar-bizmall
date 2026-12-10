@@ -37,8 +37,8 @@ func FromRequest(r *http.Request) Params {
 	pageSize := 12
 	if psStr := query.Get("pageSize"); psStr != "" {
 		if ps, err := strconv.Atoi(psStr); err == nil && ps > 0 {
-			if ps > 50 {
-				ps = 50
+			if ps > 200 {
+				ps = 200
 			}
 			pageSize = ps
 		}

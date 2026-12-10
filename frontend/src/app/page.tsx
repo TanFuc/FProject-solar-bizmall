@@ -4,7 +4,7 @@ import { pageCopy } from '@/lib/api/visuals';
 import { BrandStrip } from '@/components/blocks/BrandStrip';
 import React from 'react';
 import { Metadata } from 'next';
-import { getBrands, getProductCategories, getAudiences, getProducts, getSiteShell } from '@/lib/api/client';
+import { getAllProducts, getBrands, getProductCategories, getAudiences, getSiteShell } from '@/lib/api/client';
 import { constructMetadata } from '@/lib/seo/metadata';
 import { HeroCarousel } from '@/components/blocks/HeroCarousel';
 import { CategoryStrip } from '@/components/blocks/CategoryStrip';
@@ -36,15 +36,6 @@ export async function generateMetadata(): Promise<Metadata> {
   });
 }
 
-async function allPublished<T>(fetchPage: (page: number) => Promise<{ data: T[]; meta: { totalPages: number } }>) {
-  const results: T[] = [];
-  for (let page = 1; ; page++) {
-    const result = await fetchPage(page);
-    results.push(...result.data);
-    if (page >= result.meta.totalPages || !result.data.length) return results;
-  }
-}
-
 function curatedFirst<T extends { id: string }>(curated: T[] | undefined, published: T[]) {
   const byId = new Map(published.map(item => [item.id, item]));
   return [...new Map([...(curated || []).flatMap(item => byId.has(item.id) ? [[item.id, byId.get(item.id)!] as const] : []), ...byId]).values()];
@@ -55,7 +46,7 @@ export default async function HomePage() {
   const [categories, audienceRows, products, brands, translate] = await Promise.all([
     getProductCategories(page.locale),
     getAudiences(),
-    allPublished(p => getProducts({ page: p, pageSize: 50, locale: page.locale })),
+    getAllProducts({ locale: page.locale }),
     getBrands(undefined, page.locale),
     labelsForLocale(page.locale),
   ]);

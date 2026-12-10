@@ -658,28 +658,37 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const fetchLiveLeads = async (jwtToken?: string) => {
     try {
       const tok = jwtToken || token || (await ensureValidToken());
-      const res = await fetch(API_BASE_URL + '/admin/leads', {
-        headers: { Authorization: `Bearer ${tok}` },
-      });
-      if (res.ok) {
+      const allItems: any[] = [];
+      for (let page = 1; page <= 25; page++) {
+        const res = await fetch(`${API_BASE_URL}/admin/leads?page=${page}&pageSize=200`, {
+          headers: { Authorization: `Bearer ${tok}` },
+          cache: 'no-store',
+        });
+        if (!res.ok) break;
         const json = await res.json();
-        if (json.data && Array.isArray(json.data.items)) {
-          const mapped: LeadItem[] = json.data.items.map((item: any, idx: number) => ({
-            id: item.id || `lead_api_${idx}`,
-            fullName: item.fullName || item.name || 'Khách hàng',
-            phone: item.phone || '',
-            address: item.address || 'Chưa cập nhật',
-            roofType: item.roofType || 'Mái tôn',
-            monthlyElectricityCost: item.monthlyCost || item.monthlyElectricityCost || 'Theo khảo sát',
-            branch: item.branchName || 'Toàn quốc',
-            branchId: item.branchId,
-            notes: item.notes || '',
-            status: item.status || 'new',
-            createdAt: item.createdAt ? new Date(item.createdAt).toLocaleString('vi-VN') : 'Vừa xong',
-          }));
-          setLeads(mapped);
-        }
+        const rows = Array.isArray(json?.data)
+          ? json.data
+          : Array.isArray(json?.data?.items)
+            ? json.data.items
+            : [];
+        allItems.push(...rows);
+        const totalPages = typeof json?.meta?.totalPages === 'number' ? json.meta.totalPages : 1;
+        if (page >= totalPages || rows.length === 0) break;
       }
+      const mapped: LeadItem[] = allItems.map((item: any, idx: number) => ({
+        id: item.id || `lead_api_${idx}`,
+        fullName: item.fullName || item.name || 'Khách hàng',
+        phone: item.phone || '',
+        address: item.address || 'Chưa cập nhật',
+        roofType: item.roofType || 'Mái tôn',
+        monthlyElectricityCost: item.monthlyCost || item.monthlyElectricityCost || 'Theo khảo sát',
+        branch: item.branchName || 'Toàn quốc',
+        branchId: item.branchId,
+        notes: item.notes || '',
+        status: item.status || 'new',
+        createdAt: item.createdAt ? new Date(item.createdAt).toLocaleString('vi-VN') : 'Vừa xong',
+      }));
+      setLeads(mapped);
     } catch {}
   };
 

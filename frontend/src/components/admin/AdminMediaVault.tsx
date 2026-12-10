@@ -58,14 +58,20 @@ export function AdminMediaVault({ getToken }: { getToken: () => Promise<string |
     setLoading(true);
     try {
       const token = await getToken();
-      const res = await fetch(`${API_BASE_URL}/admin/media?page=1&pageSize=200`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        cache: 'no-store',
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const json = await res.json();
-      const rows = Array.isArray(json?.data) ? (json.data as MediaVaultItem[]) : [];
-      setItems(rows);
+      const allRows: MediaVaultItem[] = [];
+      for (let page = 1; page <= 20; page++) {
+        const res = await fetch(`${API_BASE_URL}/admin/media?page=${page}&pageSize=200`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          cache: 'no-store',
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const json = await res.json();
+        const rows = Array.isArray(json?.data) ? (json.data as MediaVaultItem[]) : [];
+        allRows.push(...rows);
+        const totalPages = typeof json?.meta?.totalPages === 'number' ? json.meta.totalPages : 1;
+        if (page >= totalPages || rows.length === 0) break;
+      }
+      setItems(allRows);
     } catch (err) {
       setNotice({
         type: 'err',

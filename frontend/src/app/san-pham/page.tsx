@@ -19,7 +19,7 @@ import {
   Sun,
   Wrench,
 } from 'lucide-react';
-import { getProducts, getAudiences, getProductCategories, getBrands, getSiteShell } from '@/lib/api/client';
+import { getAllProducts, getProducts, getAudiences, getProductCategories, getBrands, getSiteShell } from '@/lib/api/client';
 import { equipmentBrandSuggestions } from '@/lib/utils/equipment-directory';
 import { resolveBrandLogo } from '@/lib/utils/brand-logos';
 import { getPageVisuals } from '@/lib/api/visuals';
@@ -125,7 +125,7 @@ export default async function ProductsPage({ searchParams }: Props) {
       sort: resolvedSearchParams.sort,
       search: resolvedSearchParams.q,
     }),
-    getProducts({ locale: visuals.page.locale, page: 1, pageSize: 100 }),
+    getAllProducts({ locale: visuals.page.locale }),
     getProductCategories(visuals.page.locale),
     getAudiences(),
     getBrands(resolvedSearchParams.category, visuals.page.locale),
@@ -134,7 +134,7 @@ export default async function ProductsPage({ searchParams }: Props) {
   ]);
 
   const categoryCounts = new Map<string, number>();
-  for (const item of allCatalogSample.data) {
+  for (const item of allCatalogSample) {
     const rawSlug = item.category?.slug;
     if (rawSlug) {
       const normalized = LEGACY_CATEGORY_ALIAS[rawSlug] || rawSlug;
@@ -367,7 +367,7 @@ export default async function ProductsPage({ searchParams }: Props) {
           {!hasActiveFilters ? (
             <ProductCategoryCarousels
               categories={allCategories}
-              products={allCatalogSample.data}
+              products={allCatalogSample}
               english={visuals.page.locale === 'en-US'}
             />
           ) : (
@@ -453,7 +453,7 @@ export default async function ProductsPage({ searchParams }: Props) {
         </div>
       </section>
 
-      <ProductSuggestions initialProducts={allCatalogSample.data} locale={visuals.page.locale} />
+      <ProductSuggestions initialProducts={allCatalogSample} locale={visuals.page.locale} />
     </div>
   );
 }

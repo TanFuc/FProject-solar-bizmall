@@ -57,6 +57,7 @@ func (h *Handler) RegisterRoutes(r chi.Router) {
 		pr.Get("/admin/brands", h.AdminListBrands)
 		pr.Post("/admin/brands", h.AdminCreateBrand)
 		pr.Put("/admin/brands/{id}", h.AdminUpdateBrand)
+		pr.Post("/admin/brands/{id}/publish-products", h.AdminPublishBrandProducts)
 		pr.Delete("/admin/brands/{id}", h.AdminDeleteBrand)
 
 		// Turnkey Packages
@@ -226,6 +227,8 @@ type ProductCardDTO struct {
 	Summary         string   `json:"summary"`
 	CategorySlug    string   `json:"categorySlug"`
 	CategoryName    string   `json:"categoryName"`
+	BrandID         *string  `json:"brandId,omitempty"`
+	BrandSlug       *string  `json:"brandSlug,omitempty"`
 	BrandName       *string  `json:"brandName,omitempty"`
 	CoverURL        *string  `json:"coverUrl,omitempty"`
 	PriceMin        *int64   `json:"priceMin,omitempty"`
@@ -308,9 +311,14 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 			catSlug = prod.Category.Slug
 			catName = prod.Category.Name
 		}
-		var brandName *string
+		var brandID, brandSlug, brandName *string
 		if prod.Brand != nil {
-			brandName = &prod.Brand.Name
+			bID := prod.Brand.ID
+			bSlug := prod.Brand.Slug
+			bName := prod.Brand.Name
+			brandID = &bID
+			brandSlug = &bSlug
+			brandName = &bName
 		}
 		var coverURL *string
 		if prod.CoverMediaID != nil {
@@ -349,6 +357,8 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 			Summary:         prod.Summary,
 			CategorySlug:    catSlug,
 			CategoryName:    catName,
+			BrandID:         brandID,
+			BrandSlug:       brandSlug,
 			BrandName:       brandName,
 			CoverURL:        coverURL,
 			PriceMin:        prod.PriceMin,
@@ -519,8 +529,10 @@ func (h *Handler) GetPublicProductDetail(w http.ResponseWriter, r *http.Request)
 
 type CategoryAdminDTO struct {
 	models.ProductCategory
-	ImageURL     string `json:"imageUrl,omitempty"`
-	ProductCount int64  `json:"productCount"`
+	ImageURL              string `json:"imageUrl,omitempty"`
+	ProductCount          int64  `json:"productCount"`
+	PublishedProductCount int64  `json:"publishedProductCount"`
+	DraftProductCount     int64  `json:"draftProductCount"`
 }
 
 func (h *Handler) AdminListCategories(w http.ResponseWriter, r *http.Request) {
@@ -529,8 +541,9 @@ func (h *Handler) AdminListCategories(w http.ResponseWriter, r *http.Request) {
 
 	out := make([]CategoryAdminDTO, 0, len(cats))
 	for _, c := range cats {
-		var count int64
-		h.db.Model(&models.Product{}).Where("category_id = ?", c.ID).Count(&count)
+		var totalCount, publishedCount int64
+		h.db.Model(&models.Product{}).Where("category_id = ?", c.ID).Count(&totalCount)
+		h.db.Model(&models.Product{}).Where("category_id = ? AND status = ?", c.ID, "published").Count(&publishedCount)
 		imgURL := ""
 		if c.MediaID != nil && *c.MediaID != "" {
 			if resolved, err := media.ResolvePublicURL(h.db, h.cfg, *c.MediaID); err == nil {
@@ -538,9 +551,11 @@ func (h *Handler) AdminListCategories(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		out = append(out, CategoryAdminDTO{
-			ProductCategory: c,
-			ImageURL:        imgURL,
-			ProductCount:    count,
+			ProductCategory:       c,
+			ImageURL:              imgURL,
+			ProductCount:          totalCount,
+			PublishedProductCount: publishedCount,
+			DraftProductCount:     totalCount - publishedCount,
 		})
 	}
 
@@ -670,21 +685,31 @@ func (h *Handler) AdminListBrands(w http.ResponseWriter, r *http.Request) {
 
 	type brandCountRow struct {
 		BrandID string
+		Status  string
 		Count   int64
 	}
 	var countRows []brandCountRow
 	h.db.Model(&models.Product{}).
-		Select("brand_id, COUNT(*) as count").
+		Select("brand_id, status, COUNT(*) as count").
 		Where("brand_id IS NOT NULL AND brand_id != ''").
-		Group("brand_id").
+		Group("brand_id, status").
 		Scan(&countRows)
-	countMap := make(map[string]int64, len(countRows))
+	totalMap := make(map[string]int64)
+	pubMap := make(map[string]int64)
+	draftMap := make(map[string]int64)
 	for _, row := range countRows {
-		countMap[row.BrandID] = row.Count
+		totalMap[row.BrandID] += row.Count
+		if strings.EqualFold(strings.TrimSpace(row.Status), "published") {
+			pubMap[row.BrandID] += row.Count
+		} else {
+			draftMap[row.BrandID] += row.Count
+		}
 	}
 
 	for i := range brands {
-		brands[i].ProductCount = countMap[brands[i].ID]
+		brands[i].ProductCount = totalMap[brands[i].ID]
+		brands[i].PublishedProductCount = pubMap[brands[i].ID]
+		brands[i].DraftProductCount = draftMap[brands[i].ID]
 		if (brands[i].LogoURL == nil || strings.TrimSpace(*brands[i].LogoURL) == "") && brands[i].LogoMediaID != nil {
 			if resolved, err := media.ResolvePublicURL(h.db, h.cfg, *brands[i].LogoMediaID); err == nil && resolved != "" {
 				brands[i].LogoURL = &resolved
@@ -795,6 +820,44 @@ func (h *Handler) AdminUpdateBrand(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": existing})
+}
+
+func (h *Handler) AdminPublishBrandProducts(w http.ResponseWriter, r *http.Request) {
+	brandID := chi.URLParam(r, "id")
+	var brand models.Brand
+	if err := h.db.Where("id = ?", brandID).First(&brand).Error; err != nil {
+		errors.WriteJSON(w, r, errors.NotFound("Brand not found"))
+		return
+	}
+	now := time.Now().UTC()
+	res := h.db.Model(&models.Product{}).
+		Where("brand_id = ? AND status != ?", brandID, "published").
+		Updates(map[string]any{"status": "published", "published_at": now})
+	if res.Error != nil {
+		errors.WriteJSON(w, r, errors.Internal("Failed to publish brand products"))
+		return
+	}
+	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+		EventType:        "ContentPublished",
+		ResourceType:     "page",
+		ResourceID:       brand.ID,
+		CanonicalPath:    "/",
+		PublicationState: "published",
+	})
+	seoauto.NotifyRevalidateAsync(h.cfg, seoauto.OutboxEvent{
+		EventType:        "ContentPublished",
+		ResourceType:     "product",
+		ResourceID:       brand.ID,
+		CanonicalPath:    "/san-pham",
+		PublicationState: "published",
+	})
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"data": map[string]any{
+			"brandId":  brandID,
+			"affected": res.RowsAffected,
+		},
+	})
 }
 
 func (h *Handler) AdminDeleteBrand(w http.ResponseWriter, r *http.Request) {

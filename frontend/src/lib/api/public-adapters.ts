@@ -9,7 +9,10 @@ export function productFromApi(v: unknown): ProductCard | undefined {
  const categorySlug = text(v.categorySlug) ?? (object(v.category) ? text(v.category.slug) : undefined);
  const categoryName = text(v.categoryName) ?? (object(v.category) ? text(v.category.name) : undefined);
  const category = categorySlug && categoryName ? { slug: categorySlug, name: categoryName } : undefined;
+ const brandId = text(v.brandId) ?? (object(v.brand) ? text(v.brand.id) : undefined);
+ const brandSlug = text(v.brandSlug) ?? (object(v.brand) ? text(v.brand.slug) : undefined);
  const brandName = text(v.brandName) ?? (object(v.brand) ? text(v.brand.name) : undefined);
+ const brand = brandId && brandSlug && brandName ? { id: brandId, slug: brandSlug, name: brandName } : undefined;
  const cover = text(v.coverMediaUrl) || text(v.coverUrl);
  // Local preview fixtures reference assets bundled with the frontend.
  const coverMediaUrl = productMediaSource(cover);
@@ -21,7 +24,7 @@ export function productFromApi(v: unknown): ProductCard | undefined {
  const discountPercent = num(v.discountPercent);
  const consultUrl = text(v.consultUrl);
  const specificationJson = text(v.specificationJson);
- return {hasEnglish:v.hasEnglish===true,id:String(v.id),sku:String(v.sku),slug:String(v.slug),name:String(v.name),summary:text(v.summary)||'',status:'published',brandName,coverMediaUrl,category,priceMin,priceMax,originalPrice,salePrice,discountPercent,consultUrl,specificationJson};
+ return {hasEnglish:v.hasEnglish===true,id:String(v.id),sku:String(v.sku),slug:String(v.slug),name:String(v.name),summary:text(v.summary)||'',status:'published',brand,brandName,coverMediaUrl,category,priceMin,priceMax,originalPrice,salePrice,discountPercent,consultUrl,specificationJson};
 }
 export function projectFromApi(v: unknown): ProjectItem | undefined {
  if (!object(v) || !text(v.id) || !text(v.slug) || !text(v.title)) return undefined;

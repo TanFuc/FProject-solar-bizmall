@@ -199,10 +199,12 @@ type Brand struct {
 	IsEuropean       bool      `gorm:"not null;default:false" json:"isEuropean"`
 	IsActive         bool      `gorm:"not null;default:true" json:"isActive"`
 	ShowOnHome       bool      `gorm:"not null;default:false" json:"showOnHome"`
-	HomePriority     int       `gorm:"not null;default:100" json:"homePriority"`
-	HomeProductLimit int       `gorm:"not null;default:4" json:"homeProductLimit"`
-	ProductCount     int64     `gorm:"-" json:"productCount"`
-	Description      *string   `gorm:"type:text" json:"description"`
+	HomePriority          int       `gorm:"not null;default:100" json:"homePriority"`
+	HomeProductLimit      int       `gorm:"not null;default:4" json:"homeProductLimit"`
+	ProductCount          int64     `gorm:"-" json:"productCount"`
+	PublishedProductCount int64     `gorm:"-" json:"publishedProductCount"`
+	DraftProductCount     int64     `gorm:"-" json:"draftProductCount"`
+	Description           *string   `gorm:"type:text" json:"description"`
 	CreatedAt   time.Time `json:"createdAt"`
 	UpdatedAt   time.Time `json:"updatedAt"`
 }

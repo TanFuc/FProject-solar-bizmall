@@ -190,13 +190,30 @@ export async function getProducts(params?: {
 
   try {
     const res = await publicFetch(`${API_BASE_URL}/public/products?${query.toString()}`, {
-      next: { revalidate: process.env.NODE_ENV === 'development' ? 0 : 60 },
+      cache: 'no-store',
     });
     if (!res.ok) return fallback;
     return listFromApi(await res.json(), productFromApi);
   } catch {
     return fallback;
   }
+}
+
+export async function getAllProducts(params?: {
+  locale?: ContentLocale;
+  category?: string;
+  brand?: string;
+  audience?: string;
+  sort?: string;
+  search?: string;
+}): Promise<ProductCard[]> {
+  const all: ProductCard[] = [];
+  for (let page = 1; page <= 20; page++) {
+    const res = await getProducts({ ...params, page, pageSize: 200 });
+    all.push(...res.data);
+    if (page >= res.meta.totalPages || res.data.length === 0) break;
+  }
+  return all;
 }
 
 export async function getProductBySlug(slug: string, locale: ContentLocale = "vi-VN"): Promise<ProductDetail | null> {
@@ -245,7 +262,7 @@ export async function getProjects(params?: {
 
   try {
     const res = await publicFetch(`${API_BASE_URL}/public/projects?${query.toString()}`, {
-      next: { revalidate: process.env.NODE_ENV === 'development' ? 0 : 60 },
+      cache: 'no-store',
     });
     if (!res.ok) return fallback;
     return listFromApi(await res.json(), projectFromApi);
@@ -295,7 +312,7 @@ export async function getArticles(params?: {
 
   try {
     const res = await publicFetch(`${API_BASE_URL}/public/articles?${query.toString()}`, {
-      next: { revalidate: process.env.NODE_ENV === 'development' ? 0 : 60 },
+      cache: 'no-store',
     });
     if (!res.ok) return fallback;
     return listFromApi(await res.json(), articleFromApi);
@@ -507,13 +524,35 @@ export async function deleteAdminSolution(id: string, token?: string) {
   return res.json();
 }
 
+async function fetchAllAdminPaginated<T = any>(
+  path: string,
+  headers: Record<string, string>,
+  label: string
+): Promise<{ data: T[]; [key: string]: any }> {
+  const all: T[] = [];
+  let lastJson: Record<string, any> = { data: [] };
+  for (let page = 1; page <= 25; page++) {
+    const sep = path.includes('?') ? '&' : '?';
+    const res = await fetch(`${API_BASE_URL}${path}${sep}page=${page}&pageSize=200`, {
+      headers,
+      cache: 'no-store',
+    });
+    if (!res.ok) throw new Error(`Failed to fetch ${label}: ${res.status}`);
+    const json = (await res.json()) as { data?: T[]; meta?: { totalPages?: number; total?: number } };
+    const rows = Array.isArray(json?.data) ? json.data : [];
+    all.push(...rows);
+    lastJson = json as Record<string, any>;
+    const totalPages = typeof json?.meta?.totalPages === 'number' ? json.meta.totalPages : 1;
+    if (page >= totalPages || rows.length === 0) break;
+  }
+  return { ...lastJson, data: all };
+}
+
 // ---------------- Products Admin API ----------------
 export async function fetchAdminProducts(token?: string) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
-  const res = await fetch(`${API_BASE_URL}/admin/products?pageSize=100`, { headers, cache: 'no-store' });
-  if (!res.ok) throw new Error(`Failed to fetch products: ${res.status}`);
-  return res.json();
+  return fetchAllAdminPaginated('/admin/products', headers, 'products');
 }
 
 export async function createAdminProduct(data: any, token?: string) {
@@ -609,9 +648,7 @@ export async function togglePublishAdminProduct(id: string, publish: boolean, to
 export async function fetchAdminProjects(token?: string) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
-  const res = await fetch(`${API_BASE_URL}/admin/projects?pageSize=100`, { headers, cache: 'no-store' });
-  if (!res.ok) throw new Error(`Failed to fetch projects: ${res.status}`);
-  return res.json();
+  return fetchAllAdminPaginated('/admin/projects', headers, 'projects');
 }
 
 export async function createAdminProject(data: any, token?: string) {
@@ -681,9 +718,7 @@ export async function togglePublishAdminProject(id: string, publish: boolean, to
 export async function fetchAdminArticles(token?: string) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
-  const res = await fetch(`${API_BASE_URL}/admin/articles?pageSize=100`, { headers, cache: 'no-store' });
-  if (!res.ok) throw new Error(`Failed to fetch articles: ${res.status}`);
-  return res.json();
+  return fetchAllAdminPaginated('/admin/articles', headers, 'articles');
 }
 
 export async function createAdminArticle(data: any, token?: string) {
@@ -857,35 +892,21 @@ export async function getFaqs() {
 
 export async function getProductCategories(locale?: ContentLocale): Promise<ProductCategoryItem[]> {
   const qs = locale === 'en-US' ? '?locale=en-US' : '';
-  const cacheKey = 'meta:product-categories' + qs;
-  const generation=cacheGeneration;
-  const cached = getCached<ProductCategoryItem[]>(cacheKey);
-  if (cached) return cached;
-
   const res = await publicFetch(`${API_BASE_URL}/public/product-categories${qs}`, {
-    next: { revalidate: process.env.NODE_ENV === 'development' ? 0 : 60 },
+    cache: 'no-store',
   });
   if (!res.ok) throw new Error(`Product categories unavailable: ${res.status}`);
   const json: unknown = await res.json();
-  const result: ProductCategoryItem[] = object(json) ? items(json.data, category) || [] : [];
-  if (result.length > 0) setCached(cacheKey, result, CACHE_TTL_MS, generation);
-  return result;
+  return object(json) ? items(json.data, category) || [] : [];
 }
 
 export async function getAudiences(): Promise<AudienceItem[]> {
-  const cacheKey = 'meta:audiences';
-  const generation=cacheGeneration;
-  const cached = getCached<AudienceItem[]>(cacheKey);
-  if (cached) return cached;
-
   const res = await publicFetch(`${API_BASE_URL}/public/audiences`, {
-    next: { revalidate: process.env.NODE_ENV === 'development' ? 0 : 60 },
+    cache: 'no-store',
   });
   if (!res.ok) throw new Error(`Audiences unavailable: ${res.status}`);
   const json: unknown = await res.json();
-  const result: AudienceItem[] = object(json) ? items(json.data, audience) || [] : [];
-  if (result.length > 0) setCached(cacheKey, result, CACHE_TTL_MS, generation);
-  return result;
+  return object(json) ? items(json.data, audience) || [] : [];
 }
 
 export interface RichBrandSummary extends BrandSummary {
@@ -906,18 +927,8 @@ export async function getBrands(category?: string, locale?: ContentLocale): Prom
   if (category) sp.set('category', category);
   if (locale === 'en-US') sp.set('locale', 'en-US');
   const query = sp.toString() ? '?' + sp.toString() : '';
-  const isDev = process.env.NODE_ENV === 'development';
-  const cacheKey = 'meta:brands' + query;
-  const generation=cacheGeneration;
-  if (!isDev) {
-    const cached = getCached<RichBrandSummary[]>(cacheKey);
-    if (cached) return cached;
-  }
 
-  const res = await publicFetch(`${API_BASE_URL}/public/brands${query}`, isDev
-    ? { cache: 'no-store' }
-    : { next: { revalidate: 30 } }
-  );
+  const res = await publicFetch(`${API_BASE_URL}/public/brands${query}`, { cache: 'no-store' });
   if (!res.ok) return [];
   const json: unknown = await res.json();
   if (!object(json) || !Array.isArray(json.data)) return [];
@@ -941,16 +952,14 @@ export async function getBrands(category?: string, locale?: ContentLocale): Prom
         }]
       : []
   );
-  const result: RichBrandSummary[] = Array.from(new Map(brands.map((brand) => [brand.name.toLowerCase(), brand])).values());
-  if (result.length > 0) setCached(cacheKey, result, CACHE_TTL_MS, generation);
-  return result;
+  return Array.from(new Map(brands.map((brand) => [brand.name.toLowerCase(), brand])).values());
 }
 
 export async function getTurnkeyPackages(locale?: ContentLocale): Promise<import('@/components/blocks/BillSuggestionCatalog').TurnkeyPackageItem[]> {
   try {
     const qs = locale === 'en-US' ? '?locale=en-US' : '';
     const res = await publicFetch(`${API_BASE_URL}/public/turnkey-packages${qs}`, {
-      next: { revalidate: process.env.NODE_ENV === 'development' ? 0 : 60 },
+      cache: 'no-store',
     });
     if (!res.ok) return [];
     const json: unknown = await res.json();

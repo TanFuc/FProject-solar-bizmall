@@ -7,7 +7,7 @@ import { BillSuggestionCatalog } from './BillSuggestionCatalog';
 import { BrandEquipmentShowcase } from './BrandEquipmentShowcase';
 import { ProductSearchForm } from '@/components/ui/ProductSearchForm';
 import { getLocalizedPage } from '@/lib/api/localized-page';
-import { getBrands, getProductCategories, getProducts, getSiteShell, getTurnkeyPackages } from '@/lib/api/client';
+import { getAllProducts, getBrands, getProductCategories, getProducts, getSiteShell, getTurnkeyPackages } from '@/lib/api/client';
 import { constructMetadata } from '@/lib/seo/metadata';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { getBreadcrumbSchema, getServiceOfferSchema } from '@/lib/seo/structuredData';
@@ -70,7 +70,7 @@ export async function PricingPage({
     pageKey === 'gia-lap-tron-goi' ? getTurnkeyPackages(page.locale) : Promise.resolve([]),
     getProductCategories(page.locale).catch(() => []),
     getBrands(undefined, page.locale).catch(() => []),
-    getProducts({ locale: page.locale, pageSize: 50 }).catch(() => ({ data: [], meta: { total: 0, page: 1, pageSize: 50, totalPages: 1 } })),
+    getAllProducts({ locale: page.locale }).catch(() => []),
   ]);
   const group = shell.navigation.find(item => resolveInternalRoute(item.targetRef) === '/' + pageKey);
   const equipment = shell.navigation.find(item => resolveInternalRoute(item.targetRef) === '/gia-thiet-bi');
@@ -188,11 +188,11 @@ export async function PricingPage({
             <BillSuggestionCatalog packages={turnkeyPackages} english={english} />
           )}
 
-          {allBrands.length > 0 && allCatalogProducts.data.length > 0 && (
+          {allBrands.length > 0 && allCatalogProducts.length > 0 && (
             <BrandEquipmentShowcase
               categories={allCategories}
               brands={allBrands}
-              products={allCatalogProducts.data}
+              products={allCatalogProducts}
               english={english}
             />
           )}

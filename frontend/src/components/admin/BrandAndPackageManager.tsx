@@ -47,6 +47,8 @@ interface AdminCategory {
   mediaId?: string | null;
   imageUrl?: string | null;
   productCount?: number;
+  publishedProductCount?: number;
+  draftProductCount?: number;
   english?: EnglishContent | null;
 }
 
@@ -66,6 +68,8 @@ interface AdminBrand {
   homePriority?: number;
   homeProductLimit?: number;
   productCount?: number;
+  publishedProductCount?: number;
+  draftProductCount?: number;
   description?: string | null;
   english?: EnglishContent | null;
 }
@@ -435,6 +439,39 @@ export function BrandAndPackageManager({
       await onChanged?.();
     } catch {
       await loadAll();
+    }
+  };
+
+  const publishBrandDraftProducts = async (brand: AdminBrand) => {
+    const draftCount = brand.draftProductCount ?? 0;
+    if (
+      !window.confirm(
+        `Xuất bản toàn bộ ${draftCount > 0 ? draftCount : ''} sản phẩm đang ở bản nháp của thương hiệu "${brand.name}" để hiển thị ngay trên Website & Trang Chủ?`
+      )
+    ) {
+      return;
+    }
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await authFetch(`/api/v1/admin/brands/${brand.id}/publish-products`, {
+        method: 'POST',
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        setNotice({ type: 'err', text: json?.error?.message || 'Không thể xuất bản sản phẩm của hãng.' });
+        return;
+      }
+      const affected = json?.data?.affected ?? draftCount;
+      setNotice({
+        type: 'ok',
+        text: `Đã xuất bản ${affected} sản phẩm của "${brand.name}" — thương hiệu sẽ hiển thị đồng bộ trên Trang Chủ & /san-pham.`,
+      });
+      await loadAll();
+      notifyTaxonomyChanged();
+      await onChanged?.();
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -911,7 +948,8 @@ export function BrandAndPackageManager({
                           <span className="font-mono truncate">/{cat.slug}</span>
                           <span>·</span>
                           <span className="font-semibold text-brand-primary tabular-nums">
-                            {cat.productCount ?? 0} sản phẩm
+                            {cat.publishedProductCount ?? cat.productCount ?? 0} đang bán
+                            {(cat.draftProductCount ?? 0) > 0 ? ` · ${cat.draftProductCount} nháp` : ''}
                           </span>
                           <span>·</span>
                           <span className="tabular-nums">#{cat.sortOrder}</span>
@@ -1299,10 +1337,25 @@ export function BrandAndPackageManager({
                           #{brand.homePriority ?? 1} · {brand.homeProductLimit || 4} SP
                         </span>
                       )}
+                      {active && brand.showOnHome && (brand.publishedProductCount ?? 0) === 0 && (
+                        <span
+                          className="shrink-0 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold"
+                          title="Thương hiệu đang ưu tiên Trang Chủ nhưng chưa có sản phẩm Đang bán (Published) nên chưa hiển thị ngoài Trang Chủ"
+                        >
+                          ⚠ 0 SP đang bán
+                        </span>
+                      )}
                     </div>
                     <p className="text-[11px] text-slate-500 truncate">
-                      {typeof brand.productCount === 'number' ? `${brand.productCount} SP · ` : ''}
-                      {[brand.origin, brand.foundedYear].filter(Boolean).join(' · ') || brand.slug}
+                      <span className="font-semibold text-emerald-700">
+                        {brand.publishedProductCount ?? 0} đang bán
+                      </span>
+                      {(brand.draftProductCount ?? 0) > 0 && (
+                        <span className="text-amber-700 font-semibold"> · {brand.draftProductCount} nháp</span>
+                      )}
+                      {([brand.origin, brand.foundedYear].filter(Boolean).join(' · ') || brand.slug)
+                        ? ` · ${[brand.origin, brand.foundedYear].filter(Boolean).join(' · ') || brand.slug}`
+                        : ''}
                     </p>
                   </div>
                 </div>
@@ -1528,6 +1581,25 @@ export function BrandAndPackageManager({
                           className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold tabular-nums"
                         />
                       </div>
+                    </div>
+                  )}
+                  {editingBrand.showOnHome && editingBrand.id && (editingBrand.publishedProductCount ?? 0) === 0 && (
+                    <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2 text-[11px] text-amber-900">
+                      <p className="font-bold">
+                        ⚠️ Thương hiệu này hiện có 0 sản phẩm Đang bán (
+                        {editingBrand.draftProductCount ?? 0} bản nháp), nên chưa hiển thị khu vực sản phẩm ở Trang Chủ.
+                      </p>
+                      {(editingBrand.draftProductCount ?? 0) > 0 && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void publishBrandDraftProducts(editingBrand)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold disabled:opacity-50"
+                        >
+                          <CheckCircle2 size={13} />
+                          <span>Xuất bản ngay {editingBrand.draftProductCount} sản phẩm nháp của {editingBrand.name}</span>
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

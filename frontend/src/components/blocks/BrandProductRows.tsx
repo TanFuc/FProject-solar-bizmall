@@ -41,14 +41,12 @@ export function BrandProductRows({ brands, products, english = false, maxRows }:
       const firstToken = lowerName.split(/\s+/)[0] || lowerName;
 
       const matched = products.filter((p) => {
-        if (p.brand?.id && p.brand.id === brand.id) return true;
-        if (p.brand?.slug && p.brand.slug.toLowerCase() === brand.slug.toLowerCase()) return true;
-        const bName = (p.brandName || p.brand?.name || '').toLowerCase();
+        if (p.brand?.id) return p.brand.id === brand.id;
+        if (p.brand?.slug) return p.brand.slug.toLowerCase() === brand.slug.toLowerCase();
+        const bName = (p.brandName || '').trim().toLowerCase();
+        if (bName) return bName === lowerName;
         const pName = p.name.toLowerCase();
-        return (
-          bName === lowerName ||
-          (firstToken.length >= 3 && (bName.includes(firstToken) || pName.includes(firstToken)))
-        );
+        return firstToken.length >= 3 && pName.includes(firstToken);
       });
 
       if (!matched.length) return [];
