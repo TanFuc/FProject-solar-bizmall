@@ -364,7 +364,8 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const [syncingData, setSyncingData] = useState(false);
   const bgLoadTimersRef = useRef<number[]>([]);
   const [token, setToken] = useState<string | null>(null);
-  const [email, setEmail] = useState('admin@bmsolar.vn');
+  const [email, setEmail] = useState('');
+  const [accountEmail, setAccountEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState('');
@@ -556,6 +557,13 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
         if (!active) return;
         const access = profile?.ok && saved ? saved : await forceReLogin();
         if (!active) return;
+        if (profile?.ok) {
+          try {
+            const meJson = await profile.json();
+            const meEmail = meJson?.data?.email;
+            if (typeof meEmail === 'string' && meEmail) setAccountEmail(meEmail);
+          } catch {}
+        }
         setToken(access);
         if (!section) {
           const urlTab = new URLSearchParams(window.location.search).get('tab');
@@ -832,6 +840,11 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       }
       localStorage.setItem('bmsolar_admin_token', accessToken);
       setToken(accessToken);
+      setAccountEmail(
+        typeof json.data?.user?.email === 'string' && json.data.user.email
+          ? json.data.user.email
+          : email.trim()
+      );
       setPassword('');
       if (!section) loadAllAdminData(accessToken);
     } catch {
@@ -844,6 +857,9 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const handleLogout = () => {
     localStorage.removeItem('bmsolar_admin_token');
     setToken(null);
+    setEmail('');
+    setPassword('');
+    setAccountEmail('');
   };
 
   const triggerRevalidate = async () => {
@@ -2312,7 +2328,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
             <p className="text-xs text-white/80 mt-1">Cổng điều hành CRM, Danh mục thiết bị & CMS B2B</p>
           </div>
 
-          <form onSubmit={handleLogin} className="p-6 space-y-4">
+          <form onSubmit={handleLogin} autoComplete="off" className="p-6 space-y-4">
             {loginError && (
               <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -2326,11 +2342,13 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
               </label>
               <input
                 type="email"
+                name="admin_login_email"
+                autoComplete="off"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
                 className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary focus:border-brand-primary text-slate-800"
-                placeholder="admin@bmsolar.vn"
+                placeholder="Nhập email quản trị"
               />
             </div>
 
@@ -2340,6 +2358,8 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
               </label>
               <input
                 type="password"
+                name="admin_login_password"
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -2491,7 +2511,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
               </div>
               <div className="hidden xl:block text-left text-xs leading-tight">
                 <p className="font-bold text-white">Admin BM SOLAR</p>
-                <p className="text-[10px] text-white/50">admin@bmsolar.vn</p>
+                {accountEmail && <p className="text-[10px] text-white/50">{accountEmail}</p>}
               </div>
               <button
                 onClick={handleLogout}
@@ -2734,7 +2754,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
         {/* CONTENT BODY */}
         <main className="min-w-0 flex-1 overflow-y-auto bg-slate-50 p-4 md:p-6">
           {section === 'vault' ? <AdminMediaVault getToken={ensureValidToken} /> : section === 'categories' ? <BrandAndPackageManager getToken={ensureValidToken} initialMode="categories" /> : section === 'brands' ? <BrandAndPackageManager getToken={ensureValidToken} initialMode="brands" /> : section === 'packages' ? <BrandAndPackageManager getToken={ensureValidToken} initialMode="packages" /> : section === 'assistant' ? <AssistantConfigManager getToken={ensureValidToken} /> : section === 'navigation' ? <NavigationEditor getToken={ensureValidToken} /> : section === 'seo' ? <KeywordResearch getToken={ensureValidToken} /> :
-            section === 'account' ? <AccountEditor getToken={ensureValidToken} onSaved={profile => setEmail(profile.email)} /> :
+            section === 'account' ? <AccountEditor getToken={ensureValidToken} onSaved={profile => { setAccountEmail(profile.email); }} /> :
             section === 'banner' ? <HomeBannerEditor getToken={ensureValidToken} /> :
             section && <MediaManager key={section} aboutOnly={section === "about"} token={token} />}
           {/* Status Message Banner */}
