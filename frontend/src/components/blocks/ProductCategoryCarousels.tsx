@@ -22,7 +22,6 @@ interface BrandOptionItem {
   name: string;
   slug?: string;
   logoUrl?: string | null;
-  count: number;
 }
 
 interface CategorySectionProps {
@@ -278,11 +277,7 @@ function CategoryCarouselRow({ category, products, brandsByKey, english }: Categ
     const register = (rawName?: string, rawSlug?: string) => {
       const name = (rawName || '').trim();
       if (!name) return;
-      const existing = map.get(name);
-      if (existing) {
-        existing.count += 1;
-        return;
-      }
+      if (map.has(name)) return;
       const lookup =
         (rawSlug ? brandsByKey.get(rawSlug.toLowerCase()) : undefined) ||
         brandsByKey.get(name.toLowerCase());
@@ -290,7 +285,6 @@ function CategoryCarouselRow({ category, products, brandsByKey, english }: Categ
         name,
         slug: rawSlug || lookup?.slug,
         logoUrl: lookup?.logoUrl,
-        count: 1,
       });
     };
 
