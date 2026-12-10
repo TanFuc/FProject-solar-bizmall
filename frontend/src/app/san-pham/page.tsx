@@ -382,6 +382,7 @@ export default async function ProductsPage({ searchParams }: Props) {
             <ProductCategoryCarousels
               categories={allCategories}
               products={allCatalogSample}
+              brands={visibleBrands}
               english={visuals.page.locale === 'en-US'}
             />
           ) : (
