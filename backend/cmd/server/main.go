@@ -166,14 +166,22 @@ func main() {
 			logger.Warn("seed_baseline_warning", slog.Any("error", err))
 		}
 	} else {
-		// On production, only bootstrap starter Trợ lý AI configs when the table is completely empty
-		// so the AI customer care widget appears out-of-the-box without ever overwriting admin edits.
+		// On production, only bootstrap starter Trợ lý AI configs & Turnkey Packages when their tables are
+		// completely empty so customer-facing modules work out-of-the-box without ever overwriting admin edits.
 		var assistantCount int64
 		if err := db.Model(&models.AssistantConfig{}).Count(&assistantCount).Error; err == nil && assistantCount == 0 {
 			if err := seed.SeedAssistantConfigs(db); err != nil {
 				logger.Warn("seed_assistant_baseline_warning", slog.Any("error", err))
 			} else {
 				logger.Info("seed_assistant_configs_initialized")
+			}
+		}
+		var turnkeyCount int64
+		if err := db.Model(&models.TurnkeyPackage{}).Count(&turnkeyCount).Error; err == nil && turnkeyCount == 0 {
+			if err := seed.SeedTurnkeyPackages(db); err != nil {
+				logger.Warn("seed_turnkey_baseline_warning", slog.Any("error", err))
+			} else {
+				logger.Info("seed_turnkey_packages_initialized")
 			}
 		}
 	}

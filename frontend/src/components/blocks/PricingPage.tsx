@@ -1,4 +1,3 @@
-import { notFound } from 'next/navigation';
 import { PricingCatalog } from './PricingCatalog';
 import { TURNKEY_COMBOS } from '@/lib/data/turnkey-combos';
 import { PricingProducts } from './PricingProducts';
@@ -7,18 +6,47 @@ import { BillSuggestionCatalog } from './BillSuggestionCatalog';
 import { BrandEquipmentShowcase } from './BrandEquipmentShowcase';
 import { SolutionPriceTierProducts } from './SolutionPriceTierProducts';
 import { ProductSearchForm } from '@/components/ui/ProductSearchForm';
-import { getLocalizedPage } from '@/lib/api/localized-page';
+import { getCurrentContentLocale, getLocalizedPage } from '@/lib/api/localized-page';
 import { getAllProducts, getBrands, getProductCategories, getProducts, getSiteShell, getTurnkeyPackages } from '@/lib/api/client';
 import { constructMetadata } from '@/lib/seo/metadata';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { getBreadcrumbSchema, getServiceOfferSchema } from '@/lib/seo/structuredData';
 import { resolveInternalRoute } from '@/lib/utils/routes';
 
-async function loadPricingPage(pageKey: string) {
+type LocalizedPricingPage = Awaited<ReturnType<typeof getLocalizedPage>>;
+
+async function loadPricingPage(pageKey: string): Promise<LocalizedPricingPage> {
   try {
     return await getLocalizedPage(pageKey);
   } catch (error) {
-    if (error instanceof Error && error.message.startsWith('API error 404:')) notFound();
+    if (error instanceof Error && error.message.startsWith('API error 404:')) {
+      // Production DB may not have a manual CMS page row for gia-lap-tron-goi / gia-thiet-bi yet;
+      // fall back cleanly instead of returning a 404 so turnkey combos, calculator, and catalog always render.
+      const locale = await getCurrentContentLocale();
+      const english = locale === 'en-US';
+      const title =
+        pageKey === 'gia-lap-tron-goi'
+          ? english
+            ? 'Turnkey Rooftop Solar Installation Pricing'
+            : 'Bảng Giá Lắp Điện Mặt Trời Trọn Gói'
+          : english
+            ? 'Certified Solar Equipment Price List'
+            : 'Bảng Giá Thiết Bị Điện Mặt Trời Chính Hãng';
+      return {
+        id: `fallback-${pageKey}`,
+        slug: pageKey,
+        title,
+        publishedAt: new Date().toISOString(),
+        revision: 1,
+        locale,
+        hasEnglish: true,
+        seo: {
+          metaTitle: title,
+          metaDescription: '',
+        },
+        blocks: [],
+      };
+    }
     throw error;
   }
 }
@@ -142,8 +170,8 @@ export async function PricingPage({
         </div>
       )}
 
-      {group && (
-        <div className="solar-container solar-page-section">
+      <div className="solar-container solar-page-section">
+        {group && (
           <PricingCatalog
             key={selectedOption?.tab.id ?? group.id}
             group={group}
@@ -154,57 +182,57 @@ export async function PricingPage({
             selectedComboId={selectedCombo?.id}
             equipment={equipment}
           />
+        )}
 
-          {selectedOption && (
-            <InstallationEstimate
-              key={selectedOption.option.id}
-              english={english}
-              service={selectedOption.tab.label}
-              configuration={selectedOption.configuration.label}
-              option={selectedOption.option.label}
-              capacity={selectedOption.option.priceText}
-              note={selectedOption.configuration.description}
-              quoteVnd={selectedOption.option.quoteVnd}
-              equipment={selectedOption.tab.targetRef?.startsWith('/giai-phap/') ? equipmentLinks : []}
-            />
-          )}
+        {selectedOption && (
+          <InstallationEstimate
+            key={selectedOption.option.id}
+            english={english}
+            service={selectedOption.tab.label}
+            configuration={selectedOption.configuration.label}
+            option={selectedOption.option.label}
+            capacity={selectedOption.option.priceText}
+            note={selectedOption.configuration.description}
+            quoteVnd={selectedOption.option.quoteVnd}
+            equipment={selectedOption.tab.targetRef?.startsWith('/giai-phap/') ? equipmentLinks : []}
+          />
+        )}
 
-          {selectedCombo && (
-            <InstallationEstimate
-              key={selectedCombo.id}
-              english={english}
-              service={selectedCombo.service}
-              configuration={selectedCombo.configuration}
-              option={`${selectedCombo.title} (${selectedCombo.subtitle})`}
-              capacity={selectedCombo.capacity}
-              note={selectedCombo.note}
-              quoteVnd={selectedCombo.quoteVnd}
-              monthlySavingsVnd={selectedCombo.monthlySavingsVnd}
-              roofArea={selectedCombo.roofArea}
-              equipment={equipmentLinks}
-            />
-          )}
+        {selectedCombo && (
+          <InstallationEstimate
+            key={selectedCombo.id}
+            english={english}
+            service={selectedCombo.service}
+            configuration={selectedCombo.configuration}
+            option={`${selectedCombo.title} (${selectedCombo.subtitle})`}
+            capacity={selectedCombo.capacity}
+            note={selectedCombo.note}
+            quoteVnd={selectedCombo.quoteVnd}
+            monthlySavingsVnd={selectedCombo.monthlySavingsVnd}
+            roofArea={selectedCombo.roofArea}
+            equipment={equipmentLinks}
+          />
+        )}
 
-          {pageKey === 'gia-lap-tron-goi' && turnkeyPackages.length > 0 && (
-            <BillSuggestionCatalog packages={turnkeyPackages} english={english} />
-          )}
+        {pageKey === 'gia-lap-tron-goi' && turnkeyPackages.length > 0 && (
+          <BillSuggestionCatalog packages={turnkeyPackages} english={english} />
+        )}
 
-          {pageKey === 'gia-lap-tron-goi' && allCatalogProducts.length > 0 && (
-            <div className="mt-8 rounded-3xl overflow-hidden border border-[#DCE7F5]">
-              <SolutionPriceTierProducts products={allCatalogProducts} english={english} />
-            </div>
-          )}
+        {pageKey === 'gia-lap-tron-goi' && allCatalogProducts.length > 0 && (
+          <div className="mt-8 rounded-3xl overflow-hidden border border-[#DCE7F5]">
+            <SolutionPriceTierProducts products={allCatalogProducts} english={english} />
+          </div>
+        )}
 
-          {allBrands.length > 0 && allCatalogProducts.length > 0 && (
-            <BrandEquipmentShowcase
-              categories={allCategories}
-              brands={allBrands}
-              products={allCatalogProducts}
-              english={english}
-            />
-          )}
-        </div>
-      )}
+        {allBrands.length > 0 && allCatalogProducts.length > 0 && (
+          <BrandEquipmentShowcase
+            categories={allCategories}
+            brands={allBrands}
+            products={allCatalogProducts}
+            english={english}
+          />
+        )}
+      </div>
     </div>
   );
 }

@@ -921,11 +921,49 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 			sku = "BM-" + sku
 		}
 
-		// Resolve category by key (supports "slug | Name", "slug", "Name", or ID)
+		// Resolve category by key (supports "slug | Name", "slug", aliases like "bess", "Name", or ID)
 		var cat models.ProductCategory
 		catKey := extractRefKey(getStr(row, "categorykey", "categoryslug", "category"))
 		if catKey != "" {
-			_ = h.db.Where("slug = ? OR id = ? OR LOWER(name) = LOWER(?)", catKey, catKey, catKey).First(&cat).Error
+			candidates := []string{catKey}
+			switch strings.ToLower(catKey) {
+			case "bess":
+				candidates = append(candidates, "bess-luu-tru-lon", "pin-luu-tru-lithium")
+			case "bess-luu-tru-lon":
+				candidates = append(candidates, "bess", "pin-luu-tru-lithium")
+			case "phu-kien-he-thong-khung":
+				candidates = append(candidates, "phu-kien-solar")
+			case "phu-kien-solar":
+				candidates = append(candidates, "phu-kien-he-thong-khung")
+			}
+			for _, cand := range candidates {
+				if err := h.db.Where("slug = ? OR id = ? OR LOWER(name) = LOWER(?)", cand, cand, cand).First(&cat).Error; err == nil && cat.ID != "" {
+					break
+				}
+			}
+			// Auto-create standard category if absent on production DB so products never land in the wrong category
+			if cat.ID == "" {
+				defaultCatNames := map[string]struct {
+					Slug      string
+					Name      string
+					SortOrder int
+				}{
+					"tam-pin-nang-luong-mat-troi": {"tam-pin-nang-luong-mat-troi", "Tấm pin năng lượng mặt trời", 10},
+					"bien-tan-inverter":           {"bien-tan-inverter", "Biến tần Inverter", 20},
+					"pin-luu-tru-lithium":         {"pin-luu-tru-lithium", "Pin lưu trữ Lithium (ESS)", 30},
+					"bess":                        {"bess-luu-tru-lon", "BESS - Lưu Trữ Lớn", 40},
+					"bess-luu-tru-lon":            {"bess-luu-tru-lon", "BESS - Lưu Trữ Lớn", 40},
+					"phu-kien-he-thong-khung":     {"phu-kien-he-thong-khung", "Phụ kiện & Khung giá đỡ", 50},
+					"phu-kien-solar":              {"phu-kien-he-thong-khung", "Phụ kiện & Khung giá đỡ", 50},
+				}
+				if def, ok := defaultCatNames[strings.ToLower(catKey)]; ok {
+					cat = models.ProductCategory{
+						ID: id.New(), Slug: def.Slug, Name: def.Name,
+						Locale: "vi-VN", Status: "published", SortOrder: def.SortOrder,
+					}
+					_ = h.db.Create(&cat).Error
+				}
+			}
 		}
 		if cat.ID == "" {
 			if err := h.db.Order("sort_order ASC").First(&cat).Error; err != nil {
@@ -1042,7 +1080,16 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 			if status == "published" && existing.PublishedAt == nil {
 				existing.PublishedAt = &now
 			}
-			return false, h.db.Save(&existing).Error
+			if saveErr := h.db.Save(&existing).Error; saveErr != nil {
+				return false, saveErr
+			}
+			if brandID != nil && *brandID != "" {
+				var existingLink models.ProductBrand
+				if linkErr := h.db.Where("product_id = ? AND brand_id = ?", existing.ID, *brandID).First(&existingLink).Error; linkErr != nil {
+					_ = h.db.Create(&models.ProductBrand{ProductID: existing.ID, BrandID: *brandID, SortOrder: 0}).Error
+				}
+			}
+			return false, nil
 		}
 		var pubAt *time.Time
 		if status == "published" {
@@ -1054,7 +1101,13 @@ func (h *Handler) upsertRecord(entity string, row map[string]string) (bool, erro
 			PriceMin: priceMin, PriceMax: priceMax, OriginalPrice: originalPrice, SalePrice: salePrice, ConsultURL: consultURLPtr,
 			Status: status, CoverMediaID: coverMediaID, SpecificationJSON: specPtr, PublishedAt: pubAt,
 		}
-		return true, h.db.Create(&item).Error
+		if createErr := h.db.Create(&item).Error; createErr != nil {
+			return true, createErr
+		}
+		if brandID != nil && *brandID != "" {
+			_ = h.db.Create(&models.ProductBrand{ProductID: item.ID, BrandID: *brandID, SortOrder: 0}).Error
+		}
+		return true, nil
 
 	case "product_categories":
 		name := getStr(row, "name", "tendanhmuc", "title")
