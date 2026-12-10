@@ -719,11 +719,15 @@ export async function fetchAdminProjects(token?: string) {
 export async function createAdminProject(data: any, token?: string) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
+  const externalUrl =
+    typeof data.externalUrl === 'string' && data.externalUrl.trim() ? data.externalUrl.trim() : null;
   const payload = {
     ...data,
     projectTypeId: data.projectTypeId || data.projectType?.id || '01M6RVG7Y1QMXE5M0V1T14Y1PQ',
     provinceId: data.provinceId || data.province?.id || '01M6RVG7XNEKEJDN02EKKC8255',
     summary: data.summary || data.title || '',
+    externalUrl,
+    bodyJson: externalUrl ? null : data.bodyJson,
   };
   const res = await fetch(`${API_BASE_URL}/admin/projects`, {
     method: 'POST',
@@ -738,11 +742,15 @@ export async function createAdminProject(data: any, token?: string) {
 export async function updateAdminProject(id: string, data: any, token?: string) {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers['Authorization'] = `Bearer ${token}`;
+  const externalUrl =
+    typeof data.externalUrl === 'string' && data.externalUrl.trim() ? data.externalUrl.trim() : null;
   const payload = {
     ...data,
     projectTypeId: data.projectTypeId || data.projectType?.id || '01M6RVG7Y1QMXE5M0V1T14Y1PQ',
     provinceId: data.provinceId || data.province?.id || '01M6RVG7XNEKEJDN02EKKC8255',
     summary: data.summary || data.title || '',
+    externalUrl,
+    bodyJson: externalUrl ? null : data.bodyJson,
   };
   const res = await fetch(`${API_BASE_URL}/admin/projects/${id}`, {
     method: 'PUT',

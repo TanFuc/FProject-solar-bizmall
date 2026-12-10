@@ -6,7 +6,7 @@ import React from 'react';
 import { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { getProjectBySlug, getProjects } from '@/lib/api/client';
 import { constructMetadata } from '@/lib/seo/metadata';
 import { JsonLd } from '@/components/seo/JsonLd';
@@ -31,9 +31,11 @@ interface ProjectDetailPageProps {
 
 export async function generateStaticParams() {
   const projects = await getProjects();
-  return projects.data.map((p) => ({
-    slug: p.slug,
-  }));
+  return projects.data
+    .filter((p) => !(p.externalUrl && p.externalUrl.trim()))
+    .map((p) => ({
+      slug: p.slug,
+    }));
 }
 
 export async function generateMetadata({ params }: ProjectDetailPageProps): Promise<Metadata> {
@@ -67,6 +69,17 @@ export default async function ProjectDetailPage({ params }: ProjectDetailPagePro
 
   if (!project) {
     notFound();
+  }
+
+  // If this project is configured to jump to an external/custom URL, redirect immediately and never render article content
+  const customRedirectUrl = (project.externalUrl || '').trim();
+  if (
+    customRedirectUrl &&
+    (customRedirectUrl.startsWith('https://') ||
+      customRedirectUrl.startsWith('http://') ||
+      customRedirectUrl.startsWith('/'))
+  ) {
+    redirect(customRedirectUrl);
   }
 
   const english = locale === "en-US" && project.hasEnglish;

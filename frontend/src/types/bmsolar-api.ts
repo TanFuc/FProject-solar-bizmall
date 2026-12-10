@@ -284,6 +284,7 @@ export interface ProductDetail extends ProductCard {
 // ==================== PROJECTS ====================
 export interface ProjectItem {
   bodyJson?: string;
+  externalUrl?: string | null;
   english?: EnglishContent | null;
   hasEnglish?: boolean;
   coverMediaId?: string | null;

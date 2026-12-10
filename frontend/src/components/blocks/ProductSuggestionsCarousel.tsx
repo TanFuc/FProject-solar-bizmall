@@ -1,21 +1,39 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronLeft, ChevronRight, Package, Sparkles } from 'lucide-react';
 import { mediaSource } from '@/lib/api/content-body';
+import { BrandLogoBadge } from '@/components/ui/BrandLogoBadge';
 import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
 import { useSmoothDragScroll } from '@/lib/hooks/useSmoothDragScroll';
 import type { ProductCard } from '@/types/bmsolar-api';
 
+export interface SuggestionBrandRef {
+  slug?: string;
+  name: string;
+  logoUrl?: string | null;
+}
+
 export function ProductSuggestionsCarousel({
   products,
+  brands = [],
   english,
 }: {
   products: ProductCard[];
+  brands?: SuggestionBrandRef[];
   english: boolean;
 }) {
   const { railRef, isDragging, didMove, scrollBySmooth, dragHandlers } = useSmoothDragScroll();
+
+  const brandLookup = useMemo(() => {
+    const map = new Map<string, SuggestionBrandRef>();
+    for (const b of brands) {
+      if (b.slug) map.set(b.slug.toLowerCase(), b);
+      if (b.name) map.set(b.name.toLowerCase(), b);
+    }
+    return map;
+  }, [brands]);
 
   const scrollByCards = (direction: -1 | 1) => {
     const el = railRef.current;
@@ -86,6 +104,13 @@ export function ProductSuggestionsCarousel({
           {products.map((product) => {
             const cover = mediaSource(product.coverMediaUrl);
             const href = `/san-pham/${encodeURIComponent(product.slug)}${english ? '?lang=en' : ''}`;
+            const primaryBrandName =
+              product.brand?.name || product.brandName || product.brands?.[0]?.name || '';
+            const primaryBrandSlug =
+              product.brand?.slug || product.brands?.[0]?.slug || undefined;
+            const brandMeta =
+              (primaryBrandSlug ? brandLookup.get(primaryBrandSlug.toLowerCase()) : undefined) ||
+              (primaryBrandName ? brandLookup.get(primaryBrandName.toLowerCase()) : undefined);
             return (
               <Link
                 key={product.id}
@@ -112,8 +137,19 @@ export function ProductSuggestionsCarousel({
                       <Package size={28} />
                     </span>
                   )}
-                  {product.brandName && (
-                    <span className="solar-gps-brand-pill">{product.brandName}</span>
+                  {primaryBrandName && (
+                    <span className="solar-gps-brand-pill">
+                      <span className="solar-gps-brand-logo" aria-hidden="true">
+                        <BrandLogoBadge
+                          name={primaryBrandName}
+                          slug={primaryBrandSlug || brandMeta?.slug}
+                          logoUrl={brandMeta?.logoUrl}
+                          size="xs"
+                          imgClassName="max-h-3.5 max-w-[26px]"
+                        />
+                      </span>
+                      <span className="solar-gps-brand-name">{primaryBrandName}</span>
+                    </span>
                   )}
                 </div>
 

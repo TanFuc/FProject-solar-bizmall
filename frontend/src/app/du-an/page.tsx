@@ -3,7 +3,7 @@ import { labelsForLocale } from '@/lib/api/localized-page';
 import { CmsJourney, CmsProcess } from '@/components/blocks/CmsSections';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { ArrowRight, MapPin, Search, RotateCcw } from 'lucide-react';
+import { ArrowRight, ExternalLink, MapPin, Search, RotateCcw } from 'lucide-react';
 import { getProjects, getProjectTypes, getProvinces, getSiteShell } from '@/lib/api/client';
 import { isExternalHref } from '@/lib/utils/routes';
 import { getPageVisuals } from '@/lib/api/visuals';
@@ -182,33 +182,62 @@ export default async function ProjectsPage({ searchParams }: Props) {
 
         {/* Project Tiles Gallery */}
         <div className="solar-project-gallery">
-          {listing.data.map((project) => (
-            <Link
-              key={project.id}
-              href={`/du-an/${project.slug}`}
-              className="solar-project-tile group transition-all duration-200 hover:-translate-y-1 hover:shadow-xl focus-visible:ring-2 focus-visible:ring-brand-primary"
-            >
-              <VisualImage
-                src={project.coverMediaUrl}
-                alt={project.title}
-                fill
-                sizes="(max-width:767px) 100vw, 33vw"
-                className="object-cover transition-transform duration-300 group-hover:scale-105"
-              />
-              <div>
-                <p>{project.projectType?.name && translate(project.projectType.name)}</p>
-                <h3>{project.title}</h3>
-                <span>
-                  <MapPin size={13} />
-                  {project.province?.name && translate(project.province.name)}
-                </span>
-              </div>
-              <ArrowRight
-                className="solar-round-arrow transition-transform group-hover:translate-x-1"
-                aria-hidden="true"
-              />
-            </Link>
-          ))}
+          {listing.data.map((project) => {
+            const customUrl = (project.externalUrl || '').trim();
+            const isExt = isExternalHref(customUrl);
+            const targetHref = customUrl || `/du-an/${project.slug}`;
+            const tileContent = (
+              <>
+                <VisualImage
+                  src={project.coverMediaUrl}
+                  alt={project.title}
+                  fill
+                  sizes="(max-width:767px) 100vw, 33vw"
+                  className="object-cover transition-transform duration-300 group-hover:scale-105"
+                />
+                <div>
+                  <p>{project.projectType?.name && translate(project.projectType.name)}</p>
+                  <h3>{project.title}</h3>
+                  <span>
+                    <MapPin size={13} />
+                    {project.province?.name && translate(project.province.name)}
+                  </span>
+                </div>
+                {isExt ? (
+                  <ExternalLink
+                    className="solar-round-arrow transition-transform group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <ArrowRight
+                    className="solar-round-arrow transition-transform group-hover:translate-x-1"
+                    aria-hidden="true"
+                  />
+                )}
+              </>
+            );
+            const tileClass =
+              'solar-project-tile group transition-all duration-200 hover:-translate-y-1 hover:shadow-xl focus-visible:ring-2 focus-visible:ring-brand-primary';
+
+            if (isExt) {
+              return (
+                <a
+                  key={project.id}
+                  href={targetHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={tileClass}
+                >
+                  {tileContent}
+                </a>
+              );
+            }
+            return (
+              <Link key={project.id} href={targetHref} className={tileClass}>
+                {tileContent}
+              </Link>
+            );
+          })}
         </div>
 
         {/* Recoverable Empty State */}

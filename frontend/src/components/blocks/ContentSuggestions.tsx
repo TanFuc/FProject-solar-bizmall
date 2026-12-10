@@ -77,7 +77,7 @@ async function SuggestedContent({ kind, slug, group, preferredSlugs, limit = 3, 
         .data.map(mapProductCard),
     projects: async () => (await getProjects({ pageSize: Math.max(6, maxItems + 2), locale, type: kind === 'projects' ? group : undefined })).data.map(row => ({
       kind: 'projects',
-      href: path('projects', row.slug),
+      href: (row.externalUrl || '').trim() || path('projects', row.slug),
       title: row.title,
       image: row.coverMediaUrl,
       group: row.projectType?.slug,
@@ -207,51 +207,64 @@ async function SuggestedContent({ kind, slug, group, preferredSlugs, limit = 3, 
           const badgeText = isProduct
             ? (card.brandName || card.categoryName || (english ? en : vi))
             : (card.metaLabel || (english ? en : vi));
-          return <Link key={card.href} href={card.href + (english ? '?lang=en' : '')}
-            className="solar-suggestion-card group flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition-all hover:-translate-y-0.5 hover:border-brand-primary hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary">
-            {image ? (
-              <div className={isProduct ? 'aspect-[4/3] w-full bg-[#f7faff] border-b border-slate-100 p-3 flex items-center justify-center overflow-hidden' : 'aspect-[16/9] w-full bg-slate-100 overflow-hidden'}>
-                <img
-                  src={image}
-                  alt={card.title}
-                  loading="lazy"
-                  decoding="async"
-                  className={isProduct ? 'h-full w-full object-contain transition-transform duration-300 group-hover:scale-105' : 'h-full w-full object-cover transition-transform duration-300 group-hover:scale-105'}
-                />
-              </div>
-            ) : (
-              <div className="grid aspect-[4/3] place-items-center bg-blue-50 text-brand-primary"><Icon size={32} aria-hidden="true" /></div>
-            )}
-            <div className="flex flex-1 flex-col gap-1.5 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-[#ff6b19]">{badgeText}</span>
-                {isProduct && card.sku && (
-                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">{card.sku}</span>
+          const isExtCard = /^https?:\/\//i.test(card.href);
+          const resolvedHref = isExtCard ? card.href : card.href + (english ? '?lang=en' : '');
+          const cardClass =
+            'solar-suggestion-card group flex min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white transition-all hover:-translate-y-0.5 hover:border-brand-primary hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-primary';
+          const cardBody = (
+            <>
+              {image ? (
+                <div className={isProduct ? 'aspect-[4/3] w-full bg-[#f7faff] border-b border-slate-100 p-3 flex items-center justify-center overflow-hidden' : 'aspect-[16/9] w-full bg-slate-100 overflow-hidden'}>
+                  <img
+                    src={image}
+                    alt={card.title}
+                    loading="lazy"
+                    decoding="async"
+                    className={isProduct ? 'h-full w-full object-contain transition-transform duration-300 group-hover:scale-105' : 'h-full w-full object-cover transition-transform duration-300 group-hover:scale-105'}
+                  />
+                </div>
+              ) : (
+                <div className="grid aspect-[4/3] place-items-center bg-blue-50 text-brand-primary"><Icon size={32} aria-hidden="true" /></div>
+              )}
+              <div className="flex flex-1 flex-col gap-1.5 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wide text-[#ff6b19]">{badgeText}</span>
+                  {isProduct && card.sku && (
+                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">{card.sku}</span>
+                  )}
+                </div>
+                <h3 className="line-clamp-2 break-words text-[15px] font-bold leading-snug text-[#0d2e63] group-hover:text-[#0d4ea6]">{card.title}</h3>
+                {isProduct && (
+                  <ProductPriceDisplay
+                    priceMin={card.priceMin}
+                    priceMax={card.priceMax}
+                    originalPrice={card.originalPrice}
+                    salePrice={card.salePrice}
+                    discountPercent={card.discountPercent}
+                    fallbackText={card.priceEstimate}
+                    variant="card"
+                    english={english}
+                    className="mt-0.5"
+                  />
                 )}
+                {card.summary && (
+                  <p className="line-clamp-2 text-xs leading-relaxed text-slate-500">{card.summary}</p>
+                )}
+                <div className="mt-auto flex items-center justify-between pt-2 text-xs font-bold text-[#0d4ea6] group-hover:text-[#ff6b19]">
+                  <span>{english ? 'View details' : 'Xem chi tiết'}</span>
+                  <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+                </div>
               </div>
-              <h3 className="line-clamp-2 break-words text-[15px] font-bold leading-snug text-[#0d2e63] group-hover:text-[#0d4ea6]">{card.title}</h3>
-              {isProduct && (
-                <ProductPriceDisplay
-                  priceMin={card.priceMin}
-                  priceMax={card.priceMax}
-                  originalPrice={card.originalPrice}
-                  salePrice={card.salePrice}
-                  discountPercent={card.discountPercent}
-                  fallbackText={card.priceEstimate}
-                  variant="card"
-                  english={english}
-                  className="mt-0.5"
-                />
-              )}
-              {card.summary && (
-                <p className="line-clamp-2 text-xs leading-relaxed text-slate-500">{card.summary}</p>
-              )}
-              <div className="mt-auto flex items-center justify-between pt-2 text-xs font-bold text-[#0d4ea6] group-hover:text-[#ff6b19]">
-                <span>{english ? 'View details' : 'Xem chi tiết'}</span>
-                <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
-              </div>
-            </div>
-          </Link>;
+            </>
+          );
+          if (isExtCard) {
+            return (
+              <a key={card.href} href={resolvedHref} target="_blank" rel="noopener noreferrer" className={cardClass}>
+                {cardBody}
+              </a>
+            );
+          }
+          return <Link key={card.href} href={resolvedHref} className={cardClass}>{cardBody}</Link>;
         })}
       </div>
     </div>

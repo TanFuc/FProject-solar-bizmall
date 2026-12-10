@@ -39,7 +39,7 @@ export function productFromApi(v: unknown): ProductCard | undefined {
 }
 export function projectFromApi(v: unknown): ProjectItem | undefined {
  if (!object(v) || !text(v.id) || !text(v.slug) || !text(v.title)) return undefined;
- return {hasEnglish:v.hasEnglish===true,id:String(v.id),slug:String(v.slug),title:String(v.title),summary:text(v.summary)||'',coverMediaUrl:text(v.coverMediaUrl)||text(v.coverUrl),completedAt:text(v.completedAt),capacityKwp:typeof v.capacityKwp==='number'?v.capacityKwp:undefined,
+ return {hasEnglish:v.hasEnglish===true,id:String(v.id),slug:String(v.slug),title:String(v.title),summary:text(v.summary)||'',externalUrl:text(v.externalUrl)||undefined,coverMediaUrl:text(v.coverMediaUrl)||text(v.coverUrl),completedAt:text(v.completedAt),capacityKwp:typeof v.capacityKwp==='number'?v.capacityKwp:undefined,
  projectType:text(v.projectTypeSlug)&&text(v.projectTypeName)?{slug:String(v.projectTypeSlug),name:String(v.projectTypeName)}:undefined,
  province:text(v.provinceCode)&&text(v.provinceName)?{code:String(v.provinceCode),name:String(v.provinceName)}:undefined};
 }

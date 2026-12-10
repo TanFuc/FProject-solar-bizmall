@@ -312,6 +312,7 @@ type Project struct {
 	AudienceID    *string          `gorm:"size:26" json:"audienceId"`
 	Summary       string           `gorm:"type:text;not null" json:"summary"`
 	BodyJSON      *string          `gorm:"type:text" json:"bodyJson"`
+	ExternalURL   *string          `gorm:"size:500" json:"externalUrl,omitempty"`
 	CompletedAt   *time.Time       `json:"completedAt"`
 	Status        string           `gorm:"size:20;not null;default:'draft';index:idx_project_filter" json:"status"`
 	CoverMediaID  *string          `gorm:"size:26" json:"coverMediaId"`

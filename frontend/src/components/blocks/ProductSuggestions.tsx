@@ -1,5 +1,5 @@
 import { Suspense } from 'react';
-import { getProducts } from '@/lib/api/client';
+import { getBrands, getProducts } from '@/lib/api/client';
 import { ProductSuggestionsCarousel } from '@/components/blocks/ProductSuggestionsCarousel';
 import type { ContentLocale, ProductCard } from '@/types/bmsolar-api';
 
@@ -11,20 +11,19 @@ async function ProductSuggestionsInner({
   locale: ContentLocale;
 }) {
   const english = locale === 'en-US';
-  let items = initialProducts && initialProducts.length >= 10 ? initialProducts : [];
-  if (items.length < 10) {
-    try {
-      const res = await getProducts({ pageSize: 12, locale });
-      items = res.data;
-    } catch {
-      if (!items.length) return null;
-    }
-  }
+  const [fetchedProducts, brands] = await Promise.all([
+    initialProducts && initialProducts.length >= 10
+      ? Promise.resolve(initialProducts)
+      : getProducts({ pageSize: 12, locale })
+          .then((res) => res.data)
+          .catch(() => initialProducts ?? []),
+    getBrands(undefined, locale).catch(() => []),
+  ]);
 
-  const featured = items.slice(0, 10);
+  const featured = fetchedProducts.slice(0, 10);
   if (!featured.length) return null;
 
-  return <ProductSuggestionsCarousel products={featured} english={english} />;
+  return <ProductSuggestionsCarousel products={featured} brands={brands} english={english} />;
 }
 
 export function ProductSuggestions({

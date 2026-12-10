@@ -25,6 +25,7 @@ import { AdminContentNavigation } from '@/components/admin/AdminContentNavigatio
 import { AdminDataToolbar } from '@/components/admin/AdminDataToolbar';
 import { AdminPaginationBar, useAdminPagination } from '@/components/admin/AdminPaginationBar';
 import { AdminStatusVaultTabs, type AdminPublishVaultMode } from '@/components/admin/AdminStatusVaultTabs';
+import { ProjectsModeSettingsBar } from '@/components/admin/ProjectsModeSettingsBar';
 import { generateVietnameseSlug } from '@/lib/admin/data-io';
 import Image from 'next/image';
 import { hasDocumentContent, replaceDocument } from '@/lib/api/content-body';
@@ -486,6 +487,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   const [searchProject, setSearchProject] = useState('');
   const [projectTypeFilter, setProjectTypeFilter] = useState('all');
   const [editingProject, setEditingProject] = useState<ProjectItem | null>(null);
+  const [projectUseExternalUrl, setProjectUseExternalUrl] = useState(false);
   const [isNewProject, setIsNewProject] = useState(false);
   const [savingProject, setSavingProject] = useState(false);
 
@@ -1921,11 +1923,13 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
   // ---------------- Handlers for Projects (CRUD) ----------------
   const handleOpenAddProject = () => {
     setIsNewProject(true);
+    setProjectUseExternalUrl(false);
     setEditingProject({
       id: `proj_${Date.now()}`,
       slug: 'du-an-ap-mai-moi',
       title: 'Công Trình Điện Mặt Trời Áp Mái Tiêu Biểu',
       summary: 'Hệ thống điện mặt trời tiêu chuẩn cao cấp giúp khách hàng giảm 80% hóa đơn tiền điện.',
+      externalUrl: '',
       coverMediaUrl: '/images/designs/du-an-1.png',
       completedAt: '2026-03-01',
       capacityKwp: 20.0,
@@ -1944,6 +1948,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
 
   const handleOpenEditProject = (proj: ProjectItem) => {
     setIsNewProject(false);
+    setProjectUseExternalUrl(Boolean(proj.externalUrl && proj.externalUrl.trim()));
     setEditingProject({ ...proj });
   };
 
@@ -1979,6 +1984,25 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       setRevalidateStatus('❌ Vui lòng nhập tên dự án (Tiếng Việt hoặc English).');
       return;
     }
+    const trimmedExtUrl = (editingProject.externalUrl || '').trim();
+    if (projectUseExternalUrl) {
+      if (
+        !trimmedExtUrl ||
+        (!trimmedExtUrl.startsWith('https://') &&
+          !trimmedExtUrl.startsWith('http://') &&
+          !trimmedExtUrl.startsWith('/'))
+      ) {
+        setRevalidateStatus(
+          '❌ Vui lòng nhập URL chuyển hướng hợp lệ (bắt đầu bằng https://, http:// hoặc /).'
+        );
+        return;
+      }
+    }
+    const projectPayload: ProjectItem = {
+      ...editingProject,
+      externalUrl: projectUseExternalUrl ? trimmedExtUrl : null,
+      bodyJson: projectUseExternalUrl ? undefined : editingProject.bodyJson,
+    };
     setSavingProject(true);
     const originalProjects = [...projects];
     try {
@@ -1986,33 +2010,33 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       if (isNewProject) {
         let res;
         try {
-          res = await createAdminProject(editingProject, authToken);
+          res = await createAdminProject(projectPayload, authToken);
         } catch (err: any) {
           if (err.message?.includes('401')) {
             authToken = await forceReLogin();
-            res = await createAdminProject(editingProject, authToken);
+            res = await createAdminProject(projectPayload, authToken);
           } else {
             throw err;
           }
         }
-        const created = res?.data || editingProject;
+        const created = res?.data || projectPayload;
         setProjects((prev) => [created, ...prev.filter((p) => p.id !== created.id)]);
-        setRevalidateStatus(`✅ Đã thêm dự án mới "${editingProject.title}" thành công!`);
+        setRevalidateStatus(`✅ Đã thêm dự án mới "${projectPayload.title}" thành công!`);
       } else {
         let res;
         try {
-          res = await updateAdminProject(editingProject.id, editingProject, authToken);
+          res = await updateAdminProject(projectPayload.id, projectPayload, authToken);
         } catch (err: any) {
           if (err.message?.includes('401')) {
             authToken = await forceReLogin();
-            res = await updateAdminProject(editingProject.id, editingProject, authToken);
+            res = await updateAdminProject(projectPayload.id, projectPayload, authToken);
           } else {
             throw err;
           }
         }
-        const updated = res?.data || editingProject;
+        const updated = res?.data || projectPayload;
         setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-        setRevalidateStatus(`✅ Đã cập nhật dự án "${editingProject.title}" thành công!`);
+        setRevalidateStatus(`✅ Đã cập nhật dự án "${projectPayload.title}" thành công!`);
       }
       setEditingProject(null);
       notifyDockUpdated();
@@ -3237,6 +3261,11 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </button>
               </div>
 
+              <ProjectsModeSettingsBar
+                getToken={ensureValidToken}
+                onChanged={(msg) => setRevalidateStatus(msg)}
+              />
+
               <AdminStatusVaultTabs
                 mode={solutionStatusFilter}
                 onChange={(next) => {
@@ -4353,6 +4382,11 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 />
               ) : (
                 <>
+              <ProjectsModeSettingsBar
+                getToken={ensureValidToken}
+                onChanged={(msg) => setRevalidateStatus(msg)}
+              />
+
               <AdminStatusVaultTabs
                 mode={productStatusFilter}
                 onChange={(next) => {
@@ -4656,6 +4690,11 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                 </button>
               </div>
 
+              <ProjectsModeSettingsBar
+                getToken={ensureValidToken}
+                onChanged={(msg) => setRevalidateStatus(msg)}
+              />
+
               <AdminStatusVaultTabs
                 mode={projectStatusFilter}
                 onChange={(next) => {
@@ -4754,6 +4793,15 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                           <span className="px-2.5 py-0.5 rounded-full bg-[#FF6B19] text-white text-[11px] font-extrabold shadow-sm">
                             {proj.capacityKwp} kWp
                           </span>
+                          {proj.externalUrl && (
+                            <span
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#0d4ea6] text-white text-[10px] font-bold shadow-sm"
+                              title={`Chuyển hướng tới: ${proj.externalUrl}`}
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              Nhảy URL
+                            </span>
+                          )}
                         </div>
                       </div>
 
@@ -4765,20 +4813,40 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                           <span>{proj.completedAt || 'Hoàn thành'}</span>
                         </p>
                         <h4 className="text-sm font-bold text-slate-900 line-clamp-2 leading-snug">{proj.title}</h4>
-                        <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">{proj.summary}</p>
-                        <QuickSeoActions path={`/du-an/${proj.slug}`} getToken={ensureValidToken} />
+                        {proj.externalUrl ? (
+                          <p className="text-[11px] font-mono text-[#0d4ea6] bg-blue-50 border border-blue-200/80 rounded-lg px-2 py-1 truncate">
+                            ↗ {proj.externalUrl}
+                          </p>
+                        ) : (
+                          <>
+                            <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">{proj.summary}</p>
+                            <QuickSeoActions path={`/du-an/${proj.slug}`} getToken={ensureValidToken} />
+                          </>
+                        )}
                       </div>
                     </div>
 
                     <div className="p-3 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between">
-                      <Link
-                        href={`/du-an/${proj.slug}`}
-                        target="_blank"
-                        className="text-xs font-bold text-slate-600 hover:text-brand-primary flex items-center gap-1"
-                      >
-                        <span>Xem trang</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </Link>
+                      {proj.externalUrl ? (
+                        <a
+                          href={proj.externalUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-bold text-[#0d4ea6] hover:underline flex items-center gap-1"
+                        >
+                          <span>Mở URL đích</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      ) : (
+                        <Link
+                          href={`/du-an/${proj.slug}`}
+                          target="_blank"
+                          className="text-xs font-bold text-slate-600 hover:text-brand-primary flex items-center gap-1"
+                        >
+                          <span>Xem trang</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </Link>
+                      )}
 
                       <div className="flex items-center gap-1.5">
                         <button
@@ -4833,6 +4901,11 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   <span>+ Viết Bài Viết Mới</span>
                 </button>
               </div>
+
+              <ProjectsModeSettingsBar
+                getToken={ensureValidToken}
+                onChanged={(msg) => setRevalidateStatus(msg)}
+              />
 
               <AdminStatusVaultTabs
                 mode={articleStatusFilter}
@@ -6516,11 +6589,58 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
               if (event.currentTarget.querySelector('[data-image-upload="pending"]')) event.preventDefault();
               else void handleSaveProject(event);
             }} className="p-6 space-y-4 overflow-y-auto max-h-[75vh]">
+              {/* Per-project redirect mode toggle */}
+              <div className={`rounded-xl border p-3.5 space-y-3 ${projectUseExternalUrl ? 'border-blue-300 bg-blue-50/60' : 'border-slate-200 bg-slate-50/70'}`}>
+                <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={projectUseExternalUrl}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setProjectUseExternalUrl(next);
+                      if (!next) {
+                        setEditingProject((current) => current && { ...current, externalUrl: '' });
+                      }
+                    }}
+                    className="mt-0.5 h-4 w-4 accent-[#0d4ea6] rounded"
+                  />
+                  <span className="text-xs">
+                    <strong className="block text-slate-900">
+                      Nhảy sang URL / website khác (thay vì hiển thị bài viết chi tiết)
+                    </strong>
+                    <span className="text-slate-600">
+                      Khi tích bật, khách bấm vào dự án này sẽ nhảy thẳng tới đường dẫn bên dưới; phần bài viết chi tiết sẽ bị khóa và không hiển thị.
+                    </span>
+                  </span>
+                </label>
+
+                {projectUseExternalUrl && (
+                  <div className="space-y-1.5 pt-1">
+                    <label className="block text-xs font-bold text-[#0d2e63] uppercase">
+                      Đường dẫn chuyển hướng (URL đích) *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editingProject.externalUrl || ''}
+                      onChange={(e) =>
+                        setEditingProject({ ...editingProject, externalUrl: e.target.value })
+                      }
+                      placeholder="https://bizmallgroup.com/du-an-chi-tiet hoặc /giai-phap/nha-xuong"
+                      className="w-full px-3 py-2 rounded-xl border border-blue-300 bg-white text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#0d4ea6]"
+                    />
+                    <p className="text-[11px] text-blue-800">
+                      Bắt đầu bằng <code>https://</code>, <code>http://</code> (mở tab mới) hoặc <code>/</code> (nhảy trang nội bộ).
+                    </p>
+                  </div>
+                )}
+              </div>
+
               {/* Language-specific text content (Compact VI / EN Switcher) */}
               <AdminContentLanguages
                 value={editingProject.english}
                 getToken={ensureValidToken}
-                fields={["title", "summary", "body"]}
+                fields={projectUseExternalUrl ? ["title", "summary"] : ["title", "summary", "body"]}
                 hasVi={Boolean(editingProject.title?.trim() || editingProject.summary?.trim())}
                 onChange={(english) => setEditingProject((current) => current && ({ ...current, english }))}
               >
@@ -6540,25 +6660,39 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Mô Tả Quy Mô &amp; Thiết Bị (Tiếng Việt)
+                    Mô Tả Ngắn Hiển Thị Trên Thẻ (Tiếng Việt)
                   </label>
                   <textarea
-                    rows={3}
+                    rows={projectUseExternalUrl ? 2 : 3}
                     value={editingProject.summary || ''}
                     onChange={(e) => setEditingProject({ ...editingProject, summary: e.target.value })}
                     placeholder="Lắp đặt áp mái ngói cao cấp sử dụng 28 tấm pin Canadian 550W cùng hệ thống Inverter Deye..."
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary"
                   />
                 </div>
-                <RichContentEditor
-                  label="Nội dung dự án (Tiếng Việt)"
-                  value={editingProject.bodyJson}
-                  getToken={ensureValidToken}
-                  documentLayout
-                  onChange={(document) =>
-                    setEditingProject((current) => current && ({ ...current, bodyJson: replaceDocument(current.bodyJson, document) }))
-                  }
-                />
+                {projectUseExternalUrl ? (
+                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-100/80 p-3.5 text-xs text-slate-600 flex items-start gap-2.5">
+                    <Lock className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-bold text-slate-700">
+                        Bài viết chi tiết đang bị khóa (Chế độ nhảy URL đang bật)
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        Dự án này sẽ không hiển thị bài viết chi tiết trên website. Bỏ tích ô &quot;Nhảy sang URL / website khác&quot; phía trên nếu bạn muốn soạn bài viết chi tiết.
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <RichContentEditor
+                    label="Nội dung dự án (Tiếng Việt)"
+                    value={editingProject.bodyJson}
+                    getToken={ensureValidToken}
+                    documentLayout
+                    onChange={(document) =>
+                      setEditingProject((current) => current && ({ ...current, bodyJson: replaceDocument(current.bodyJson, document) }))
+                    }
+                  />
+                )}
               </AdminContentLanguages>
 
               {/* Shared Project Fields */}

@@ -87,11 +87,26 @@ type ProjectCardDTO struct {
 	Slug            string  `json:"slug"`
 	Title           string  `json:"title"`
 	Summary         string  `json:"summary"`
+	ExternalURL     *string `json:"externalUrl,omitempty"`
 	ProjectTypeSlug string  `json:"projectTypeSlug"`
 	ProjectTypeName string  `json:"projectTypeName"`
 	ProvinceCode    string  `json:"provinceCode"`
 	ProvinceName    string  `json:"provinceName"`
 	CoverURL        *string `json:"coverUrl,omitempty"`
+}
+
+func normalizeProjectExternalURL(raw *string) (*string, string) {
+	if raw == nil {
+		return nil, ""
+	}
+	trimmed := strings.TrimSpace(*raw)
+	if trimmed == "" {
+		return nil, ""
+	}
+	if strings.HasPrefix(trimmed, "https://") || strings.HasPrefix(trimmed, "http://") || strings.HasPrefix(trimmed, "/") {
+		return &trimmed, ""
+	}
+	return nil, "Đường dẫn chuyển hướng dự án phải bắt đầu bằng https://, http:// hoặc /"
 }
 
 func (h *Handler) ListPublicProjects(w http.ResponseWriter, r *http.Request) {
@@ -159,6 +174,7 @@ func (h *Handler) ListPublicProjects(w http.ResponseWriter, r *http.Request) {
 			Slug:            proj.Slug,
 			Title:           proj.Title,
 			Summary:         proj.Summary,
+			ExternalURL:     proj.ExternalURL,
 			ProjectTypeSlug: ptSlug,
 			ProjectTypeName: ptName,
 			ProvinceCode:    pvCode,
@@ -224,6 +240,7 @@ func (h *Handler) GetPublicProjectDetail(w http.ResponseWriter, r *http.Request)
 		Title       string          `json:"title"`
 		Summary     string          `json:"summary"`
 		BodyJSON    *string         `json:"bodyJson,omitempty"`
+		ExternalURL *string         `json:"externalUrl,omitempty"`
 		CoverURL    *string         `json:"coverUrl,omitempty"`
 		ProjectType any             `json:"projectType,omitempty"`
 		Province    any             `json:"province,omitempty"`
@@ -233,20 +250,25 @@ func (h *Handler) GetPublicProjectDetail(w http.ResponseWriter, r *http.Request)
 	}
 
 	locale := r.URL.Query().Get("locale")
+	isRedirectProject := proj.ExternalURL != nil && strings.TrimSpace(*proj.ExternalURL) != ""
 	if proj.English != nil {
 		proj.Title = models.ResolveLocalized(locale, proj.Title, proj.English.Title)
 		proj.Summary = models.ResolveLocalized(locale, proj.Summary, proj.English.Summary)
-		if locale == "en-US" {
-			if translated := proj.English.BodyJSON(""); translated != "" {
-				proj.BodyJSON = &translated
-			}
-		} else if proj.BodyJSON == nil || strings.TrimSpace(*proj.BodyJSON) == "" {
-			if translated := proj.English.BodyJSON(""); translated != "" {
-				proj.BodyJSON = &translated
+		if !isRedirectProject {
+			if locale == "en-US" {
+				if translated := proj.English.BodyJSON(""); translated != "" {
+					proj.BodyJSON = &translated
+				}
+			} else if proj.BodyJSON == nil || strings.TrimSpace(*proj.BodyJSON) == "" {
+				if translated := proj.English.BodyJSON(""); translated != "" {
+					proj.BodyJSON = &translated
+				}
 			}
 		}
 	}
-	if proj.BodyJSON != nil {
+	if isRedirectProject {
+		proj.BodyJSON = nil
+	} else if proj.BodyJSON != nil {
 		resolvedContent, resolveErr := media.ResolveRichContent(h.db, h.cfg, *proj.BodyJSON)
 		if resolveErr != nil {
 			errors.WriteJSON(w, r, errors.Internal("Failed to resolve document"))
@@ -261,6 +283,7 @@ func (h *Handler) GetPublicProjectDetail(w http.ResponseWriter, r *http.Request)
 		Title:       proj.Title,
 		Summary:     proj.Summary,
 		BodyJSON:    proj.BodyJSON,
+		ExternalURL: proj.ExternalURL,
 		CoverURL:    coverURL,
 		ProjectType: proj.ProjectType,
 		Province:    proj.Province,
@@ -371,6 +394,7 @@ type AdminCreateProjectRequest struct {
 	BranchID      *string                `json:"branchId"`
 	Summary       string                 `json:"summary"`
 	BodyJSON      *string                `json:"bodyJson"`
+	ExternalURL   *string                `json:"externalUrl"`
 	CoverMediaID  *string                `json:"coverMediaId"`
 	ProductIDs    []string               `json:"productIds"`
 }
@@ -380,6 +404,16 @@ func (h *Handler) AdminCreateProject(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_JSON", "Malformed body"))
 		return
+	}
+
+	extURL, extErr := normalizeProjectExternalURL(req.ExternalURL)
+	if extErr != "" {
+		errors.WriteJSON(w, r, errors.BadRequest("INVALID_EXTERNAL_URL", extErr))
+		return
+	}
+	if extURL != nil {
+		// Redirect-only projects do not publish article body content
+		req.BodyJSON = nil
 	}
 
 	var body string
@@ -400,6 +434,10 @@ func (h *Handler) AdminCreateProject(w http.ResponseWriter, r *http.Request) {
 		if effectiveSummary == "" {
 			effectiveSummary = strings.TrimSpace(req.English.Summary)
 		}
+	}
+	if effectiveSummary == "" && effectiveTitle != "" {
+		effectiveSummary = effectiveTitle
+		req.Summary = effectiveTitle
 	}
 	if effectiveTitle == "" || req.ProjectTypeID == "" || req.ProvinceID == "" || effectiveSummary == "" {
 		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "title, projectTypeId, provinceId, and summary are required"))
@@ -422,6 +460,7 @@ func (h *Handler) AdminCreateProject(w http.ResponseWriter, r *http.Request) {
 		BranchID:      req.BranchID,
 		Summary:       req.Summary,
 		BodyJSON:      req.BodyJSON,
+		ExternalURL:   extURL,
 		CoverMediaID:  req.CoverMediaID,
 		Status:        "draft",
 	}
@@ -495,6 +534,16 @@ func (h *Handler) AdminUpdateProject(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&proj); err != nil {
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_JSON", "Malformed body"))
 		return
+	}
+	extURL, extErr := normalizeProjectExternalURL(proj.ExternalURL)
+	if extErr != "" {
+		errors.WriteJSON(w, r, errors.BadRequest("INVALID_EXTERNAL_URL", extErr))
+		return
+	}
+	proj.ExternalURL = extURL
+	if extURL != nil {
+		// Redirect-only projects do not publish article body content
+		proj.BodyJSON = nil
 	}
 	var body string
 	if proj.BodyJSON != nil {
