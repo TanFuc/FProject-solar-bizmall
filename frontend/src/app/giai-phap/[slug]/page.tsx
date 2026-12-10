@@ -6,7 +6,9 @@ import { Metadata } from 'next';
 import Image from 'next/image';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { getSolutionBySlug, getSolutions } from '@/lib/api/client';
+import { getAllProducts, getSolutionBySlug, getSolutions } from '@/lib/api/client';
+import { SolutionPriceTierProducts } from '@/components/blocks/SolutionPriceTierProducts';
+import { defaultTierForSolution } from '@/lib/utils/solution-price-tiers';
 import { constructMetadata } from '@/lib/seo/metadata';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { getSolutionSchema, getBreadcrumbSchema } from '@/lib/seo/structuredData';
@@ -63,7 +65,10 @@ export default async function SolutionDetailPage({ params }: SolutionDetailPageP
   const { slug } = await params;
   const locale = await getCurrentContentLocale();
   const ui = (vi: string, en: string) => locale === "en-US" ? en : vi;
-  const solution = await getSolutionBySlug(slug, locale);
+  const [solution, allProducts] = await Promise.all([
+    getSolutionBySlug(slug, locale),
+    getAllProducts({ locale }).catch(() => []),
+  ]);
 
   if (!solution) {
     notFound();
@@ -202,6 +207,14 @@ export default async function SolutionDetailPage({ params }: SolutionDetailPageP
           </div>
         </div>
       </section>
+
+      {/* Auto-Matched Equipment by Solution Price Range */}
+      <SolutionPriceTierProducts
+        products={allProducts}
+        english={locale === 'en-US'}
+        defaultTierKey={defaultTierForSolution(solution.audienceCode || solution.slug)}
+        heading={ui(`Thiết Bị Theo Khung Giá Cho ${solution.title}`, `Equipment by Budget for ${solution.title}`)}
+      />
 
       {/* 3. Workflow Steps */}
       <section className="py-16 bg-surface border-y border-slate-100">

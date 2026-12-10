@@ -2,8 +2,9 @@ import { ContentSuggestions } from '@/components/blocks/ContentSuggestions';
 import { documentText } from '@/lib/api/content-body';
 import { CmsJourney, CmsProcess } from '@/components/blocks/CmsSections';
 import { getPageVisuals } from '@/lib/api/visuals';
-import { getSiteShell, getSolutions } from '@/lib/api/client';
+import { getAllProducts, getSiteShell, getSolutions } from '@/lib/api/client';
 import { PricingCatalog } from '@/components/blocks/PricingCatalog';
+import { SolutionPriceTierProducts } from '@/components/blocks/SolutionPriceTierProducts';
 import { resolveInternalRoute } from '@/lib/utils/routes';
 import { localizeSiteShell } from '@/lib/i18n/site-shell';
 import { visualMetadata } from '@/lib/api/visual-metadata';
@@ -25,7 +26,11 @@ export async function generateMetadata() {
 
 export default async function SolutionsPage() {
   const visuals = await getPageVisuals('solutions');
-  const [solutions, shell] = await Promise.all([getSolutions(visuals.page.locale), getSiteShell(visuals.page.locale)]);
+  const [solutions, shell, allProducts] = await Promise.all([
+    getSolutions(visuals.page.locale),
+    getSiteShell(visuals.page.locale),
+    getAllProducts({ locale: visuals.page.locale }).catch(() => []),
+  ]);
   const copy = visuals.copy;
   const english = visuals.page.locale === "en-US";
   const navigation = english ? localizeSiteShell(shell).navigation : shell.navigation;
@@ -228,6 +233,9 @@ export default async function SolutionsPage() {
           </div>
         </div>
       </section>
+
+      {/* Auto-Matched Products by Solution Price Tier */}
+      <SolutionPriceTierProducts products={allProducts} english={english} />
 
       {/* 5. Section 03: Từ nguồn điện đến điểm sử dụng (4-Step Diagram) */}
       <section className="py-10 lg:py-14 bg-white">

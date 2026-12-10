@@ -167,6 +167,8 @@ export async function getProducts(params?: {
   audience?: string;
   sort?: string;
   search?: string;
+  priceMin?: number;
+  priceMax?: number;
 }): Promise<PaginatedResponse<ProductCard>> {
   const query = new URLSearchParams();
   if (params?.locale === "en-US") query.set("locale", params.locale);
@@ -177,6 +179,12 @@ export async function getProducts(params?: {
   if (params?.audience) query.set('audience', params.audience);
   if (params?.sort) query.set('sort', params.sort);
   if (params?.search) query.set('search',params.search);
+  if (typeof params?.priceMin === 'number' && Number.isFinite(params.priceMin) && params.priceMin >= 0) {
+    query.set('priceMin', Math.round(params.priceMin).toString());
+  }
+  if (typeof params?.priceMax === 'number' && Number.isFinite(params.priceMax) && params.priceMax > 0) {
+    query.set('priceMax', Math.round(params.priceMax).toString());
+  }
 
   const fallback: PaginatedResponse<ProductCard> = {
     data: [],
@@ -565,7 +573,12 @@ export async function createAdminProduct(data: any, token?: string) {
   const payload = {
     ...data,
     categoryId: data.categoryId || data.category?.id || '01M6RVG7W2G5C8TNNWWAEKY0BV',
-    brandId: data.brandId || data.brand?.id || undefined,
+    brandId: data.brandId || data.brand?.id || (Array.isArray(data.brandIds) ? data.brandIds[0] : undefined),
+    brandIds: Array.isArray(data.brandIds)
+      ? data.brandIds
+      : data.brandId || data.brand?.id
+        ? [data.brandId || data.brand?.id]
+        : [],
     priceMin: normalizePriceField(data.priceMin),
     priceMax: normalizePriceField(data.priceMax),
     originalPrice: normalizePriceField(data.originalPrice),
@@ -597,7 +610,12 @@ export async function updateAdminProduct(id: string, data: any, token?: string) 
   const payload = {
     ...data,
     categoryId: data.categoryId || data.category?.id || '01M6RVG7W2G5C8TNNWWAEKY0BV',
-    brandId: data.brandId || data.brand?.id || undefined,
+    brandId: data.brandId || data.brand?.id || (Array.isArray(data.brandIds) ? data.brandIds[0] : undefined),
+    brandIds: Array.isArray(data.brandIds)
+      ? data.brandIds
+      : data.brandId || data.brand?.id
+        ? [data.brandId || data.brand?.id]
+        : [],
     priceMin: normalizePriceField(data.priceMin),
     priceMax: normalizePriceField(data.priceMax),
     originalPrice: normalizePriceField(data.originalPrice),

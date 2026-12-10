@@ -233,6 +233,9 @@ export interface ProductCard {
   hasEnglish?: boolean;
   coverMediaId?: string | null;
   brandName?: string;
+  brandIds?: string[];
+  brands?: Array<{ id: string; slug: string; name: string }>;
+  productBrands?: Array<{ productId?: string; brandId: string; sortOrder?: number; brand?: { id: string; slug: string; name: string } }>;
   id: string;
   sku: string;
   slug: string;

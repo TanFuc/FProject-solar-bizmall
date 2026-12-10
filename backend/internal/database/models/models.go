@@ -240,9 +240,21 @@ type Product struct {
 	Brand             *Brand            `gorm:"foreignKey:BrandID" json:"brand,omitempty"`
 	Media             []ProductMedia    `gorm:"foreignKey:ProductID" json:"media,omitempty"`
 	Audiences         []ProductAudience `gorm:"foreignKey:ProductID" json:"audiences,omitempty"`
+	Brands            []ProductBrand    `gorm:"foreignKey:ProductID;constraint:OnDelete:CASCADE" json:"productBrands,omitempty"`
+	BrandIDs          []string          `gorm:"-" json:"brandIds,omitempty"`
 }
 
 func (Product) TableName() string { return "products" }
+
+// ProductBrand links a product to one or more brands (multi-brand systems/combos).
+type ProductBrand struct {
+	ProductID string `gorm:"primaryKey;size:26" json:"productId"`
+	BrandID   string `gorm:"primaryKey;size:26;index" json:"brandId"`
+	SortOrder int    `gorm:"not null;default:0" json:"sortOrder"`
+	Brand     *Brand `gorm:"foreignKey:BrandID" json:"brand,omitempty"`
+}
+
+func (ProductBrand) TableName() string { return "product_brands" }
 
 // ProductMedia gallery images
 type ProductMedia struct {

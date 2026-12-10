@@ -112,6 +112,7 @@ func AutoMigrate(db *gorm.DB) error {
 		&models.ProductCategory{},
 		&models.Brand{},
 		&models.Product{},
+		&models.ProductBrand{},
 		&models.ProductMedia{},
 		&models.ProductAudience{},
 		&models.ProjectType{},

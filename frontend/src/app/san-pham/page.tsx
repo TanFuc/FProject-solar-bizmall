@@ -22,6 +22,7 @@ import {
 import { getAllProducts, getProducts, getAudiences, getProductCategories, getBrands, getSiteShell } from '@/lib/api/client';
 import { equipmentBrandSuggestions } from '@/lib/utils/equipment-directory';
 import { resolveBrandLogo } from '@/lib/utils/brand-logos';
+import { BrandLogoBadge } from '@/components/ui/BrandLogoBadge';
 import { getPageVisuals } from '@/lib/api/visuals';
 import { visualMetadata } from '@/lib/api/visual-metadata';
 import { PageHero } from '@/components/layout/PageHero';
@@ -62,6 +63,8 @@ interface Props {
     sort?: string;
     q?: string;
     page?: string;
+    priceMin?: string;
+    priceMax?: string;
   }>;
 }
 
@@ -124,6 +127,8 @@ export default async function ProductsPage({ searchParams }: Props) {
       brand: resolvedSearchParams.brand,
       sort: resolvedSearchParams.sort,
       search: resolvedSearchParams.q,
+      priceMin: resolvedSearchParams.priceMin ? Number(resolvedSearchParams.priceMin) : undefined,
+      priceMax: resolvedSearchParams.priceMax ? Number(resolvedSearchParams.priceMax) : undefined,
     }),
     getAllProducts({ locale: visuals.page.locale }),
     getProductCategories(visuals.page.locale),
@@ -170,9 +175,9 @@ export default async function ProductsPage({ searchParams }: Props) {
     description: item.description && translate(item.description),
   }));
 
-  const visibleBrands = (brands || []).flatMap((brand) => {
+  const visibleBrands = (brands || []).map((brand) => {
     const logo = resolveBrandLogo(brand.name, brand.logoUrl);
-    return logo ? [{ ...brand, logoUrl: logo }] : [];
+    return { ...brand, logoUrl: logo || brand.logoUrl };
   });
 
   const copy = visuals.copy;
@@ -195,7 +200,9 @@ export default async function ProductsPage({ searchParams }: Props) {
     resolvedSearchParams.audience ||
     resolvedSearchParams.brand ||
     resolvedSearchParams.sort ||
-    resolvedSearchParams.q
+    resolvedSearchParams.q ||
+    resolvedSearchParams.priceMin ||
+    resolvedSearchParams.priceMax
   );
 
   const jsonLd = [
@@ -243,7 +250,13 @@ export default async function ProductsPage({ searchParams }: Props) {
                         scroll={false}
                         aria-current={resolvedSearchParams.brand === brand.slug ? 'true' : undefined}
                       >
-                        <img src={brand.logoUrl} alt="" width={104} height={36} loading="lazy" />
+                        <BrandLogoBadge
+                          name={brand.name}
+                          slug={brand.slug}
+                          logoUrl={brand.logoUrl}
+                          size="xs"
+                          imgClassName="max-h-[30px]"
+                        />
                         <span>{brand.name}</span>
                       </Link>
                     </li>

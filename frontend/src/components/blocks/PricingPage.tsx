@@ -5,6 +5,7 @@ import { PricingProducts } from './PricingProducts';
 import { InstallationEstimate } from './InstallationEstimate';
 import { BillSuggestionCatalog } from './BillSuggestionCatalog';
 import { BrandEquipmentShowcase } from './BrandEquipmentShowcase';
+import { SolutionPriceTierProducts } from './SolutionPriceTierProducts';
 import { ProductSearchForm } from '@/components/ui/ProductSearchForm';
 import { getLocalizedPage } from '@/lib/api/localized-page';
 import { getAllProducts, getBrands, getProductCategories, getProducts, getSiteShell, getTurnkeyPackages } from '@/lib/api/client';
@@ -186,6 +187,12 @@ export async function PricingPage({
 
           {pageKey === 'gia-lap-tron-goi' && turnkeyPackages.length > 0 && (
             <BillSuggestionCatalog packages={turnkeyPackages} english={english} />
+          )}
+
+          {pageKey === 'gia-lap-tron-goi' && allCatalogProducts.length > 0 && (
+            <div className="mt-8 rounded-3xl overflow-hidden border border-[#DCE7F5]">
+              <SolutionPriceTierProducts products={allCatalogProducts} english={english} />
+            </div>
           )}
 
           {allBrands.length > 0 && allCatalogProducts.length > 0 && (

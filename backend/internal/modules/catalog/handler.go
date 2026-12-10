@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -153,6 +154,49 @@ func (h *Handler) GetPublicAudiences(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func collectProductBrandIDs(prod *models.Product) []string {
+	seen := make(map[string]bool)
+	out := make([]string, 0, 1+len(prod.Brands))
+	if prod.BrandID != nil && strings.TrimSpace(*prod.BrandID) != "" {
+		id := strings.TrimSpace(*prod.BrandID)
+		seen[id] = true
+		out = append(out, id)
+	}
+	for _, pb := range prod.Brands {
+		id := strings.TrimSpace(pb.BrandID)
+		if id != "" && !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
+func resolveAndValidateProductBrands(db *gorm.DB, primary *string, extra []string) ([]string, string) {
+	seen := make(map[string]bool)
+	ordered := make([]string, 0, 1+len(extra))
+	if primary != nil && strings.TrimSpace(*primary) != "" {
+		id := strings.TrimSpace(*primary)
+		seen[id] = true
+		ordered = append(ordered, id)
+	}
+	for _, raw := range extra {
+		id := strings.TrimSpace(raw)
+		if id != "" && !seen[id] {
+			seen[id] = true
+			ordered = append(ordered, id)
+		}
+	}
+	if len(ordered) == 0 {
+		return nil, "Sản phẩm phải thuộc ít nhất 1 thương hiệu — vui lòng tạo hoặc chọn thương hiệu trước khi lưu sản phẩm"
+	}
+	var existingCount int64
+	if err := db.Model(&models.Brand{}).Where("id IN ?", ordered).Count(&existingCount).Error; err != nil || int(existingCount) != len(ordered) {
+		return nil, "Có thương hiệu không tồn tại — vui lòng tạo thương hiệu trước khi gắn cho sản phẩm"
+	}
+	return ordered, ""
+}
+
 func normalizePositiveInt64(v *int64) *int64 {
 	if v == nil || *v <= 0 {
 		return nil
@@ -218,18 +262,26 @@ func validateAndNormalizeConsultURL(raw **string) string {
 	return ""
 }
 
+type ProductBrandRefDTO struct {
+	ID   string `json:"id"`
+	Slug string `json:"slug"`
+	Name string `json:"name"`
+}
+
 type ProductCardDTO struct {
-	HasEnglish      bool     `json:"hasEnglish"`
-	ID              string   `json:"id"`
-	SKU             string   `json:"sku"`
-	Slug            string   `json:"slug"`
-	Name            string   `json:"name"`
-	Summary         string   `json:"summary"`
-	CategorySlug    string   `json:"categorySlug"`
-	CategoryName    string   `json:"categoryName"`
-	BrandID         *string  `json:"brandId,omitempty"`
-	BrandSlug       *string  `json:"brandSlug,omitempty"`
-	BrandName       *string  `json:"brandName,omitempty"`
+	HasEnglish      bool                 `json:"hasEnglish"`
+	ID              string               `json:"id"`
+	SKU             string               `json:"sku"`
+	Slug            string               `json:"slug"`
+	Name            string               `json:"name"`
+	Summary         string               `json:"summary"`
+	CategorySlug    string               `json:"categorySlug"`
+	CategoryName    string               `json:"categoryName"`
+	BrandID         *string              `json:"brandId,omitempty"`
+	BrandSlug       *string              `json:"brandSlug,omitempty"`
+	BrandName       *string              `json:"brandName,omitempty"`
+	BrandIDs        []string             `json:"brandIds,omitempty"`
+	Brands          []ProductBrandRefDTO `json:"brands,omitempty"`
 	CoverURL        *string  `json:"coverUrl,omitempty"`
 	PriceMin        *int64   `json:"priceMin,omitempty"`
 	PriceMax        *int64   `json:"priceMax,omitempty"`
@@ -254,8 +306,10 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 	dbQuery := h.db.Model(&models.Product{}).
 		Preload("Category").
 		Preload("Brand").
+		Preload("Brands", func(tx *gorm.DB) *gorm.DB { return tx.Order("sort_order asc, brand_id asc") }).
+		Preload("Brands.Brand").
 		Preload("Audiences.Audience").
-		Where("status = 'published' AND (brand_id IS NULL OR brand_id IN (SELECT id FROM brands WHERE is_active = ?))", true)
+		Where("status = 'published' AND brand_id IS NOT NULL AND brand_id != '' AND brand_id IN (SELECT id FROM brands WHERE is_active = ?)", true)
 
 	if categorySlug != "" {
 		catSlugs := []string{categorySlug}
@@ -269,7 +323,21 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if brandSlug != "" {
-		dbQuery = dbQuery.Where("brand_id IN (SELECT id FROM brands WHERE slug = ? AND is_active = ?)", brandSlug, true)
+		dbQuery = dbQuery.Where(
+			"(brand_id IN (SELECT id FROM brands WHERE slug = ? AND is_active = ?) OR id IN (SELECT pb.product_id FROM product_brands pb JOIN brands b ON pb.brand_id = b.id WHERE b.slug = ? AND b.is_active = ?))",
+			brandSlug, true, brandSlug, true,
+		)
+	}
+
+	if pMinStr := strings.TrimSpace(query.Get("priceMin")); pMinStr != "" {
+		if pMin, err := strconv.ParseInt(pMinStr, 10, 64); err == nil && pMin >= 0 {
+			dbQuery = dbQuery.Where("COALESCE(sale_price, price_max, price_min, original_price) >= ?", pMin)
+		}
+	}
+	if pMaxStr := strings.TrimSpace(query.Get("priceMax")); pMaxStr != "" {
+		if pMax, err := strconv.ParseInt(pMaxStr, 10, 64); err == nil && pMax > 0 {
+			dbQuery = dbQuery.Where("COALESCE(sale_price, price_min, original_price, price_max) > 0 AND COALESCE(sale_price, price_min, original_price, price_max) <= ?", pMax)
+		}
 	}
 
 	if audienceCode != "" {
@@ -348,6 +416,30 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 			bn := models.ResolveLocalized(locale, *brandName, prod.Brand.English.Title)
 			brandName = &bn
 		}
+		brandRefs := make([]ProductBrandRefDTO, 0, 1+len(prod.Brands))
+		brandIDList := make([]string, 0, 1+len(prod.Brands))
+		seenBrand := make(map[string]bool)
+		if prod.Brand != nil && prod.Brand.IsActive {
+			bLabel := prod.Brand.Name
+			if prod.Brand.English != nil {
+				bLabel = models.ResolveLocalized(locale, bLabel, prod.Brand.English.Title)
+			}
+			brandRefs = append(brandRefs, ProductBrandRefDTO{ID: prod.Brand.ID, Slug: prod.Brand.Slug, Name: bLabel})
+			brandIDList = append(brandIDList, prod.Brand.ID)
+			seenBrand[prod.Brand.ID] = true
+		}
+		for _, pb := range prod.Brands {
+			if pb.Brand == nil || !pb.Brand.IsActive || seenBrand[pb.Brand.ID] {
+				continue
+			}
+			bLabel := pb.Brand.Name
+			if pb.Brand.English != nil {
+				bLabel = models.ResolveLocalized(locale, bLabel, pb.Brand.English.Title)
+			}
+			brandRefs = append(brandRefs, ProductBrandRefDTO{ID: pb.Brand.ID, Slug: pb.Brand.Slug, Name: bLabel})
+			brandIDList = append(brandIDList, pb.Brand.ID)
+			seenBrand[pb.Brand.ID] = true
+		}
 		cards = append(cards, ProductCardDTO{
 			HasEnglish:      prod.English.Available(),
 			ID:              prod.ID,
@@ -360,6 +452,8 @@ func (h *Handler) ListPublicProducts(w http.ResponseWriter, r *http.Request) {
 			BrandID:         brandID,
 			BrandSlug:       brandSlug,
 			BrandName:       brandName,
+			BrandIDs:        brandIDList,
+			Brands:          brandRefs,
 			CoverURL:        coverURL,
 			PriceMin:        prod.PriceMin,
 			PriceMax:        prod.PriceMax,
@@ -401,6 +495,8 @@ func (h *Handler) GetPublicProductDetail(w http.ResponseWriter, r *http.Request)
 	if err := h.db.
 		Preload("Category").
 		Preload("Brand").
+		Preload("Brands", func(tx *gorm.DB) *gorm.DB { return tx.Order("sort_order asc, brand_id asc") }).
+		Preload("Brands.Brand").
 		Preload("Media", func(tx *gorm.DB) *gorm.DB { return tx.Order("sort_order, id") }).
 		Preload("Audiences.Audience").
 		Where("slug = ? AND status = 'published'", productSlug).
@@ -408,7 +504,7 @@ func (h *Handler) GetPublicProductDetail(w http.ResponseWriter, r *http.Request)
 		errors.WriteJSON(w, r, errors.NotFound("Product not found or unpublished"))
 		return
 	}
-	if prod.Brand != nil && !prod.Brand.IsActive {
+	if prod.Brand == nil || !prod.Brand.IsActive {
 		errors.WriteJSON(w, r, errors.NotFound("Product not found or brand is hidden"))
 		return
 	}
@@ -880,11 +976,12 @@ func (h *Handler) AdminListProducts(w http.ResponseWriter, r *http.Request) {
 	h.db.Model(&models.Product{}).Count(&total)
 
 	var products []models.Product
-	h.db.Preload("Category").Preload("Brand").Preload("Media", func(tx *gorm.DB) *gorm.DB { return tx.Order("sort_order, id") }).
+	h.db.Preload("Category").Preload("Brand").Preload("Brands", func(tx *gorm.DB) *gorm.DB { return tx.Order("sort_order asc, brand_id asc") }).Preload("Brands.Brand").Preload("Media", func(tx *gorm.DB) *gorm.DB { return tx.Order("sort_order, id") }).
 		Order("CASE WHEN status = 'published' THEN 0 ELSE 1 END asc, created_at desc").Offset(p.Offset).Limit(p.PageSize).Find(&products)
 
 	for index := range products {
 		row := &products[index]
+		row.BrandIDs = collectProductBrandIDs(row)
 		if row.CoverMediaID == nil {
 			continue
 		}
@@ -910,6 +1007,7 @@ type AdminCreateProductRequest struct {
 	Slug              string                 `json:"slug"`
 	CategoryID        string                 `json:"categoryId"`
 	BrandID           *string                `json:"brandId"`
+	BrandIDs          []string               `json:"brandIds"`
 	Summary           string                 `json:"summary"`
 	Description       string                 `json:"description"`
 	CoverMediaID      *string                `json:"coverMediaId"`
@@ -950,17 +1048,14 @@ func (h *Handler) AdminCreateProduct(w http.ResponseWriter, r *http.Request) {
 		errors.WriteJSON(w, r, errors.BadRequest("VALIDATION_ERROR", "name, categoryId, and summary are required (VI or EN)"))
 		return
 	}
-	if req.BrandID == nil || strings.TrimSpace(*req.BrandID) == "" {
-		errors.WriteJSON(w, r, errors.BadRequest("BRAND_REQUIRED", "Vui lòng chọn thương hiệu trước khi tạo sản phẩm (nếu chưa có, hãy tạo thương hiệu trước)"))
+	validBrandIDs, brandErr := resolveAndValidateProductBrands(h.db, req.BrandID, req.BrandIDs)
+	if brandErr != "" {
+		errors.WriteJSON(w, r, errors.BadRequest("BRAND_REQUIRED", brandErr))
 		return
 	}
-	trimmedBrandID := strings.TrimSpace(*req.BrandID)
-	var brandExists int64
-	if err := h.db.Model(&models.Brand{}).Where("id = ?", trimmedBrandID).Count(&brandExists).Error; err != nil || brandExists == 0 {
-		errors.WriteJSON(w, r, errors.BadRequest("BRAND_REQUIRED", "Thương hiệu không tồn tại — vui lòng tạo thương hiệu trước khi tạo sản phẩm"))
-		return
-	}
-	req.BrandID = &trimmedBrandID
+	primaryBrandID := validBrandIDs[0]
+	req.BrandID = &primaryBrandID
+	req.BrandIDs = validBrandIDs
 	if priceErr := validateAndNormalizeProductPrices(&req.PriceMin, &req.PriceMax, &req.OriginalPrice, &req.SalePrice); priceErr != "" {
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_PRICE", priceErr))
 		return
@@ -1030,6 +1125,15 @@ func (h *Handler) AdminCreateProduct(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
+		for idx, bID := range req.BrandIDs {
+			pb := models.ProductBrand{ProductID: prodID, BrandID: bID, SortOrder: idx}
+			if err := tx.Create(&pb).Error; err != nil {
+				return err
+			}
+			prod.Brands = append(prod.Brands, pb)
+		}
+		prod.BrandIDs = req.BrandIDs
+
 		for idx, mID := range req.MediaIDs {
 			row := models.ProductMedia{
 				ID:        id.New(),
@@ -1083,11 +1187,12 @@ func (h *Handler) AdminCreateProduct(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) AdminGetProduct(w http.ResponseWriter, r *http.Request) {
 	prodID := chi.URLParam(r, "id")
 	var prod models.Product
-	if err := h.db.Preload("Category").Preload("Brand").Preload("Media").Preload("Audiences.Audience").
+	if err := h.db.Preload("Category").Preload("Brand").Preload("Brands", func(tx *gorm.DB) *gorm.DB { return tx.Order("sort_order asc, brand_id asc") }).Preload("Brands.Brand").Preload("Media").Preload("Audiences.Audience").
 		Where("id = ?", prodID).First(&prod).Error; err != nil {
 		errors.WriteJSON(w, r, errors.NotFound("Product not found"))
 		return
 	}
+	prod.BrandIDs = collectProductBrandIDs(&prod)
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"data": prod})
@@ -1104,6 +1209,7 @@ func (h *Handler) AdminUpdateProduct(w http.ResponseWriter, r *http.Request) {
 	update := struct {
 		*models.Product
 		MediaIDs *[]string `json:"mediaIds"`
+		BrandIDs *[]string `json:"brandIds"`
 	}{Product: &prod}
 	if err := json.NewDecoder(r.Body).Decode(&update); err != nil {
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_JSON", "Malformed body"))
@@ -1113,17 +1219,18 @@ func (h *Handler) AdminUpdateProduct(w http.ResponseWriter, r *http.Request) {
 		errors.WriteJSON(w, r, errors.Unprocessable("INVALID_DOCUMENT", err.Error()))
 		return
 	}
-	if prod.BrandID == nil || strings.TrimSpace(*prod.BrandID) == "" {
-		errors.WriteJSON(w, r, errors.BadRequest("BRAND_REQUIRED", "Vui lòng chọn thương hiệu cho sản phẩm (phải có thương hiệu trước khi lưu sản phẩm)"))
+	var extraBrandIDs []string
+	if update.BrandIDs != nil {
+		extraBrandIDs = *update.BrandIDs
+	}
+	validBrandIDs, brandErr := resolveAndValidateProductBrands(h.db, prod.BrandID, extraBrandIDs)
+	if brandErr != "" {
+		errors.WriteJSON(w, r, errors.BadRequest("BRAND_REQUIRED", brandErr))
 		return
 	}
-	trimmedBrandID := strings.TrimSpace(*prod.BrandID)
-	var brandExists int64
-	if err := h.db.Model(&models.Brand{}).Where("id = ?", trimmedBrandID).Count(&brandExists).Error; err != nil || brandExists == 0 {
-		errors.WriteJSON(w, r, errors.BadRequest("BRAND_REQUIRED", "Thương hiệu đã chọn không tồn tại — vui lòng chọn hoặc tạo thương hiệu trước"))
-		return
-	}
-	prod.BrandID = &trimmedBrandID
+	primaryBrandID := validBrandIDs[0]
+	prod.BrandID = &primaryBrandID
+	prod.BrandIDs = validBrandIDs
 	if priceErr := validateAndNormalizeProductPrices(&prod.PriceMin, &prod.PriceMax, &prod.OriginalPrice, &prod.SalePrice); priceErr != "" {
 		errors.WriteJSON(w, r, errors.BadRequest("INVALID_PRICE", priceErr))
 		return
@@ -1159,8 +1266,19 @@ func (h *Handler) AdminUpdateProduct(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err := h.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Omit("Media").Save(&prod).Error; err != nil {
+		if err := tx.Omit("Media", "Brands").Save(&prod).Error; err != nil {
 			return err
+		}
+		if err := tx.Where("product_id = ?", prodID).Delete(&models.ProductBrand{}).Error; err != nil {
+			return err
+		}
+		prod.Brands = nil
+		for idx, bID := range validBrandIDs {
+			pb := models.ProductBrand{ProductID: prodID, BrandID: bID, SortOrder: idx}
+			if err := tx.Create(&pb).Error; err != nil {
+				return err
+			}
+			prod.Brands = append(prod.Brands, pb)
 		}
 		if update.MediaIDs != nil {
 			var previous []models.ProductMedia
@@ -1372,7 +1490,8 @@ func (h *Handler) GetPublicBrands(w http.ResponseWriter, r *http.Request) {
 			logoURL = resolved
 		}
 		var count int64
-		cntQ := h.db.Model(&models.Product{}).Where("brand_id = ? AND status = ?", row.ID, "published")
+		cntQ := h.db.Model(&models.Product{}).
+			Where("status = ? AND (brand_id = ? OR id IN (SELECT product_id FROM product_brands WHERE brand_id = ?))", "published", row.ID, row.ID)
 		if categorySlug != "" {
 			cntQ = cntQ.Joins("JOIN product_categories ON product_categories.id = products.category_id").
 				Where("product_categories.slug = ?", categorySlug)

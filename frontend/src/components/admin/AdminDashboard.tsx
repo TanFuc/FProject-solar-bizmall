@@ -14,6 +14,11 @@ import {
   validateProductPricing,
 } from '@/lib/utils/product-pricing';
 import { productMediaSource } from '@/lib/api/public-adapters';
+import {
+  SOLUTION_PRICE_TIERS,
+  matchSolutionPriceTiers,
+  productMatchesPriceTier,
+} from '@/lib/utils/solution-price-tiers';
 import MediaManager from '@/components/admin/MediaManager';
 import { AdminContentNavigation } from '@/components/admin/AdminContentNavigation';
 import { HomeBannerEditor } from '@/components/admin/HomeBannerEditor';
@@ -382,6 +387,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
     Array<{ id: string; slug: string; name: string; isActive?: boolean; showOnHome?: boolean; homePriority?: number }>
   >([]);
   const [productBrandFilter, setProductBrandFilter] = useState('all');
+  const [productPriceTierFilter, setProductPriceTierFilter] = useState('all');
   const [productSort, setProductSort] = useState<'default' | 'name_asc' | 'name_desc' | 'price_asc' | 'price_desc'>('default');
   const [searchChannel, setSearchChannel] = useState('');
   const [channelTypeFilter, setChannelTypeFilter] = useState('all');
@@ -1638,7 +1644,14 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
     const rows: unknown = 'media' in prod ? prod.media : undefined;
     const mediaIds = Array.isArray(rows) ? rows.flatMap((row: unknown) =>
       row && typeof row === 'object' && 'mediaId' in row && typeof row.mediaId === 'string' ? [row.mediaId] : []) : prod.mediaIds;
-    setEditingProduct({ ...prod, mediaIds });
+    const brandIds = Array.from(
+      new Set([
+        ...(prod.brand?.id ? [prod.brand.id] : []),
+        ...(Array.isArray(prod.brandIds) ? prod.brandIds : []),
+        ...(Array.isArray(prod.productBrands) ? prod.productBrands.map((pb) => pb.brandId) : []),
+      ].filter(Boolean))
+    );
+    setEditingProduct({ ...prod, mediaIds, brandIds });
   };
 
   const handleDeleteProduct = async (id: string) => {
@@ -1699,11 +1712,21 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       setRevalidateStatus('❌ Vui lòng nhập tên thiết bị (Tiếng Việt hoặc English).');
       return;
     }
-    if (!editingProduct.brand?.id) {
-      setRevalidateStatus('❌ Phải chọn thương hiệu trước khi lưu sản phẩm (nếu chưa có hãng, bấm "+ Thêm hãng mới").');
+    const normalizedBrandIds = Array.from(
+      new Set([
+        ...(editingProduct.brand?.id ? [editingProduct.brand.id] : []),
+        ...(Array.isArray(editingProduct.brandIds) ? editingProduct.brandIds : []),
+      ].filter(Boolean))
+    );
+    if (normalizedBrandIds.length === 0) {
+      setRevalidateStatus('❌ Sản phẩm phải thuộc ít nhất 1 thương hiệu — hãy chọn hoặc bấm "+ Thêm hãng mới".');
       setShowQuickBrand(true);
       return;
     }
+    const productPayload: ProductCard = {
+      ...editingProduct,
+      brandIds: normalizedBrandIds,
+    };
     const pricingError = validateProductPricing({
       priceMin: editingProduct.priceMin,
       priceMax: editingProduct.priceMax,
@@ -1726,31 +1749,31 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       if (isNewProduct) {
         let res;
         try {
-          res = await createAdminProduct(editingProduct, authToken);
+          res = await createAdminProduct(productPayload, authToken);
         } catch (err: any) {
           if (err.message?.includes('401')) {
             authToken = await forceReLogin();
-            res = await createAdminProduct(editingProduct, authToken);
+            res = await createAdminProduct(productPayload, authToken);
           } else {
             throw err;
           }
         }
-        const created = res?.data || editingProduct;
+        const created = res?.data || productPayload;
         setProducts((prev) => [created, ...prev.filter((p) => p.id !== created.id)]);
         setRevalidateStatus(`✅ Đã thêm thiết bị mới "${editingProduct.name}" thành công!`);
       } else {
         let res;
         try {
-          res = await updateAdminProduct(editingProduct.id, editingProduct, authToken);
+          res = await updateAdminProduct(editingProduct.id, productPayload, authToken);
         } catch (err: any) {
           if (err.message?.includes('401')) {
             authToken = await forceReLogin();
-            res = await updateAdminProduct(editingProduct.id, editingProduct, authToken);
+            res = await updateAdminProduct(editingProduct.id, productPayload, authToken);
           } else {
             throw err;
           }
         }
-        const updated = res?.data || editingProduct;
+        const updated = res?.data || productPayload;
         setProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
         setRevalidateStatus(`✅ Đã cập nhật thiết bị "${editingProduct.name}" thành công!`);
       }
@@ -2047,9 +2070,15 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
         productCategoryFilter === 'all' || (p.category && p.category.slug === productCategoryFilter);
       const matchBrand =
         productBrandFilter === 'all' ||
-        (p.brand && (p.brand.id === productBrandFilter || p.brand.slug === productBrandFilter));
+        Boolean(
+          (p.brand && (p.brand.id === productBrandFilter || p.brand.slug === productBrandFilter)) ||
+            p.brandIds?.includes(productBrandFilter) ||
+            p.productBrands?.some((pb) => pb.brandId === productBrandFilter)
+        );
+      const matchPriceTier =
+        productPriceTierFilter === 'all' || productMatchesPriceTier(p, productPriceTierFilter);
       const matchStatus = productStatusFilter === 'draft' ? isDraftItem(p.status) : !isDraftItem(p.status);
-      return matchSearch && matchCat && matchBrand && matchStatus;
+      return matchSearch && matchCat && matchBrand && matchPriceTier && matchStatus;
     });
     if (productSort === 'name_asc') return [...list].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
     if (productSort === 'name_desc') return [...list].sort((a, b) => b.name.localeCompare(a.name, 'vi'));
@@ -2062,7 +2091,7 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
       return [...list].sort((a, b) => val(b) - val(a));
     }
     return list;
-  }, [products, searchProduct, productCategoryFilter, productBrandFilter, productStatusFilter, productSort]);
+  }, [products, searchProduct, productCategoryFilter, productBrandFilter, productPriceTierFilter, productStatusFilter, productSort]);
 
   const hiddenBrandIdSet = useMemo(
     () => new Set(catalogBrands.filter((b) => b.isActive === false).map((b) => b.id)),
@@ -4234,6 +4263,21 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                   </select>
 
                   <select
+                    value={productPriceTierFilter}
+                    onChange={(e) => setProductPriceTierFilter(e.target.value)}
+                    aria-label="Lọc theo khung giá giải pháp"
+                    className="h-10 px-3 rounded-xl border border-slate-200 text-xs font-medium bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                  >
+                    <option value="all">Tất cả khung giá giải pháp</option>
+                    {SOLUTION_PRICE_TIERS.map((tier) => (
+                      <option key={tier.key} value={tier.key}>
+                        Khung {tier.labelVi}
+                      </option>
+                    ))}
+                    <option value="unpriced">Chưa cài giá (Liên hệ)</option>
+                  </select>
+
+                  <select
                     value={productSort}
                     onChange={(e) => setProductSort(e.target.value as typeof productSort)}
                     aria-label="Sắp xếp thiết bị"
@@ -4358,6 +4402,22 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                             fallbackText={p.priceEstimate}
                             variant="compact"
                           />
+                          {(() => {
+                            const matchedTiers = matchSolutionPriceTiers(p);
+                            return matchedTiers.length > 0 ? (
+                              <div className="flex flex-wrap items-center gap-1">
+                                {matchedTiers.map((tier) => (
+                                  <span
+                                    key={tier.key}
+                                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-orange-50 text-[#d94e07] border border-orange-200/70 text-[10px] font-bold"
+                                    title={`Tự động gắn vào khung giá Giải pháp: ${tier.labelVi}`}
+                                  >
+                                    Giải pháp: {tier.shortVi}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : null;
+                          })()}
                           {safeExternalConsultUrl(p.consultUrl) && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-brand-primary text-[10px] font-bold">
                               <ExternalLink className="w-3 h-3" />
@@ -5614,27 +5674,70 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                     onChange={(e) => {
                       const val = e.target.value;
                       const found = catalogBrands.find((b) => b.id === val);
+                      const prevExtra = (editingProduct.brandIds || []).filter((id) => id !== editingProduct.brand?.id && id !== val);
                       setEditingProduct({
                         ...editingProduct,
                         brand: found ? { id: found.id, name: found.name, slug: found.slug } : undefined,
                         brandName: found?.name || '',
+                        brandIds: found ? [found.id, ...prevExtra] : prevExtra,
                       });
                     }}
                     className={`w-full px-3 py-2 rounded-xl border text-sm focus:outline-none focus:ring-2 focus:ring-brand-primary bg-white ${
                       !editingProduct.brand?.id ? 'border-amber-400 bg-amber-50/30' : 'border-slate-300'
                     }`}
                   >
-                    <option value="">-- Bắt buộc chọn thương hiệu --</option>
+                    <option value="">-- Bắt buộc chọn thương hiệu chính --</option>
                     {catalogBrands.map((b) => (
                       <option key={b.id} value={b.id}>
-                        {b.name}
+                        {b.name}{b.isActive === false ? ' (Đang ẩn)' : ''}
                       </option>
                     ))}
                   </select>
                   {!editingProduct.brand?.id && (
                     <p className="mt-1 text-[11px] font-semibold text-amber-700">
-                      Phải có thương hiệu trước khi lưu sản phẩm. Nếu chưa có trong danh sách, bấm <strong>+ Thêm hãng mới</strong>.
+                      Phải có ít nhất 1 thương hiệu trước khi lưu sản phẩm. Nếu chưa có trong danh sách, bấm <strong>+ Thêm hãng mới</strong>.
                     </p>
+                  )}
+
+                  {/* Multi-Brand Selector (1 or more brands per product) */}
+                  {catalogBrands.length > 1 && (
+                    <div className="mt-2.5 p-2.5 rounded-xl border border-slate-200 bg-slate-50/80 space-y-1.5">
+                      <span className="block text-[11px] font-bold text-slate-600">
+                        Thương hiệu kết hợp thêm (tùy chọn — chọn nhiều hãng cho Combo / Hệ đồng bộ):
+                      </span>
+                      <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                        {catalogBrands
+                          .filter((b) => b.id !== editingProduct.brand?.id)
+                          .map((b) => {
+                            const selected = (editingProduct.brandIds || []).includes(b.id);
+                            return (
+                              <button
+                                key={b.id}
+                                type="button"
+                                onClick={() => {
+                                  const primaryId = editingProduct.brand?.id;
+                                  const current = new Set(editingProduct.brandIds || []);
+                                  if (primaryId) current.add(primaryId);
+                                  if (selected) current.delete(b.id);
+                                  else current.add(b.id);
+                                  const ordered = primaryId
+                                    ? [primaryId, ...Array.from(current).filter((id) => id !== primaryId)]
+                                    : Array.from(current);
+                                  setEditingProduct({ ...editingProduct, brandIds: ordered });
+                                }}
+                                className={`px-2 py-0.5 rounded-lg border text-[11px] font-bold transition-colors ${
+                                  selected
+                                    ? 'bg-[#0D4EA6] border-[#0D4EA6] text-white'
+                                    : 'bg-white border-slate-200 text-slate-600 hover:border-[#0D4EA6] hover:text-[#0D4EA6]'
+                                }`}
+                              >
+                                {selected ? '✓ ' : '+ '}
+                                {b.name}
+                              </button>
+                            );
+                          })}
+                      </div>
+                    </div>
                   )}
                 </div>
               </div>
@@ -6004,6 +6107,50 @@ export default function AdminDashboard({ section }: { section?: "about" | "media
                         variant="detail"
                       />
                     </div>
+
+                    {/* Auto-Matched Solution Price Tier Preview */}
+                    {(() => {
+                      const autoTiers = matchSolutionPriceTiers({
+                        priceMin: editingProduct.priceMin,
+                        priceMax: editingProduct.priceMax,
+                        originalPrice: editingProduct.originalPrice,
+                        salePrice: editingProduct.salePrice,
+                      });
+                      return (
+                        <div
+                          className={`rounded-xl border p-3 text-xs space-y-1.5 ${
+                            autoTiers.length > 0
+                              ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
+                              : 'border-slate-200 bg-slate-100/70 text-slate-600'
+                          }`}
+                        >
+                          <span className="block text-[10px] font-extrabold uppercase tracking-wider">
+                            Tự động đồng bộ vào khung giá Giải pháp (/giai-phap &amp; /gia-lap-tron-goi)
+                          </span>
+                          {autoTiers.length > 0 ? (
+                            <>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {autoTiers.map((tier) => (
+                                  <span
+                                    key={tier.key}
+                                    className="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-extrabold"
+                                  >
+                                    ✓ {tier.labelVi}
+                                  </span>
+                                ))}
+                              </div>
+                              <p className="text-[11px] text-emerald-800">
+                                Khi khách chọn khung giá tương ứng trong trang <strong>Giải pháp</strong>, sản phẩm này sẽ tự động hiển thị mà không cần gắn thủ công.
+                              </p>
+                            </>
+                          ) : (
+                            <p className="text-[11px]">
+                              Chưa cài giá số (VNĐ). Nhập <strong>Giá thấp nhất / Giá cao nhất / Giá ưu đãi</strong> ở trên để hệ thống tự động đưa sản phẩm vào đúng khung giá Giải pháp.
+                            </p>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })()}
