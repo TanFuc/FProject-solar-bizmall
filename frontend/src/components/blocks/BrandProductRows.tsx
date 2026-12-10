@@ -90,7 +90,7 @@ export function BrandProductRows({ brands, products, english = false, maxRows }:
                     <h3>{brand.name}</h3>
                     <p>
                       {(brand.origin || meta?.origin) ? `${brand.origin || meta?.origin} · ` : ''}
-                      {total} {ui('thiết bị chính hãng', 'certified products')}
+                      {ui('Thiết bị chính hãng', 'Certified equipment')}
                     </p>
                   </div>
                 </Link>

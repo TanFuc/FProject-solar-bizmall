@@ -167,7 +167,6 @@ function BrandFilterDropdown({
                     />
                   </span>
                   <span className="solar-brand-dropdown-label">{opt.name}</span>
-                  <span className="solar-brand-dropdown-count">{opt.count}</span>
                   {isSelected && (
                     <Check size={14} className="solar-brand-dropdown-check" aria-hidden="true" />
                   )}
