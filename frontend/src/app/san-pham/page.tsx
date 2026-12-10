@@ -116,26 +116,37 @@ function renderAudienceIcon(code: string) {
 export default async function ProductsPage({ searchParams }: Props) {
   const resolvedSearchParams = (await searchParams) || {};
   const page = Math.max(1, Number(resolvedSearchParams.page) || 1);
+  const hasActiveFilters = Boolean(
+    resolvedSearchParams.category ||
+    resolvedSearchParams.audience ||
+    resolvedSearchParams.brand ||
+    resolvedSearchParams.sort ||
+    resolvedSearchParams.q ||
+    resolvedSearchParams.priceMin ||
+    resolvedSearchParams.priceMax
+  );
   const visuals = await getPageVisuals('products');
   const [listing, allCatalogSample, categoryRows, audienceRows, brands, translate, searchShell] = await Promise.all([
-    getProducts({
-      locale: visuals.page.locale,
-      page,
-      pageSize: 15,
-      category: resolvedSearchParams.category,
-      audience: resolvedSearchParams.audience,
-      brand: resolvedSearchParams.brand,
-      sort: resolvedSearchParams.sort,
-      search: resolvedSearchParams.q,
-      priceMin: resolvedSearchParams.priceMin ? Number(resolvedSearchParams.priceMin) : undefined,
-      priceMax: resolvedSearchParams.priceMax ? Number(resolvedSearchParams.priceMax) : undefined,
-    }),
-    getAllProducts({ locale: visuals.page.locale }),
-    getProductCategories(visuals.page.locale),
-    getAudiences(),
-    getBrands(resolvedSearchParams.category, visuals.page.locale),
+    hasActiveFilters
+      ? getProducts({
+          locale: visuals.page.locale,
+          page,
+          pageSize: 15,
+          category: resolvedSearchParams.category,
+          audience: resolvedSearchParams.audience,
+          brand: resolvedSearchParams.brand,
+          sort: resolvedSearchParams.sort,
+          search: resolvedSearchParams.q,
+          priceMin: resolvedSearchParams.priceMin ? Number(resolvedSearchParams.priceMin) : undefined,
+          priceMax: resolvedSearchParams.priceMax ? Number(resolvedSearchParams.priceMax) : undefined,
+        })
+      : Promise.resolve({ data: [], meta: { page: 1, pageSize: 15, total: 0, totalPages: 1 } }),
+    getAllProducts({ locale: visuals.page.locale }).catch(() => []),
+    getProductCategories(visuals.page.locale).catch(() => []),
+    getAudiences().catch(() => []),
+    getBrands(resolvedSearchParams.category, visuals.page.locale).catch(() => []),
     labelsForLocale(visuals.page.locale),
-    resolvedSearchParams.q?.trim() ? getSiteShell(visuals.page.locale) : undefined,
+    resolvedSearchParams.q?.trim() ? getSiteShell(visuals.page.locale).catch(() => undefined) : undefined,
   ]);
 
   const categoryCounts = new Map<string, number>();
@@ -194,16 +205,6 @@ export default async function ProductsPage({ searchParams }: Props) {
     const qs = query.toString();
     return qs ? `/san-pham?${qs}#danh-sach-san-pham` : '/san-pham#danh-sach-san-pham';
   };
-
-  const hasActiveFilters = Boolean(
-    resolvedSearchParams.category ||
-    resolvedSearchParams.audience ||
-    resolvedSearchParams.brand ||
-    resolvedSearchParams.sort ||
-    resolvedSearchParams.q ||
-    resolvedSearchParams.priceMin ||
-    resolvedSearchParams.priceMax
-  );
 
   const jsonLd = [
     getWebPageSchema({
