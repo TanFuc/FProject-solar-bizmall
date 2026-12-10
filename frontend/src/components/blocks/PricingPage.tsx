@@ -171,6 +171,32 @@ export async function PricingPage({
       )}
 
       <div className="solar-container solar-page-section">
+        {/* On /gia-lap-tron-goi: place Bill Advisor + Synced Product Recommendations FIRST (mobile-first),
+            and move Configuration & Reference Estimate below */}
+        {pageKey === 'gia-lap-tron-goi' && (
+          <>
+            {turnkeyPackages.length > 0 ? (
+              <BillSuggestionCatalog
+                packages={turnkeyPackages}
+                products={allCatalogProducts}
+                brands={allBrands}
+                english={english}
+              />
+            ) : (
+              allCatalogProducts.length > 0 && (
+                <div className="mb-8 rounded-3xl overflow-hidden border border-[#DCE7F5]">
+                  <SolutionPriceTierProducts
+                    products={allCatalogProducts}
+                    brands={allBrands}
+                    english={english}
+                  />
+                </div>
+              )
+            )}
+          </>
+        )}
+
+        {/* Configuration & Reference Estimate (placed below Bill Advisor on /gia-lap-tron-goi) */}
         {group && (
           <PricingCatalog
             key={selectedOption?.tab.id ?? group.id}
@@ -212,16 +238,6 @@ export async function PricingPage({
             roofArea={selectedCombo.roofArea}
             equipment={equipmentLinks}
           />
-        )}
-
-        {pageKey === 'gia-lap-tron-goi' && turnkeyPackages.length > 0 && (
-          <BillSuggestionCatalog packages={turnkeyPackages} english={english} />
-        )}
-
-        {pageKey === 'gia-lap-tron-goi' && allCatalogProducts.length > 0 && (
-          <div className="mt-8 rounded-3xl overflow-hidden border border-[#DCE7F5]">
-            <SolutionPriceTierProducts products={allCatalogProducts} english={english} />
-          </div>
         )}
 
         {allBrands.length > 0 && allCatalogProducts.length > 0 && (

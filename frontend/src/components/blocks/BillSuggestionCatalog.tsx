@@ -16,8 +16,10 @@ import {
   Zap,
 } from 'lucide-react';
 import { useBranch } from '@/lib/contacts/branchContext';
+import { SolutionPriceTierProducts, type PriceTierBrandRef } from './SolutionPriceTierProducts';
+import { defaultTierForBillTier } from '@/lib/utils/solution-price-tiers';
 
-import type { EnglishContent } from '@/types/bmsolar-api';
+import type { EnglishContent, ProductCard } from '@/types/bmsolar-api';
 
 export interface TurnkeyPackageItem {
   english?: EnglishContent | null;
@@ -76,9 +78,13 @@ function safeParseArray<T>(raw: string): T[] {
 
 export function BillSuggestionCatalog({
   packages,
+  products = [],
+  brands = [],
   english = false,
 }: {
   packages: TurnkeyPackageItem[];
+  products?: ProductCard[];
+  brands?: PriceTierBrandRef[];
   english?: boolean;
 }) {
   const { openConsultationModal } = useBranch();
@@ -90,7 +96,7 @@ export function BillSuggestionCatalog({
   }, [packages]);
 
   const [selectedTier, setSelectedTier] = useState<string>(
-    availableTiers.find((t) => t.key === '10-20-trieu')?.key ||
+    availableTiers.find((t) => t.key === '3-5-trieu')?.key ||
       availableTiers[0]?.key ||
       '3-5-trieu'
   );
@@ -99,6 +105,16 @@ export function BillSuggestionCatalog({
   const tierPackages = useMemo(
     () => packages.filter((p) => p.billTier === selectedTier),
     [packages, selectedTier]
+  );
+
+  const activeBillMeta = useMemo(
+    () => availableTiers.find((t) => t.key === selectedTier),
+    [availableTiers, selectedTier]
+  );
+
+  const matchedProductPriceTier = useMemo(
+    () => defaultTierForBillTier(selectedTier),
+    [selectedTier]
   );
 
   if (!packages.length || !availableTiers.length) return null;
@@ -388,6 +404,36 @@ export function BillSuggestionCatalog({
           );
         })}
       </div>
+      {/* STEP 3: Recommended Products matched to selected Bill Tier's budget range (with Category & Brand filters) */}
+      {products.length > 0 && (
+        <div className="mt-7">
+          <div className="solar-bill-step-title">
+            <span className="solar-bill-step-num">3</span>
+            <h3>
+              {ui('ĐỀ XUẤT THIẾT BỊ TRONG TẦM GIÁ ĐÃ CHỌN', 'RECOMMENDED EQUIPMENT IN SELECTED BUDGET')}
+              <small>
+                {ui('· lọc theo loại thiết bị, hãng và khung giá', '· filter by category, brand & price tier')}
+              </small>
+            </h3>
+          </div>
+          <SolutionPriceTierProducts
+            products={products}
+            brands={brands}
+            english={english}
+            externalTierKey={matchedProductPriceTier}
+            syncContextLabel={
+              activeBillMeta
+                ? ui(
+                    `hóa đơn ${activeBillMeta.label} đ/tháng`,
+                    `${activeBillMeta.enLabel} monthly bill`
+                  )
+                : undefined
+            }
+            embedded
+            sectionId="san-pham-theo-hoa-don"
+          />
+        </div>
+      )}
     </section>
   );
 }

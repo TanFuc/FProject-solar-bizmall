@@ -12392,11 +12392,37 @@ select {
 }
 
 @media (max-width: 1024px) {
+  .solar-bill-advisor {
+    margin-block: 4px 24px;
+    padding: 16px 14px;
+    border-radius: 14px;
+  }
+  .solar-bill-advisor-head {
+    text-align: left;
+    margin-bottom: 16px;
+  }
   .solar-bill-tier-row {
-    grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 10px;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .solar-bill-tier-row::-webkit-scrollbar {
+    display: none;
+  }
+  .solar-bill-tier-btn {
+    flex: 0 0 auto;
+    min-width: 112px;
+    scroll-snap-align: start;
   }
   .solar-bill-kpi-bar {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px 14px;
+    gap: 10px;
   }
   .solar-bill-kpi-item.is-primary {
     grid-column: 1 / -1;
@@ -16223,11 +16249,11 @@ select {
 /* ==========================================================================
    Rendering & Paint Containment for Off-Screen Sections (INP / LCP Speedup)
    ========================================================================== */
+/* Paint containment for below-the-fold sections (note: .solar-bill-advisor is now first/above-the-fold on /gia-lap-tron-goi) */
 .solar-brand-rows,
 .solar-brand-strip,
 .solar-suggestions-section,
-.solar-branch-about-directory,
-.solar-bill-advisor {
+.solar-branch-about-directory {
   content-visibility: auto;
   contain-intrinsic-size: auto 460px;
 }

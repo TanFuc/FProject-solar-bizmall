@@ -165,3 +165,25 @@ export function defaultTierForSolution(audienceCodeOrSlug?: string): string {
   }
   return 'all';
 }
+
+/**
+ * Maps a monthly electricity bill tier from BillSuggestionCatalog to the matching
+ * equipment investment price tier in SOLUTION_PRICE_TIERS.
+ */
+export function defaultTierForBillTier(billTier?: string): string {
+  switch ((billTier || '').toLowerCase()) {
+    case 'duoi-1-trieu':
+    case '1-2-trieu':
+      return '20-35-trieu';
+    case '2-3-trieu':
+    case '3-5-trieu':
+      return '35-55-trieu';
+    case '5-8-trieu':
+    case '8-10-trieu':
+      return '55-100-trieu';
+    case '10-20-trieu':
+      return 'tren-100-trieu';
+    default:
+      return 'all';
+  }
+}
