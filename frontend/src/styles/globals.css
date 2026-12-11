@@ -16314,11 +16314,19 @@ select {
   contain-intrinsic-size: auto 460px;
 }
 
-/* Sticky-safe global horizontal overflow guard across all mobile/tablet/desktop viewports */
+/* Sticky-safe global horizontal overflow & wobble lock across all mobile/tablet/desktop viewports */
 html,
 body.solar-site {
   overflow-x: clip;
+  overscroll-behavior-x: none;
+  width: 100%;
   max-width: 100%;
+}
+
+body.solar-site > main {
+  overflow-x: clip;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .solar-page,
@@ -16330,6 +16338,25 @@ body.solar-site {
 .solar-estimate {
   min-width: 0;
   max-width: 100%;
+}
+
+/* Keep intentional horizontal swipe strips smoothly scrollable without triggering page bounce */
+.solar-draggable-strip,
+.solar-brand-track,
+.solar-brand-row-grid,
+.solar-brand-frame-products,
+.solar-cat-rail,
+.solar-gps-rail,
+.solar-bill-tier-row,
+.solar-brand-showcase-tabs,
+.solar-top-category-chips,
+.solar-top-audience-chips,
+.solar-category-brands ul,
+.solar-catalog-tabs,
+.solar-audience-grid,
+.solar-product-grid,
+.solar-home .solar-content-track-items {
+  overscroll-behavior-x: contain;
 }
 
 

@@ -167,12 +167,9 @@ export function FloatingSocialDock({ initialChannels = [] }: FloatingSocialDockP
                 c.type
               )} text-white hover:scale-110 active:scale-95 transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#FF6B19]`}
             >
-              {/* Pulsing Ripple Ring for Phone Call */}
+              {/* Contained Pulsing Ripple Ring for Phone Call (never overflows viewport right edge) */}
               {isPhone && (
-                <>
-                  <span className="absolute -inset-1 rounded-full bg-emerald-400 opacity-60 animate-ping pointer-events-none" />
-                  <span className="absolute -inset-1.5 rounded-full border-2 border-emerald-400/50 animate-pulse pointer-events-none" />
-                </>
+                <span className="bmsolar-phone-ring absolute inset-0 rounded-full border-2 border-emerald-400/75 pointer-events-none" />
               )}
 
               {/* Icon */}
@@ -205,8 +202,16 @@ export function FloatingSocialDock({ initialChannels = [] }: FloatingSocialDockP
           25% { transform: rotate(-12deg); }
           75% { transform: rotate(12deg); }
         }
+        @keyframes bmsolar-phone-pulse {
+          0% { transform: scale(1); opacity: 0.7; }
+          70% { transform: scale(1.24); opacity: 0; }
+          100% { transform: scale(1.24); opacity: 0; }
+        }
         .animate-wiggle {
           animation: bmsolar-wiggle 1s ease-in-out infinite;
+        }
+        .bmsolar-phone-ring {
+          animation: bmsolar-phone-pulse 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
         }
       `}</style>
     </aside>
