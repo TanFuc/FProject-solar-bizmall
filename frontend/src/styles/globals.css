@@ -12571,30 +12571,38 @@ select {
 }
 
 .solar-brand-frame-logo {
-  display: flex;
+  display: inline-flex;
   flex-direction: column;
   align-items: center;
-  min-width: 210px;
-  max-width: 260px;
-  background: #f8fafd;
-  border: 1px solid #e2eaf4;
-  border-radius: 10px;
+  justify-content: center;
+  min-width: 196px;
+  max-width: 268px;
+  min-height: 54px;
+  background: #ffffff;
+  border: 1px solid #d9e4f2;
+  border-radius: 12px;
+  box-shadow: 0 3px 10px rgba(13, 46, 99, 0.045);
   overflow: hidden;
   text-decoration: none;
-  transition: border-color 160ms ease, box-shadow 160ms ease;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
 .solar-brand-frame-logo:hover {
   border-color: #0d4ea6;
-  box-shadow: 0 6px 16px rgba(13, 78, 166, 0.09);
+  box-shadow: 0 8px 18px rgba(13, 78, 166, 0.1);
+  transform: translateY(-1px);
 }
 
 .solar-brand-frame-logo img {
   height: 48px;
   width: auto;
-  max-width: 170px;
-  padding: 8px 16px;
+  max-width: 176px;
+  padding: 8px 18px;
   object-fit: contain;
+}
+
+.solar-brand-frame-logo .solar-brand-wordmark {
+  padding: 10px 20px;
 }
 
 .solar-brand-frame-ribbon {

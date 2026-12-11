@@ -2,7 +2,7 @@ import { ContentSuggestions } from '@/components/blocks/ContentSuggestions';
 import { documentText } from '@/lib/api/content-body';
 import { CmsJourney, CmsProcess } from '@/components/blocks/CmsSections';
 import { getPageVisuals } from '@/lib/api/visuals';
-import { getAllProducts, getSiteShell, getSolutions } from '@/lib/api/client';
+import { getAllProducts, getBrands, getSiteShell, getSolutions } from '@/lib/api/client';
 import { PricingCatalog } from '@/components/blocks/PricingCatalog';
 import { SolutionPriceTierProducts } from '@/components/blocks/SolutionPriceTierProducts';
 import { resolveInternalRoute } from '@/lib/utils/routes';
@@ -26,14 +26,17 @@ export async function generateMetadata() {
 
 export default async function SolutionsPage() {
   const visuals = await getPageVisuals('solutions');
-  const [solutions, shell, allProducts] = await Promise.all([
+  const [solutions, shell, allProducts, allBrands] = await Promise.all([
     getSolutions(visuals.page.locale),
     getSiteShell(visuals.page.locale),
     getAllProducts({ locale: visuals.page.locale }).catch(() => []),
+    getBrands(undefined, visuals.page.locale).catch(() => []),
   ]);
   const copy = visuals.copy;
   const english = visuals.page.locale === "en-US";
   const navigation = english ? localizeSiteShell(shell).navigation : shell.navigation;
+  const installationMenu = navigation.find(item => resolveInternalRoute(item.targetRef) === '/gia-lap-tron-goi');
+  const equipmentMenu = navigation.find(item => resolveInternalRoute(item.targetRef) === '/gia-thiet-bi');
   const solutionMenu = navigation.find(item => resolveInternalRoute(item.targetRef) === '/giai-phap');
   const principleSteps = [
     {
@@ -81,11 +84,25 @@ export default async function SolutionsPage() {
       <JsonLd data={jsonLd} />
       {/* 1. Hero Section matching BM_SOLAR_giai-phap_desktop.png */}
       <PageHero visuals={visuals}/>
-      {solutionMenu && <section className="solar-container solar-page-section">
-        <h2 className="solar-catalog-page-heading">{solutionMenu.label}</h2>
-        {solutionMenu.description && <p className="solar-catalog-page-description">{solutionMenu.description}</p>}
-        <PricingCatalog group={solutionMenu} english={english} showAll />
-      </section>}
+
+      {/* 1B. BẢNG GIÁ DỊCH VỤ (Hộ gia đình / Doanh nghiệp / Nhà xưởng / Bơm NLMT / O&M / Vệ sinh) placed FIRST on /giai-phap */}
+      {installationMenu ? (
+        <section id="bang-gia-dich-vu" className="solar-container solar-page-section">
+          <PricingCatalog
+            group={installationMenu}
+            english={english}
+            equipment={equipmentMenu}
+          />
+        </section>
+      ) : (
+        solutionMenu && (
+          <section className="solar-container solar-page-section">
+            <h2 className="solar-catalog-page-heading">{solutionMenu.label}</h2>
+            {solutionMenu.description && <p className="solar-catalog-page-description">{solutionMenu.description}</p>}
+            <PricingCatalog group={solutionMenu} english={english} showAll />
+          </section>
+        )
+      )}
 
       {/* 2. Breadcrumb */}
 
@@ -235,7 +252,7 @@ export default async function SolutionsPage() {
       </section>
 
       {/* Auto-Matched Products by Solution Price Tier */}
-      <SolutionPriceTierProducts products={allProducts} english={english} />
+      <SolutionPriceTierProducts products={allProducts} brands={allBrands} english={english} />
 
       {/* 5. Section 03: Từ nguồn điện đến điểm sử dụng (4-Step Diagram) */}
       <section className="py-10 lg:py-14 bg-white">
