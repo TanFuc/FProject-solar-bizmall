@@ -12468,6 +12468,10 @@ select {
    ========================================================================= */
 .solar-brand-showcase {
   margin-block: 28px 36px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: clip;
 }
 
 .solar-brand-showcase-tabs {
@@ -12552,11 +12556,16 @@ select {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
   align-items: start;
+  width: 100%;
+  min-width: 0;
 }
 
 .solar-brand-frame {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   padding: 18px;
   background: #ffffff;
   border: 1px solid #dce6f2;
@@ -12734,11 +12743,28 @@ select {
 
 @media (max-width: 1024px) {
   .solar-brand-frames-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 640px) {
+  .solar-brand-showcase-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .solar-brand-showcase-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .solar-brand-showcase-tab,
+  .solar-brand-showcase-all {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+  .solar-brand-frame {
+    padding: 14px;
+  }
   .solar-brand-frame-products {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -16133,8 +16159,8 @@ select {
   gap: 14px;
   overflow-x: auto !important;
   overflow-y: visible;
-  padding: 4px 2px 10px;
-  margin: -4px -2px -10px;
+  padding: 4px 0 10px;
+  margin: -4px 0 -10px;
   scrollbar-width: none;
   -ms-overflow-style: none;
   -webkit-overflow-scrolling: touch;
@@ -16142,6 +16168,7 @@ select {
   cursor: grab;
   width: 100%;
   max-width: 100%;
+  min-width: 0;
 }
 
 .solar-brand-rows .solar-brand-row-grid::-webkit-scrollbar,
@@ -16285,6 +16312,24 @@ select {
 .solar-branch-about-directory {
   content-visibility: auto;
   contain-intrinsic-size: auto 460px;
+}
+
+/* Sticky-safe global horizontal overflow guard across all mobile/tablet/desktop viewports */
+html,
+body.solar-site {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
+.solar-page,
+.solar-container,
+.solar-bill-advisor,
+.solar-bill-pkg-card,
+.solar-brand-row,
+.solar-pricing-catalog,
+.solar-estimate {
+  min-width: 0;
+  max-width: 100%;
 }
 
 
