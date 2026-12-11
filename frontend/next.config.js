@@ -58,7 +58,10 @@ const nextConfig = {
     ],
   },
   async redirects() {
-    return [];
+    return [
+      { source: '/giai-phap', destination: '/gia-lap-tron-goi', permanent: true },
+      { source: '/solutions', destination: '/gia-lap-tron-goi', permanent: true },
+    ];
   },
   async rewrites() {
     const indexNowKey = (process.env.INDEXNOW_KEY || '').trim();
@@ -68,7 +71,6 @@ const nextConfig = {
       { source: '/trang-chu', destination: '/' },
       { source: '/about', destination: '/gioi-thieu' },
       { source: '/about/:slug*', destination: '/gioi-thieu/:slug*' },
-      { source: '/solutions', destination: '/giai-phap' },
       { source: '/solutions/:slug*', destination: '/giai-phap/:slug*' },
       { source: '/products', destination: '/san-pham' },
       { source: '/products/:slug*', destination: '/san-pham/:slug*' },

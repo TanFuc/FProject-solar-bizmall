@@ -15,7 +15,7 @@ export function ProcessFiveSteps({
   tag = '02 / NĂNG LỰC TRIỂN KHAI',
   title = 'Mỗi dự án — Một giải pháp phù hợp',
   rightLinkText = 'Xem quy trình →',
-  rightLinkHref = '/giai-phap#quy-trinh',
+  rightLinkHref = '/gia-lap-tron-goi',
 }: ProcessFiveStepsProps) {
   const steps = [
     {

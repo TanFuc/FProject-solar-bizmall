@@ -8,6 +8,55 @@ export function isExternalHref(ref?: string | null): boolean {
   return /^https?:\/\//i.test(ref.trim());
 }
 
+/**
+ * Normalizes legacy `/giai-phap` public links (including CMS/DB footer links and hero CTAs)
+ * into canonical `/gia-lap-tron-goi` turnkey pricing routes.
+ */
+export function normalizePublicHref(ref?: string | null): string {
+  if (!ref) return '';
+  const clean = ref.trim();
+  if (!clean) return '';
+  if (
+    clean.startsWith('http://') ||
+    clean.startsWith('https://') ||
+    clean.startsWith('tel:') ||
+    clean.startsWith('mailto:') ||
+    clean.startsWith('#')
+  ) {
+    return clean;
+  }
+
+  const [rawPath = '', hash = ''] = clean.split('#');
+  const path = rawPath.replace(/\/+$/, '') || '/';
+  const lowerHash = hash.toLowerCase();
+
+  if (path === '/giai-phap' || path === '/solutions') {
+    if (lowerHash === 'household' || lowerHash === 'ho-gia-dinh') return '/gia-lap-tron-goi/ho-gia-dinh';
+    if (lowerHash === 'business' || lowerHash === 'doanh-nghiep') return '/gia-lap-tron-goi/doanh-nghiep';
+    if (lowerHash === 'industrial' || lowerHash === 'nha-xuong' || lowerHash === 'nha-xuong-cong-nghiep') {
+      return '/gia-lap-tron-goi/nha-xuong';
+    }
+    return '/gia-lap-tron-goi';
+  }
+
+  if (path === '/giai-phap/ho-gia-dinh' || path === '/solutions/ho-gia-dinh') {
+    return hash ? `/gia-lap-tron-goi/ho-gia-dinh#${hash}` : '/gia-lap-tron-goi/ho-gia-dinh';
+  }
+  if (path === '/giai-phap/doanh-nghiep' || path === '/solutions/doanh-nghiep') {
+    return hash ? `/gia-lap-tron-goi/doanh-nghiep#${hash}` : '/gia-lap-tron-goi/doanh-nghiep';
+  }
+  if (
+    path === '/giai-phap/nha-xuong' ||
+    path === '/giai-phap/nha-xuong-cong-nghiep' ||
+    path === '/solutions/nha-xuong' ||
+    path === '/solutions/nha-xuong-cong-nghiep'
+  ) {
+    return hash ? `/gia-lap-tron-goi/nha-xuong#${hash}` : '/gia-lap-tron-goi/nha-xuong';
+  }
+
+  return clean;
+}
+
 export function resolveInternalRoute(ref?: string | null): string {
   if (!ref) return '/';
   const clean = ref.trim();

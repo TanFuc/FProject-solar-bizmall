@@ -8,6 +8,7 @@ import { SiteShellData } from '@/types/bmsolar-api';
 import { useBranch } from '@/lib/contacts/branchContext';
 import { useTranslation } from '@/lib/i18n';
 import { channelUrl } from '@/lib/contacts/channelUrl';
+import { normalizePublicHref } from '@/lib/utils/routes';
 
 interface Props {
   brand?: SiteShellData['brand'];
@@ -115,7 +116,7 @@ export function Footer({ brand, footerData, branches }: Props) {
                   <ul className="solar-footer-group-list">
                     {group.links.map((link, index) => (
                       <li key={`${link.url}:${index}`}>
-                        <Link href={link.url} className="solar-footer-link">
+                        <Link href={normalizePublicHref(link.url)} className="solar-footer-link">
                           {link.label}
                         </Link>
                       </li>

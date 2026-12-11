@@ -4,6 +4,7 @@ import { ArrowRight, ArrowUpRight, BookOpen, Building2, Package, Sun } from 'luc
 import { getArticles, getProducts, getProjects, getSolutions } from '@/lib/api/client';
 import { getCurrentContentLocale } from '@/lib/api/localized-page';
 import { mediaSource } from '@/lib/api/content-body';
+import { normalizePublicHref } from '@/lib/utils/routes';
 import { ProductPriceDisplay } from '@/components/ui/ProductPriceDisplay';
 import type { ProductCard } from '@/types/bmsolar-api';
 
@@ -32,7 +33,7 @@ const details = {
   products: { path: '/san-pham', vi: 'Sản phẩm', en: 'Products', Icon: Package },
   projects: { path: '/du-an', vi: 'Dự án', en: 'Projects', Icon: Building2 },
   news: { path: '/tin-tuc', vi: 'Tin tức', en: 'News', Icon: BookOpen },
-  solutions: { path: '/giai-phap', vi: 'Giải pháp', en: 'Solutions', Icon: Sun },
+  solutions: { path: '/gia-lap-tron-goi', vi: 'Giải pháp', en: 'Solutions', Icon: Sun },
 };
 
 interface Props {
@@ -95,7 +96,7 @@ async function SuggestedContent({ kind, slug, group, preferredSlugs, limit = 3, 
     })),
     solutions: async () => (await getSolutions(locale, true)).map(row => ({
       kind: 'solutions',
-      href: path('solutions', row.slug),
+      href: normalizePublicHref('/giai-phap/' + row.slug),
       title: row.title,
       image: row.heroImage,
       summary: row.subtitle || row.overview,

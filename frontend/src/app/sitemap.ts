@@ -63,7 +63,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}`, changeFrequency: 'daily', priority: 1.0, ...withBilingualAlternates(`${SITE_URL}`, true) },
     { url: `${SITE_URL}/en`, changeFrequency: 'daily', priority: 0.9, ...withBilingualAlternates(`${SITE_URL}`, true) },
     { url: `${SITE_URL}/gioi-thieu`, changeFrequency: 'monthly', priority: 0.8, ...withBilingualAlternates(`${SITE_URL}/gioi-thieu`) },
-    { url: `${SITE_URL}/giai-phap`, changeFrequency: 'weekly', priority: 0.9, ...withBilingualAlternates(`${SITE_URL}/giai-phap`) },
     { url: `${SITE_URL}/gia-lap-tron-goi`, changeFrequency: 'weekly', priority: 0.9, ...withBilingualAlternates(`${SITE_URL}/gia-lap-tron-goi`) },
     { url: `${SITE_URL}/gia-thiet-bi`, changeFrequency: 'weekly', priority: 0.8, ...withBilingualAlternates(`${SITE_URL}/gia-thiet-bi`) },
     { url: `${SITE_URL}/san-pham`, changeFrequency: 'daily', priority: 0.9, ...withBilingualAlternates(`${SITE_URL}/san-pham`) },
@@ -115,15 +114,21 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     };
   });
 
-  const solutionRoutes: MetadataRoute.Sitemap = solutions.map((solution) => {
-    const url = `${SITE_URL}/giai-phap/${solution.slug}`;
-    return {
-      url,
-      changeFrequency: 'monthly',
-      priority: 0.8,
-      ...withBilingualAlternates(url),
-    };
-  });
+  const turnkeySlugSet = new Set([
+    ...TURNKEY_SERVICE_PAGES.map((service) => service.slug),
+    'nha-xuong-cong-nghiep',
+  ]);
+  const solutionRoutes: MetadataRoute.Sitemap = solutions
+    .filter((solution) => !turnkeySlugSet.has(solution.slug))
+    .map((solution) => {
+      const url = `${SITE_URL}/giai-phap/${solution.slug}`;
+      return {
+        url,
+        changeFrequency: 'monthly',
+        priority: 0.8,
+        ...withBilingualAlternates(url),
+      };
+    });
 
   const pricingRoutes = await Promise.all(
     ['gia-lap-tron-goi', 'gia-thiet-bi'].map(async (key) => {

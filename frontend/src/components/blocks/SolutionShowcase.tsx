@@ -7,6 +7,11 @@ import { DraggableStrip } from '@/components/ui/DraggableStrip';
 import { AudienceItem } from '@/types/bmsolar-api';
 
 const icons = { household: House, business: Building2, industrial: Factory };
+const audienceHrefMap: Record<string, string> = {
+  household: '/gia-lap-tron-goi/ho-gia-dinh',
+  business: '/gia-lap-tron-goi/doanh-nghiep',
+  industrial: '/gia-lap-tron-goi/nha-xuong',
+};
 
 export function SolutionShowcase({ audiences, title }: { audiences?: AudienceItem[]; title?: string }) {
   const { t } = useTranslation();
@@ -17,7 +22,7 @@ export function SolutionShowcase({ audiences, title }: { audiences?: AudienceIte
     <section className="solar-solutions" id="giai-phap">
       <div className="solar-section-heading">
         <h2>{title || t('solutions.title')}</h2>
-        <Link href="/giai-phap" aria-label="Xem tất cả giải pháp">
+        <Link href="/gia-lap-tron-goi" aria-label="Xem tất cả giải pháp">
           <ArrowRight />
         </Link>
       </div>
@@ -27,7 +32,7 @@ export function SolutionShowcase({ audiences, title }: { audiences?: AudienceIte
           return (
             <Link
               key={audience.id}
-              href={`/giai-phap#${audience.code}`}
+              href={audienceHrefMap[audience.code] || '/gia-lap-tron-goi'}
               draggable={false}
               className="solar-audience-card"
             >

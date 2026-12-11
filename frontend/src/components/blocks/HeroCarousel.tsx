@@ -40,7 +40,7 @@ export function HeroCarousel({ slides = [], fallbackMediaUrl = '/images/designs/
       {current.benefits?.length ? <div className="solar-hero-benefits">{current.benefits.map(benefit=>{const Icon=benefit.iconToken==='shield-check'?ShieldCheck:benefit.iconToken==='recycle'?Recycle:Leaf;return <div key={benefit.label}><Icon aria-hidden="true" /><span>{benefit.label}</span></div>})}</div> : current.subtitle && <p>{current.subtitle}</p>}
       <div className="solar-hero-actions">
         <Button onClick={() => openConsultationModal(current.title)} icon={<ArrowRight size={18} />} iconPosition="right">{current.primaryCtaText || t('hero.ctaConsult')}</Button>
-        <Button variant="outline" href="/giai-phap">{current.secondaryCtaText || t('hero.ctaSolutions')}</Button>
+        <Button variant="outline" href="/gia-lap-tron-goi">{current.secondaryCtaText || t('hero.ctaSolutions')}</Button>
       </div>
       {slides.length > 1 && <div className="solar-slide-controls">
         <span>{String(index + 1).padStart(2, '0')} / {String(slides.length).padStart(2, '0')}</span>
