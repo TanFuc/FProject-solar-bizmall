@@ -1,6 +1,6 @@
 import { RichDocument } from '@/components/ui/RichDocument';
 import { BranchAboutDirectory } from '@/components/blocks/BranchAboutDirectory';
-import { readDocument, type RichNode } from '@/lib/api/content-body';
+import { hasDocumentContent, readDocument, type RichNode } from '@/lib/api/content-body';
 import { getPublicBranches } from '@/lib/api/client';
 
 function docHasH1(node: RichNode): boolean {
@@ -22,11 +22,25 @@ export default async function AboutPage() {
   const ui = (vi: string, en: string) => (english ? en : vi);
   const branches = await getPublicBranches(visuals.page.locale);
 
-  // Render all Admin-managed Word content inside ONE continuous pure-white 100%-width page
-  const docBlocks = visuals.page.blocks.filter(
-    (block) => block.enabled && block.type === 'richText' && block.data?.document
+  // Render strictly the Admin-managed Word editor blocks (/admin/gioi-thieu).
+  // Only fall back to legacy `brandStoryDocument` if the page has never been managed by `editor_long_content`,
+  // so deleting content in /admin/gioi-thieu never resurrects hidden legacy copy.
+  const hasManagedEditorBlock = visuals.page.blocks.some(
+    (block) => block.id === 'editor_long_content' || block.id === 'about_service_details'
   );
-  const brandStoryDoc = visuals.copy.brandStoryDocument;
+  const docBlocks = visuals.page.blocks.filter(
+    (block) =>
+      block.enabled &&
+      block.type === 'richText' &&
+      Boolean(block.data?.document) &&
+      hasDocumentContent(readDocument(block.data.document))
+  );
+  const brandStoryDoc =
+    !hasManagedEditorBlock &&
+    visuals.copy.brandStoryDocument &&
+    hasDocumentContent(readDocument(visuals.copy.brandStoryDocument))
+      ? visuals.copy.brandStoryDocument
+      : undefined;
   const hasAnyDoc = Boolean(brandStoryDoc) || docBlocks.length > 0;
   const hasEmbeddedH1 =
     (brandStoryDoc ? docHasH1(readDocument(brandStoryDoc)) : false) ||

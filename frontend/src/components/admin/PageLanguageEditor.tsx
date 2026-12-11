@@ -5,7 +5,7 @@ import { aboutImages, aboutImageKey } from '@/lib/api/about-images';
 import { ImageUploadField } from './ImageUploadField';
 import { aboutGroups } from './about-fields';
 import { RichContentEditor } from './RichContentEditor';
-import { readDocument } from '@/lib/api/content-body';
+import { hasDocumentContent, readDocument } from '@/lib/api/content-body';
 import { object } from '@/lib/api/blocks';
 
 export interface CmsPageRow {
@@ -141,7 +141,19 @@ export function PageLanguageEditor({ pages, call, reload, getToken, initialPageK
     setMessage('');
     try {
       if (!title.trim()) throw new Error('Điền tiêu đề của bản đang chỉnh sửa trước khi lưu.');
-      const payload = { blocksJson: JSON.stringify(editor.blocks), seoJson: editor.seo ? JSON.stringify(editor.seo) : null };
+      // When saving /admin/gioi-thieu (about), remove hidden legacy `brandStoryDocument` so old seeded text never lingers
+      const normalizedBlocks =
+        initialPageKey === 'about'
+          ? editor.blocks.map((block) => {
+              if (!object(block) || block.id !== 'seed_visual_v3_copy' || !object(block.data) || !object(block.data.copy)) {
+                return block;
+              }
+              const nextCopy = { ...block.data.copy };
+              delete nextCopy.brandStoryDocument;
+              return { ...block, data: { ...block.data, copy: nextCopy } };
+            })
+          : editor.blocks;
+      const payload = { blocksJson: JSON.stringify(normalizedBlocks), seoJson: editor.seo ? JSON.stringify(editor.seo) : null };
       let id = current?.id;
       if (id) {
         const latest = await readDraft(call, id);
@@ -308,10 +320,22 @@ export function PageLanguageEditor({ pages, call, reload, getToken, initialPageK
           label={pageKey === 'about' ? 'Nội dung trang Giới thiệu (Trình soạn thảo 100% như Word)' : 'Nội dung dài của trang'}
           value={longDocument} getToken={getToken} documentLayout
           onChange={document => saveDocument('editor_long_content', 80, document)} />
-        {pageKey === 'about' && Boolean(serviceDocument) && (
+        {pageKey === 'about' && Boolean(serviceDocument) && hasDocumentContent(readDocument(serviceDocument)) && (
           <details className="my-3 rounded-lg border border-slate-200 bg-white px-4 py-3">
             <summary className="cursor-pointer text-xs font-bold text-slate-600">Nội dung phụ bổ sung (tùy chọn — hiển thị liền mạch bên dưới)</summary>
-            <div className="mt-3">
+            <div className="mt-3 space-y-2">
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    saveDocument('about_service_details', 85, { type: 'doc', content: [{ type: 'paragraph' }] });
+                    setDocumentReset((n) => n + 1);
+                  }}
+                  className="!m-0 !px-3 !py-1.5 !text-xs !font-bold !bg-red-50 !text-red-600 !border !border-red-200 hover:!bg-red-100 rounded-lg"
+                >
+                  Xóa nội dung phụ này
+                </button>
+              </div>
               <RichContentEditor key={locale + ':service:' + documentReset}
                 label="Nội dung phụ bổ sung" value={serviceDocument} getToken={getToken} documentLayout
                 onChange={document => saveDocument('about_service_details', 85, document)} />
