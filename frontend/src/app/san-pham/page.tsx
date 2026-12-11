@@ -5,10 +5,7 @@ import {
   ArrowRight,
   BatteryCharging,
   Box,
-  Building2,
   Cpu,
-  Factory,
-  Home,
   Layers,
   LayoutGrid,
   Lightbulb,
@@ -19,7 +16,7 @@ import {
   Sun,
   Wrench,
 } from 'lucide-react';
-import { getAllProducts, getProducts, getAudiences, getProductCategories, getBrands, getSiteShell } from '@/lib/api/client';
+import { getAllProducts, getProducts, getProductCategories, getBrands, getSiteShell } from '@/lib/api/client';
 import { equipmentBrandSuggestions } from '@/lib/utils/equipment-directory';
 import { resolveBrandLogo } from '@/lib/utils/brand-logos';
 import { BrandLogoBadge } from '@/components/ui/BrandLogoBadge';
@@ -100,19 +97,6 @@ function renderCategoryIcon(slug: string, name: string) {
   return <Box size={16} aria-hidden="true" />;
 }
 
-function renderAudienceIcon(code: string) {
-  switch (code) {
-    case 'household':
-      return <Home size={14} aria-hidden="true" />;
-    case 'business':
-      return <Building2 size={14} aria-hidden="true" />;
-    case 'industrial':
-      return <Factory size={14} aria-hidden="true" />;
-    default:
-      return <LayoutGrid size={14} aria-hidden="true" />;
-  }
-}
-
 export default async function ProductsPage({ searchParams }: Props) {
   const resolvedSearchParams = (await searchParams) || {};
   const page = Math.max(1, Number(resolvedSearchParams.page) || 1);
@@ -126,7 +110,7 @@ export default async function ProductsPage({ searchParams }: Props) {
     resolvedSearchParams.priceMax
   );
   const visuals = await getPageVisuals('products');
-  const [listing, allCatalogSample, categoryRows, audienceRows, brands, translate, searchShell] = await Promise.all([
+  const [listing, allCatalogSample, categoryRows, brands, translate, searchShell] = await Promise.all([
     hasActiveFilters
       ? getProducts({
           locale: visuals.page.locale,
@@ -143,7 +127,6 @@ export default async function ProductsPage({ searchParams }: Props) {
       : Promise.resolve({ data: [], meta: { page: 1, pageSize: 15, total: 0, totalPages: 1 } }),
     getAllProducts({ locale: visuals.page.locale }).catch(() => []),
     getProductCategories(visuals.page.locale).catch(() => []),
-    getAudiences().catch(() => []),
     getBrands(resolvedSearchParams.category, visuals.page.locale).catch(() => []),
     labelsForLocale(visuals.page.locale),
     resolvedSearchParams.q?.trim() ? getSiteShell(visuals.page.locale).catch(() => undefined) : undefined,
@@ -179,12 +162,6 @@ export default async function ProductsPage({ searchParams }: Props) {
       if (idxB !== -1) return 1;
       return (a.sortOrder ?? 999) - (b.sortOrder ?? 999);
     });
-
-  const audiences = audienceRows.map((item) => ({
-    ...item,
-    label: translate(item.label),
-    description: item.description && translate(item.description),
-  }));
 
   const visibleBrands = (brands || []).map((brand) => {
     const logo = resolveBrandLogo(brand.name, brand.logoUrl);
@@ -227,7 +204,7 @@ export default async function ProductsPage({ searchParams }: Props) {
 
       <section className="solar-container solar-page-section">
         <div className="solar-catalog-layout solar-catalog-layout-top">
-          {/* Unified Top Filter Bar: Brands (single strip) -> Categories (with icons) -> Applications + Sort */}
+          {/* Unified Top Filter Bar: Brands (single strip) -> Categories (with icons) -> Sort */}
           <div className="solar-catalog-top-panel" aria-label={ui('Bộ lọc thiết bị', 'Equipment filters')}>
             {/* Row 1: Brands logo strip (deduplicated) */}
             {visibleBrands.length > 0 && (
@@ -305,43 +282,8 @@ export default async function ProductsPage({ searchParams }: Props) {
               </div>
             )}
 
-            {/* Row 3: Draggable Applications + Clear Filters + Sort */}
+            {/* Row 3: Clear Filters + Sort */}
             <div id="danh-sach-san-pham" className="solar-top-utility-row">
-              <div className="solar-top-audience-group">
-                <span className="solar-top-filter-label">{ui('Ứng dụng', 'Applications')}</span>
-                <DraggableStrip
-                  className="solar-top-audience-chips"
-                  role="navigation"
-                  aria-label={ui('Ứng dụng thiết bị', 'Equipment applications')}
-                >
-                  <Link
-                    href={href('audience')}
-                    scroll={false}
-                    draggable={false}
-                    aria-current={!resolvedSearchParams.audience ? 'page' : undefined}
-                    className={`solar-aud-chip${!resolvedSearchParams.audience ? ' is-active' : ''}`}
-                  >
-                    {ui('Tất cả', 'All')}
-                  </Link>
-                  {audiences.map((audience) => {
-                    const isActive = resolvedSearchParams.audience === audience.code;
-                    return (
-                      <Link
-                        key={audience.id}
-                        href={href('audience', audience.code)}
-                        scroll={false}
-                        draggable={false}
-                        aria-current={isActive ? 'page' : undefined}
-                        className={`solar-aud-chip${isActive ? ' is-active' : ''}`}
-                      >
-                        {renderAudienceIcon(audience.code)}
-                        <span>{audience.label}</span>
-                      </Link>
-                    );
-                  })}
-                </DraggableStrip>
-              </div>
-
               <div className="solar-top-sort-group">
                 <CatalogPendingIndicator />
                 {hasActiveFilters && (
